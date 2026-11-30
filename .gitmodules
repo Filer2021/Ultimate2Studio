@@ -1,0 +1,6 @@
+[submodule "controller/upstream"]
+	path = controller/upstream
+	url = https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware.git
+[submodule "backend/upstream"]
+	path = backend/upstream
+	url = https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux.git

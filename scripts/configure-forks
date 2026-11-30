@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+root=$(pwd)
+for sub in controller/upstream backend/upstream; do
+  url=$(git config -f .gitmodules "submodule.$sub.url")
+  repo="$root/.git/local-forks/${sub%/*}.git"
+  if ! git -C "$sub" remote get-url upstream >/dev/null 2>&1; then
+    git -C "$sub" remote add upstream "$url"
+  fi
+  if [[ ! -d "$repo" ]]; then
+    mkdir -p "$(dirname "$repo")"
+    git clone --bare "$sub" "$repo"
+    git -C "$sub" remote set-url origin "$repo"
+  fi
+  for branch in stable development experimental; do
+    git -C "$sub" show-ref --quiet --verify "refs/heads/$branch" || git -C "$sub" branch "$branch" HEAD
+  done
+done
