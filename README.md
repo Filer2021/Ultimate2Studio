@@ -1,0 +1,42 @@
+# Ultimate 2 Studio
+
+A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.0 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
+
+## Open Studio
+
+On this machine, open **Ultimate 2 Studio** from the KDE application menu or run `./run-studio` in this checkout. In Overview, power on the controller and select **Read configuration**. The editor uses a local draft. **Review changes** lists the edited fields and requests confirmation before saving. The selected editor slot and the controller's active slot are independent.
+
+## Set up another checkout
+
+Use Linux with Python 3.10 or later, Git, a desktop session and user access to the supported hidraw interfaces. The tested environment uses Manjaro x86-64, Python 3.14.10, PySide6 6.12.0 and hidapi 0.15.0. System PySide6 can be reused by the virtual environment.
+
+```sh
+./scripts/setup
+./run-studio
+# Optional KDE / freedesktop menu entry for the current user
+./scripts/install-launcher
+```
+
+The setup script initializes the pinned submodules, prepares private local Git forks and installs the project dependencies in `.venv`. To select a different interpreter, set `STUDIO_PYTHON`. Qt follows the desktop color scheme by default. Settings provides explicit light and dark choices.
+
+## First community installation
+
+1. Open **Firmware** and choose the upstream Switch 2 BLE build or the alternate Switch 1 BLE build. Both use your own stock v1.10 application as the patch base.
+2. Enter the wired bootloader using the on-screen guide. Select **Back up and validate**.
+3. Review the identified source, target, backup path, hash and number of changed sectors. You may stop here or unplug to leave the bootloader.
+4. **Install firmware** opens a separate physical-write confirmation. After full readback, power-cycle the controller. Mark the build known-good only after testing it.
+5. **Recovery → Prepare stock restoration** uses the same backup, validation and confirmation sequence with the pinned stock application as its target.
+
+Stock and patched application binaries stay in your private data directory. The source repository contains the upstream patches and their Git history. See [backup and recovery](docs/recovery.md) for exact prerequisites, region boundaries and failure handling.
+
+## Project references
+
+| Reference | Contents |
+| --- | --- |
+| [Architecture and upstream maintenance](docs/architecture.md) | Module boundaries, Git remotes, reproducible patch selection and dependency updates |
+| [Hardware and flash map](docs/hardware.md) | Identifiers, capability evidence and protected flash regions |
+| [Compatibility and roadmap](docs/roadmap.md) | Stock, community and planned features by transport |
+| [Test and acceptance plan](docs/testing.md) | Host tests and the device checks needed for first release acceptance |
+| [Receiver research](receiver/README.md) | Separate Ultimate 2 Wireless receiver workstream |
+
+Studio code is MIT licensed. The unchanged configurator and firmware histories retain the original [Miguel Sanz notice](backend/upstream/LICENSE) and [firmware contributors' notice](controller/upstream/LICENSE). The stock protocol codec, physical button geometry, boot protocol, patch validator and sector layout come from those projects.

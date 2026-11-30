@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/../controller/upstream/patches/u2w"
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+flags=(-std=gnu99 -Wall -Wextra -Werror -DHOST_TEST)
+cc "${flags[@]}" csa2.c s2_gatt.c s2_proto.c test_s2_proto.c -o "$out/switch2"
+"$out/switch2"
+cc "${flags[@]}" -DSW1_MODE csa2.c sw1_gatt.c sw1_proto.c test_sw1_proto.c -o "$out/switch1"
+"$out/switch1"
+cc "${flags[@]}" elite.c test_elite.c -o "$out/elite"
+"$out/elite"
+python3 test_csa2.py
