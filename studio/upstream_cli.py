@@ -1,4 +1,5 @@
 """Run the pinned upstream flasher's read-only preflight through Linux hidraw."""
+
 import argparse
 import sys
 import hidraw

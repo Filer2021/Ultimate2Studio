@@ -1,4 +1,5 @@
 """Ultimate 2 Studio and its two source-pinned adapters."""
+
 from pathlib import Path
 import sys
 

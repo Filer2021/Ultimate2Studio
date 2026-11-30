@@ -47,8 +47,8 @@ class ControllerDrawing(QWidget):
             self.setAccessibleName("Select a physical button on the controller")
 
     def transform_painter(self, p):
-        s = min((self.width()-10) / 440, (self.height()-10) / 330)
-        p.translate((self.width()-440*s)/2, (self.height()-330*s)/2)
+        s = min((self.width() - 10) / 440, (self.height() - 10) / 330)
+        p.translate((self.width() - 440 * s) / 2, (self.height() - 330 * s) / 2)
         p.scale(s, s)
         return p.transform()
 
@@ -68,25 +68,25 @@ class ControllerDrawing(QWidget):
         p.drawPath(self.poly(g.BODY))
         for x, y, r in g.RINGS:
             p.setPen(QPen(QColor("#5dd6be"), 3))
-            p.drawEllipse(QPointF(x,y), r,r)
+            p.drawEllipse(QPointF(x, y), r, r)
         self.shapes.clear()
-        for name,(kind, coords, txt) in g.PARTS.items():
+        for name, (kind, coords, txt) in g.PARTS.items():
             path = QPainterPath()
             if kind == "circle":
-                x,y,r = coords
-                path.addEllipse(QPointF(x,y), r,r)
+                x, y, r = coords
+                path.addEllipse(QPointF(x, y), r, r)
             elif kind == "poly":
                 path = self.poly(coords[0])
             else:
-                x,y,xx,yy = coords
-                path.addRoundedRect(QRectF(x,y,xx-x,yy-y),5,5)
+                x, y, xx, yy = coords
+                path.addRoundedRect(QRectF(x, y, xx - x, yy - y), 5, 5)
             self.shapes[name] = trans.map(path)
-            p.setPen(QPen(QColor("#899da7"),1))
+            p.setPen(QPen(QColor("#899da7"), 1))
             p.setBrush(QColor("#167565" if name == self.selected else "#1c2b35"))
             p.drawPath(path)
             if txt:
                 p.setPen(QColor("#edfaf8"))
-                p.setFont(QFont("Inter", 8 if kind=="poly" else 10, QFont.DemiBold))
+                p.setFont(QFont("Inter", 8 if kind == "poly" else 10, QFont.DemiBold))
                 p.drawText(path.boundingRect(), Qt.AlignCenter, txt)
         p.end()
 

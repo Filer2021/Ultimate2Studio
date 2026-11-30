@@ -1,4 +1,5 @@
 """Stock configuration transport and Linux enumeration."""
+
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,8 +9,13 @@ from ultimate2.device import Device
 from ultimate2.protocol import THEMES
 
 
-USB_NAMES = {0x310b: "XInput USB endpoint", 0x6012: "DInput endpoint", 0x6013: "2.4 GHz receiver",
-             0x3208: "USB bootloader candidate", 0x3107: "Idle receiver"}
+USB_NAMES = {
+    0x310B: "XInput USB endpoint",
+    0x6012: "DInput endpoint",
+    0x6013: "2.4 GHz receiver",
+    0x3208: "USB bootloader candidate",
+    0x3107: "Idle receiver",
+}
 MODES = {0: "Switch", 1: "Android / DInput", 3: "Windows / XInput"}
 
 
@@ -23,8 +29,11 @@ class Endpoint:
 
 
 def enumerate_usb():
-    channels = {Path(d).resolve(): (path, discovery.find_input_node(d) or "")
-                for path, pid, d in discovery.find_devices() if pid in USB_NAMES}
+    channels = {
+        Path(d).resolve(): (path, discovery.find_input_node(d) or "")
+        for path, pid, d in discovery.find_devices()
+        if pid in USB_NAMES
+    }
     result = []
     for d in sorted(Path("/sys/bus/usb/devices").glob("*")):
         try:
@@ -41,7 +50,7 @@ def enumerate_usb():
 
 def select_endpoint(endpoints):
     # A wired controller is preferred when its idle receiver is still plugged in.
-    wired = [e for e in endpoints if e.path and e.pid in (0x310b, 0x6012)]
+    wired = [e for e in endpoints if e.path and e.pid in (0x310B, 0x6012)]
     choices = wired or [e for e in endpoints if e.path and e.pid == 0x6013]
     return choices[0] if len(choices) == 1 else None
 
@@ -110,7 +119,11 @@ def write_record(endpoint, original, wanted):
                     pass
                 raise
         result = dev.read_config()
-        if span and not config.same(wanted, result, span=span):
+        expected = bytearray(original)
+        if span:
+            start, end = span
+            expected[start:end] = wanted[start:end]
+        if not config.same(expected, result):
             raise IOError("Profile readback differs. Reload the controller configuration.")
         return result
 
@@ -129,4 +142,4 @@ def version(info):
     if not info:
         return "Unavailable"
     beta = info.get("beta", 0)
-    return f"v{info['firmware']/100:.2f}" + (f" beta {beta}" if beta else "")
+    return f"v{info['firmware'] / 100:.2f}" + (f" beta {beta}" if beta else "")
