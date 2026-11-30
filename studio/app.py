@@ -557,13 +557,19 @@ class Window(QMainWindow):
         box.addWidget(label("Reported firmware · " + devices.version(self.info.get("controller"))))
         if self.firmware_identity:
             identified = self.firmware_identity
-            box.addWidget(label("Last USB hash-verified build · " + identified["name"]))
-            box.addWidget(
-                label(
-                    f"Verified {identified['verified_at']}\nApplication SHA-256 {identified['sha256']}",
-                    "muted",
-                )
+            revision = next((v for v in self.versions if v.key == identified.get("key")), None)
+            name = f"Community · ClosetPie107 · {revision.label}" if revision else identified["name"]
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+
+            stamp = (
+                datetime.fromisoformat(identified["verified_at"])
+                .astimezone(ZoneInfo("Europe/Kyiv"))
+                .strftime("%Y-%m-%d %H:%M %Z")
             )
+            box.addWidget(label("Last USB hash-verified build · " + name))
+            box.addWidget(label(f"Verified {stamp}\nApplication SHA-256 {identified['sha256']}", "muted"))
+
         else:
             box.addWidget(
                 label(
