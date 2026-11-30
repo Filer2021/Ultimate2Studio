@@ -380,14 +380,17 @@ class Window(QMainWindow):
             == QMessageBox.Yes
         )
 
-    def review(self):
+    def review(self, theme=None):
         try:
             wanted, changes = self.editor.encoded()
         except (ValueError, TypeError, KeyError, OverflowError, struct.error) as exc:
             QMessageBox.warning(self, "Invalid profile", str(exc))
             return
         if not changes:
-            self.status.setText("No pending profile changes.")
+            if theme is not None:
+                self.change_theme(theme)
+            else:
+                self.status.setText("No pending profile changes.")
             return
         saved_slots = config.decode(self.editor.raw)["slots"]
         display = []
@@ -407,16 +410,42 @@ class Window(QMainWindow):
         details = "\n".join(display)
         if self.confirm(
             "Write controller configuration",
-            f"Save {len(changes)} changed fields to the connected controller?\n\n{details}",
+            f"Save {len(changes)} changed fields to the connected controller?"
+            + (f" Apply {devices.THEMES[theme].title()} lighting after saving." if theme is not None else "")
+            + f"\n\n{details}",
         ):
             e, raw = self.endpoint, self.editor.raw
 
-            def saved(result):
-                self.editor.load((result, self.editor.theme))
-                self.log("Profile changes saved and verified.")
-                self.render()
+            previous_theme = self.editor.theme
 
-            self.busy("Saving configuration…", lambda log: devices.write_record(e, raw, wanted), saved)
+            def save(log):
+                result = devices.write_record(e, raw, wanted)
+                actual_theme = previous_theme
+                warning = ""
+                if theme is not None:
+                    try:
+                        devices.set_theme(e, theme)
+                        actual_theme = theme
+                    except (OSError, ValueError, SystemExit) as exc:
+                        warning = f"Profile colors were saved. Applying the animation failed · {exc}"
+                return result, actual_theme, warning
+
+            def saved(result):
+                record, actual_theme, warning = result
+                self.editor.load((record, actual_theme))
+                self.log(
+                    warning
+                    or (
+                        "Lighting colors saved and animation applied."
+                        if theme is not None
+                        else "Profile changes saved and verified."
+                    )
+                )
+                self.render()
+                if warning:
+                    QMessageBox.warning(self, "Lighting animation", warning)
+
+            self.busy("Saving controller settings…", save, saved)
 
     def export_config(self):
         path, _ = QFileDialog.getSaveFileName(

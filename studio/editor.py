@@ -40,6 +40,7 @@ class Editor:
         self.slot = 0
         self.selected = "P3"
         self.theme = None
+        self.pending_feedback = None
 
     def load(self, data):
         self.raw, self.theme = data
@@ -75,6 +76,7 @@ class Editor:
         return data, changes
 
     def draw(self, ui, section, layout):
+        self.pending_feedback = None
         if self.raw is None:
             if section == "Button Mapping":
                 ui.add_live(layout)
@@ -95,7 +97,8 @@ class Editor:
         toolbar.addWidget(slots)
         toolbar.addStretch()
         toolbar.addWidget(button("Reload", ui.read_config))
-        toolbar.addWidget(button("Review changes…", ui.review, True))
+        if section != "RGB Lighting":
+            toolbar.addWidget(button("Review changes…", ui.review, True))
         if section == "Profiles":
             box = card(layout, "Profile settings")
             form = QFormLayout()
@@ -235,7 +238,27 @@ class Editor:
                 themes.addItem(name.title(), code)
             themes.setCurrentIndex(themes.findData(self.theme))
             line.addWidget(themes)
-            line.addWidget(button("Apply theme…", lambda: ui.change_theme(themes.currentData())))
+            apply = button("Apply lighting…", lambda: ui.review(theme=themes.currentData()), True)
+            line.addWidget(apply)
+            feedback = label("")
+            feedback.setObjectName("lightingSaveStatus")
+            box.addWidget(feedback)
+            box.addWidget(
+                label(
+                    f"Editing profile {self.slot + 1}. Colors appear on the controller when this profile is active."
+                )
+            )
+
+            def pending():
+                _, changes = self.encoded()
+                feedback.setText(
+                    "Unsaved profile changes · Apply lighting to save colors and animation."
+                    if changes
+                    else "Colors match the loaded profile. Apply lighting to use the selected animation."
+                )
+
+            self.pending_feedback = pending
+            pending()
             for group, title in (
                 ("led_dynamic", "Dynamic"),
                 ("led_hotwheel", "Hotwheel"),
@@ -245,7 +268,7 @@ class Editor:
                 if group == "led_single":
                     box.addWidget(
                         label(
-                            "Choose a colored square to edit that LED. The first LED is at the top of each ring, followed clockwise. Review changes to save."
+                            "Choose a colored square to edit that LED. The first LED is at the top of each ring, followed clockwise. Apply lighting to save."
                         )
                     )
                     rings = QHBoxLayout()
@@ -295,6 +318,8 @@ class Editor:
                 self.slot_data[group].update(keys_map="0x00008000", trigger_mode=1, mapping_type=1)
             self.slot_data[group]["flag"] = "enabled"
         self.slot_data[group][key] = value
+        if self.pending_feedback:
+            self.pending_feedback()
 
     def reset(self, ui):
         self.doc["slots"][self.slot] = self.defaults()

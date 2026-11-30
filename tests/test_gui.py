@@ -193,3 +193,48 @@ def test_color_picker_updates_only_the_chosen_ring_led(win, monkeypatch):
     assert "#35c6ef" in rings[1].buttons[4].styleSheet()
     assert win.editor.encoded()[1] == ["slots/0/led_single/colors/16"]
     assert win.editor.raw == record
+
+
+@pytest.mark.parametrize(
+    "theme,group,key,value",
+    [
+        (2, "led_dynamic", "color", "#10dbbc"),
+        (3, "led_hotwheel", "bg_color", "#102030"),
+        (4, "led_single", "colors", ["#f0b020"] * 24),
+    ],
+)
+def test_apply_lighting_saves_colors_and_applies_animation(win, monkeypatch, theme, group, key, value):
+    from PySide6.QtWidgets import QComboBox, QLabel
+
+    record = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    doc = config.default_slot(config.decode(record), 0, "Lighting")
+    record, _ = config.encode(doc, record)
+    win.editor.load((record, 2))
+    win.go("RGB Lighting")
+    win.editor.set_value(group, key, value)
+    feedback = win.scroll.widget().findChild(QLabel, "lightingSaveStatus")
+    assert "Unsaved" in feedback.text()
+    commands = []
+
+    def write(endpoint, original, wanted):
+        assert original == record
+        assert config.decode(wanted)["slots"][0][group][key] == value
+        commands.append("colors")
+        return wanted
+
+    def apply(endpoint, selected):
+        assert selected == theme
+        commands.append("animation")
+
+    monkeypatch.setattr(device, "write_record", write)
+    monkeypatch.setattr(device, "set_theme", apply)
+    monkeypatch.setattr(win, "confirm", lambda *args: True)
+    monkeypatch.setattr(win, "busy", lambda title, fn, done: done(fn(lambda _: None)))
+    combo = win.scroll.widget().findChildren(QComboBox)[-1]
+    combo.setCurrentIndex(combo.findData(theme))
+    button = next(b for b in win.scroll.widget().findChildren(QPushButton) if b.text() == "Apply lighting…")
+    assert commands == []
+    button.click()
+    assert commands == ["colors", "animation"]
+    assert win.editor.theme == theme and win.editor.encoded()[1] == []
+    assert "match" in win.scroll.widget().findChild(QLabel, "lightingSaveStatus").text()
