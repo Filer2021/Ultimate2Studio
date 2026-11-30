@@ -887,6 +887,7 @@ class Window(QMainWindow):
         combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         combo.setMinimumContentsLength(25)
         combo.setMaxVisibleItems(14)
+        box.addWidget(combo)
         choices = {}
         selected = None
         if self.firmware_source == "community":
@@ -920,20 +921,17 @@ class Window(QMainWindow):
                 )
             )
         elif self.firmware_source == "studio":
-            for build in self.studio_builds:
-                combo.addItem(build.label, build.key)
+            for index, build in enumerate(self.studio_builds):
+                combo.addItem(
+                    build.label + (" · Most recent" if index == 0 else ""), build.key
+                )
                 if build.compatible:
                     choices[build.key] = build.key
                 else:
                     combo.model().item(combo.count() - 1).setEnabled(False)
             box.addWidget(
                 label(
-                    "Studio Hybrid firmware comes from this project's GitHub catalog. Patches are pinned to exact commits, checked by SHA-256 and constrained to the reviewed controller layout. Refreshing never installs firmware."
-                )
-            )
-            box.addWidget(
-                label(
-                    "All builds remain experimental. Owner-tested means reported Linux checks on one Ultimate 2 Wireless; hardware-test-pending builds need a first physical trial. Quick Layers require Studio 0.3.0 or later."
+                    "Experimental Bluetooth gamepad + keyboard/mouse firmware. Versions are newest first and show their testing status. Configure Hybrid mappings over direct USB. Refreshing checks GitHub without installing firmware."
                 )
             )
             box.addWidget(
@@ -979,9 +977,9 @@ class Window(QMainWindow):
                 self.firmware_choice = next(iter(choices), "")
             self.target = choices.get(self.firmware_choice, "")
             combo.setCurrentIndex(combo.findData(self.firmware_choice))
-            box.addWidget(combo)
         else:
             self.target = ""
+        combo.setVisible(bool(combo.count()))
         if self.firmware_source == "official":
             candidate = next(
                 (
