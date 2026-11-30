@@ -144,3 +144,52 @@ def test_mapping_table_edits_draft_and_shows_saved_output(win):
     assert grid.item(row, 1).text() == "Unassigned" and grid.item(row, 2).text() == "A"
     assert win.editor.encoded()[1] == ["slots/0/mapping/P3"]
     assert win.editor.raw == record
+
+
+def test_dinput_extra_buttons_light_the_physical_parts(win, monkeypatch):
+    from evdev import InputEvent, ecodes as ev
+    from studio.live_input import GamepadInput
+    from studio.widgets import LivePanel
+    from unittest.mock import Mock
+
+    source = Mock()
+    source.info.product = 0x6012
+    source.capabilities.return_value = {}
+    source.active_keys.return_value = []
+    monkeypatch.setattr("studio.live_input.InputDevice", lambda _: source)
+    reader = GamepadInput("synthetic")
+    panel = LivePanel()
+    for code, part, printed in ((704, "P3", "L4"), (705, "P4", "R4"), (309, "P2", "PL"), (306, "P1", "PR")):
+        reader.consume(InputEvent(0, 0, ev.EV_KEY, code, 1))
+        panel.show_state(reader)
+        assert part in panel.drawing.pressed and printed in panel.activity.text()
+        reader.consume(InputEvent(0, 0, ev.EV_KEY, code, 0))
+        panel.show_state(reader)
+        assert part not in panel.drawing.pressed and printed + " released" in panel.activity.text()
+    source.info.product = 0x310B
+    reader.reset()
+    assert reader.button_name(306) == "BTN_C"
+    reader.close()
+
+
+def test_color_picker_updates_only_the_chosen_ring_led(win, monkeypatch):
+    from studio.widgets import LedRing
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog
+    from PySide6.QtTest import QTest
+    from PySide6.QtCore import Qt
+
+    raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    doc = config.default_slot(config.decode(raw), 0, "Color")
+    record, _ = config.encode(doc, raw)
+    win.editor.load((record, 2))
+    win.go("RGB Lighting")
+    rings = win.scroll.widget().findChildren(LedRing)
+    assert len(rings) == 2 and all(len(r.buttons) == 12 for r in rings)
+    assert win.editor.encoded()[1] == []
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *args: QColor("#35c6ef"))
+    QTest.mouseClick(rings[1].buttons[4], Qt.LeftButton)
+    assert rings[1].colors[4] == "#35c6ef"
+    assert "#35c6ef" in rings[1].buttons[4].styleSheet()
+    assert win.editor.encoded()[1] == ["slots/0/led_single/colors/16"]
+    assert win.editor.raw == record

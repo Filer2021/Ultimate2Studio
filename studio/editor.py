@@ -2,6 +2,7 @@
 
 import copy
 from functools import partial
+from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -21,7 +22,7 @@ from PySide6.QtWidgets import (
 from ultimate2 import config
 from ultimate2.gui.catalog import DISPLAY, KEY_NAMES, GYRO_KEYS
 from ultimate2.protocol import THEMES
-from .widgets import button, card, label
+from .widgets import LedRing, color_icon, button, card, label
 
 
 def output_name(code):
@@ -78,11 +79,7 @@ class Editor:
             if section == "Button Mapping":
                 ui.add_live(layout)
             box = card(layout, "Onboard profiles")
-            box.addWidget(
-                label(
-                    "Turn on the controller and read its stock configuration to edit the three onboard profiles."
-                )
-            )
+            box.addWidget(label(ui.configuration_hint()))
             b = button("Read configuration", ui.read_config, True)
             b.setEnabled(ui.has_pad())
             box.addWidget(b)
@@ -244,14 +241,28 @@ class Editor:
                 ("led_hotwheel", "Hotwheel"),
                 ("led_single", "Custom ring LEDs"),
             ):
-                form = QFormLayout()
-                card(layout, title).addLayout(form)
+                box = card(layout, title)
                 if group == "led_single":
-                    for i in range(24):
-                        self.color(
-                            form, group, "colors", f"{'Left' if i < 12 else 'Right'} LED {i % 12 + 1}", i
+                    box.addWidget(
+                        label(
+                            "Choose a colored square to edit that LED. The first LED is at the top of each ring, followed clockwise. Review changes to save."
                         )
+                    )
+                    rings = QHBoxLayout()
+                    box.addLayout(rings)
+                    for start, side in ((0, "Left"), (12, "Right")):
+                        ring = LedRing(self.section(group)["colors"][start : start + 12], side)
+
+                        def change(index, color, offset=start):
+                            colors = list(self.section("led_single")["colors"])
+                            colors[offset + index] = color
+                            self.set_value("led_single", "colors", colors)
+
+                        ring.colorChanged.connect(change)
+                        rings.addWidget(ring)
                 else:
+                    form = QFormLayout()
+                    box.addLayout(form)
                     self.color(form, group, "color", "Foreground")
                     self.color(form, group, "bg_color", "Background")
                     if group == "led_hotwheel":
@@ -324,12 +335,15 @@ class Editor:
         value = self.section(group)[key]
         value = value if i is None else value[i]
         w = QPushButton(value)
+        w.setIcon(color_icon(value))
+        w.setIconSize(QSize(28, 20))
 
         def choose():
             c = QColorDialog.getColor(QColor(w.text()), w, title)
             if c.isValid():
                 v = c.name()
                 w.setText(v)
+                w.setIcon(color_icon(v))
                 if i is None:
                     self.set_value(group, key, v)
                 else:

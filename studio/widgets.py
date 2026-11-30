@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
 )
 from ultimate2.gui import geometry as g
+from ultimate2.gui.catalog import DISPLAY
 
 
 def label(text, role=None):
@@ -129,7 +130,11 @@ class ControllerDrawing(QWidget):
                 edge = -18 if left else 458
                 caption = QRectF(-70 if left else 461, y - 12, 48, 24)
                 color = (
-                    "#ffbf61" if self.selected == name else "#65e6c6" if name in self.pressed else "#8faab8"
+                    "#ffbf61"
+                    if self.selected == name
+                    else "#65e6c6"
+                    if name in self.pressed or name in self.flashes
+                    else "#8faab8"
                 )
                 p.setPen(QPen(QColor(color), 1))
                 p.drawLine(QPointF(edge, y), QPointF(end_x, py))
@@ -203,8 +208,69 @@ class LivePanel(QFrame):
             meter.setFormat(key + "    " + ("%p%" if level is not None else "—"))
             meter.setValue(round((level or 0) * 100))
         if reader:
-            message = "Held   " + (", ".join(sorted(down)) or "None")
+            message = "Held   " + (", ".join(sorted(DISPLAY.get(name, name) for name in down)) or "None")
             if reader.last:
                 message += "     ·     Last   " + reader.last
         if message != self.activity.text():
             self.activity.setText(message)
+
+
+def color_icon(value):
+    from PySide6.QtGui import QIcon, QPixmap
+
+    pixmap = QPixmap(28, 20)
+    pixmap.fill(QColor(value))
+    return QIcon(pixmap)
+
+
+class LedRing(QWidget):
+    """Twelve keyboard-focusable LED squares around a joystick."""
+
+    colorChanged = Signal(int, str)
+
+    def __init__(self, colors, side):
+        super().__init__()
+        self.setMinimumSize(195, 210)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setFixedHeight(225)
+        self.colors = list(colors)
+        self.buttons = []
+        self.center = QLabel(side + "\njoystick", self)
+        self.center.setAlignment(Qt.AlignCenter)
+        self.center.setObjectName("joystickCenter")
+        for index, value in enumerate(colors):
+            w = QPushButton(self)
+            w.setFixedSize(28, 28)
+            w.setCursor(Qt.PointingHandCursor)
+            w.setAccessibleName(f"{side} ring LED {index + 1}")
+            w.clicked.connect(lambda checked=False, i=index: self.choose(i))
+            self.buttons.append(w)
+            self.paint_color(index, value)
+
+    def paint_color(self, index, value):
+        self.colors[index] = value
+        w = self.buttons[index]
+        w.setStyleSheet(
+            f"QPushButton {{background-color: {value}; border: 2px solid #76848c; border-radius: 3px;}}"
+            "QPushButton:focus {border: 3px solid palette(highlight);}"
+        )
+        w.setToolTip(f"LED {index + 1} · {value}")
+        w.setAccessibleDescription(value)
+
+    def choose(self, index):
+        from PySide6.QtWidgets import QColorDialog
+
+        color = QColorDialog.getColor(QColor(self.colors[index]), self, self.buttons[index].accessibleName())
+        if color.isValid():
+            self.paint_color(index, color.name())
+            self.colorChanged.emit(index, color.name())
+
+    def resizeEvent(self, event):
+        from math import sin, cos, pi
+
+        cx, cy = self.width() / 2, 112
+        self.center.setGeometry(round(cx - 49), round(cy - 49), 98, 98)
+        for i, w in enumerate(self.buttons):
+            angle = i * pi / 6
+            w.move(round(cx + 85 * sin(angle) - 14), round(cy - 85 * cos(angle) - 14))
+        super().resizeEvent(event)

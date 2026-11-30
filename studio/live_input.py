@@ -4,6 +4,7 @@ from time import monotonic
 
 from evdev import InputDevice, ecodes as ev
 from ultimate2.gui.live_input import BTN_NAMES
+from ultimate2.gui.catalog import DISPLAY
 
 BUTTONS = {
     **BTN_NAMES,
@@ -14,6 +15,10 @@ BUTTONS = {
     ev.BTN_TL2: "LT",
     ev.BTN_TR2: "RT",
 }
+
+
+# Physically verified on the Ultimate 2 Wireless receiver in DInput.
+DINPUT_BUTTONS = {ev.BTN_TRIGGER_HAPPY1: "P3", ev.BTN_TRIGGER_HAPPY2: "P4", ev.BTN_Z: "P2", ev.BTN_C: "P1"}
 
 
 class GamepadInput:
@@ -47,16 +52,18 @@ class GamepadInput:
         }
         if ev.ABS_RX not in self.ranges and ev.ABS_RY not in self.ranges:
             self.names.update({ev.ABS_Z: "RX", ev.ABS_RZ: "RY", ev.ABS_BRAKE: "LT", ev.ABS_GAS: "RT"})
+        self.buttons = dict(BUTTONS)
+        if getattr(getattr(self.device, "info", None), "product", None) == 0x6012:
+            self.buttons.update(DINPUT_BUTTONS)
         self.last_press.clear()
         self.keys = {self.button_name(code) for code in self.device.active_keys() if code >= ev.BTN_MISC}
         self.axes.clear()
         for code, info in self.ranges.items():
             self.axis(code, info.value)
 
-    @staticmethod
-    def button_name(code):
+    def button_name(self, code):
         name = ev.BTN.get(code, f"Button {code}")
-        return BUTTONS.get(code, name[0] if isinstance(name, tuple) else name)
+        return self.buttons.get(code, name[0] if isinstance(name, tuple) else name)
 
     def axis(self, code, value):
         name = self.names.get(code)
@@ -97,7 +104,8 @@ class GamepadInput:
                 self.last_press[name] = monotonic()
             else:
                 self.keys.discard(name)
-            self.last = name + (" pressed" if event.value else " released")
+
+            self.last = DISPLAY.get(name, name) + (" pressed" if event.value else " released")
         elif event.type == ev.EV_ABS:
             self.axis(event.code, event.value)
 

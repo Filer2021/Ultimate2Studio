@@ -22,3 +22,11 @@ Startup shortcut conflicts are already visible in upstream. Bluetooth Home+B/X/Y
 ## Mapping diagnostics for the Studio firmware
 
 The 0.1.1 diagram displays gamepad outputs received by Linux. If L4 and the physical A button both send A, XInput supplies the same event for both. A future capability in the wired Studio protocol could report physical button state before applying the onboard mapping. That would let Studio show the physical source and resulting gamepad or keyboard output side by side. This capability needs a firmware implementation and hardware tests before it can appear as a live control.
+
+## Next controller firmware milestone
+
+The Studio-first amendment makes the versioned wired configuration extension the next firmware development task. Begin with build identity and capability discovery. Add a bounded command for the existing persistent 2.4 GHz mode preference, with readback and power-cycle tests, before Bluetooth slot editing. Keep slot number, input protocol, connection type and active profile as separate fields.
+
+At the pinned upstream revision, `patches/u2w/csa2.c` contains `s2_usb_out_hook`, which calls the stock output handler and adds DInput rumble handling. Its wired DInput descriptor includes vendor reports 0x02/0x81, while the stock Wireless receiver's DInput descriptor observed on the development unit exposes gamepad and rumble reports only. A controller-side wired extension therefore needs descriptor, endpoint, command-dispatch and code-space validation. It does not establish a configuration channel through the stock receiver in DInput.
+
+Prepare the TC32 toolchain and reproduce the upstream build from the private stock image. Check hook boundaries and remaining cave space. Add host tests for version negotiation, length limits, unsupported commands and persistent preference validation. Build and dry-run the resulting controller patch, then request approval for its first physical installation. Hybrid Input and receiver changes follow their later stages.

@@ -39,3 +39,9 @@ The original upstream Switch 2 BLE dry run proposed 12 sectors, with the header 
 ### Wireless XInput and Studio 0.1.1
 
 With the controller cable removed, the 2.4 GHz receiver changed from USB 2dc8:6013 to 2dc8:310b. The configuration query returned receiver v1.06 and logical 0x6013. The downstream query returned controller v1.10 and battery status. Studio opened profile 1 and read the 1,592-byte configuration over the receiver. On the associated gamepad event node, a physical LB press and release, left trigger travel and left-stick movement were observed. Qt tests exercise those event types, reconnect cleanup and local-only mapping edits. Individual paddle and DInput behavior still need separate physical checks.
+
+### DInput buttons and LED editor in Studio 0.1.2
+
+The owner pressed L4, R4, PL and PR in that order over the Wireless receiver in DInput. The observed press and release pairs were Linux key codes 704 (Trigger Happy 1), 705 (Trigger Happy 2), 309 (Z) and 306 (C). Studio maps those codes to the physical button shapes only for the Ultimate 2 Wireless DInput identity. The receiver exposed USB 2dc8:6012 with gamepad and rumble reports and no stock vendor configuration reports. Configuration unavailability is explained in the UI.
+
+The custom LED editor renders two rings of twelve focusable squares. A native color-picker regression check changes one LED in the draft and verifies the other fields and original record stay intact. Dynamic and Hotwheel colors include visible swatches. Physical LED output still requires an approved save and on-device inspection.

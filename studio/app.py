@@ -236,20 +236,32 @@ class Window(QMainWindow):
 
             self.busy("Reading device status", inspect, report, quiet=True)
         elif changed or force:
-            self.status.setText(
-                "USB bootloader detected" if self.has_boot() else "Waiting for a supported controller"
-            )
+            self.status.setText(self.connection_status())
 
     def connection_status(self):
         if self.has_boot():
             return "Wired USB bootloader detected"
         if self.has_pad():
             return "Connected over 2.4 GHz" if self.info.get("wireless") else "Connected by USB"
-        if devices.input_endpoint(self.endpoints, self.endpoint):
-            return "Gamepad input available · configuration unconfirmed"
+        input_device = devices.input_endpoint(self.endpoints, self.endpoint)
+        if input_device:
+            return (
+                "DInput connected · live testing available"
+                if input_device.pid == 0x6012
+                else "Gamepad input available · configuration unconfirmed"
+            )
         if self.info.get("receiver"):
             return "Receiver connected · waiting for controller"
         return self.info.get("error", "Waiting for controller")
+
+    def configuration_hint(self):
+        if any(e.pid == 0x6012 and e.input and not e.path for e in self.endpoints):
+            return (
+                "Live DInput testing is available. This interface exposes gamepad and rumble reports only. "
+                "Stock profile, RGB and firmware queries require the configuration channel in XInput mode "
+                "or a normal USB connection."
+            )
+        return "Turn on the controller and read its stock configuration to edit the three onboard profiles."
 
     def has_pad(self):
         return bool(self.info.get("controller"))
@@ -304,6 +316,12 @@ class Window(QMainWindow):
         slot = self.info.get("slot")
         profile = f"Profile {slot + 1}" if slot in (0, 1, 2) else "Default" if slot == 3 else "Unavailable"
         mode = self.editor.doc["gamepad_mode"] if self.editor.doc else None
+        input_device = devices.input_endpoint(self.endpoints, self.endpoint)
+        protocol = (
+            ("DInput" if input_device.pid == 0x6012 else "XInput")
+            if input_device
+            else devices.MODES.get(mode, "Unavailable")
+        )
         note = self.info.get("error")
         box = self.facts(
             l,
@@ -314,16 +332,13 @@ class Window(QMainWindow):
                 ("Receiver firmware", devices.version(self.info.get("receiver"))),
                 ("Battery", f"{pad['battery']}%" if pad and "battery" in pad else "Unavailable"),
                 ("Onboard profile", profile),
-                (
-                    "Input protocol",
-                    devices.USB_NAMES[self.endpoint.pid].split(" ")[0]
-                    if self.endpoint and self.endpoint.pid in (0x310B, 0x6012)
-                    else devices.MODES.get(mode, "Unavailable"),
-                ),
+                ("Input protocol", protocol),
             ],
         )
         if note:
             box.addWidget(label(note))
+        if not self.has_pad() and any(e.input for e in self.endpoints):
+            box.addWidget(label(self.configuration_hint()))
         actions = QHBoxLayout()
         box.addLayout(actions)
         actions.addWidget(button("Refresh status", lambda: self.poll(True)))

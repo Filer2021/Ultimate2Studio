@@ -1,6 +1,6 @@
 # Ultimate 2 Studio
 
-A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.1 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
+A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.2 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
 
 ## Open Studio
 
@@ -8,7 +8,9 @@ On this machine, open **Ultimate 2 Studio** from the KDE application menu or run
 
 ## See and edit gamepad input
 
-Overview opens the live controller diagram automatically on a supported Linux gamepad interface. Green indicates held outputs, the stick markers follow movement, and LT/RT show proportional travel. The last button event stays visible after release. This works over the USB cable and the 2.4 GHz receiver in XInput mode.
+Overview opens the live controller diagram automatically on a supported Linux gamepad interface. Green indicates held outputs, the stick markers follow movement, and LT/RT show proportional travel. The last button event stays visible after release. This works over the USB cable and the 2.4 GHz receiver. DInput also highlights the four independent extra buttons. Stock DInput configuration availability is explained in the app.
+
+RGB Lighting provides color swatches and two rings of twelve clickable LED squares. Each square opens the native color picker. Colors stay in the draft until you review and save them.
 
 In **Button Mapping**, read the controller configuration, select an onboard profile and choose a physical button on the diagram or in the table. **Saved output** shows the profile read from the controller. **Draft output** shows the edit that **Review changes** will offer to write. For example, assigning L4 to A makes L4 send the gamepad's A input when that profile is active. An XInput report containing A cannot identify which physical button produced it. P1, P2, P3 and P4 are the stock codes corresponding to PR, PL, L4 and R4. Keyboard assignments for the proposed Hybrid Input mode require future firmware support.
 
