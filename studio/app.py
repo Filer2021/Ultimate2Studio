@@ -1,0 +1,574 @@
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+
+from PySide6.QtCore import (QLockFile, QSettings, QSize, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal)
+from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFormLayout, QFrame, QHBoxLayout,
+                               QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
+                               QProgressBar, QScrollArea, QVBoxLayout, QWidget)
+from ultimate2 import config
+from . import BACKEND, ROOT, VERSION
+from . import device as devices, firmware as fw
+from .editor import Editor
+from .widgets import ControllerDrawing, button, card, label
+
+SECTIONS = {
+    "Overview": "input-gaming", "Firmware": "system-software-update", "Connectivity": "network-wired",
+    "Profiles": "document-properties", "Button Mapping": "input-keyboard", "Joysticks and Triggers": "preferences-desktop-gaming",
+    "RGB Lighting": "preferences-color", "Diagnostics": "utilities-system-monitor", "Recovery": "document-revert",
+    "Settings": "configure",
+}
+BOOT_GUIDE = "Power off the controller. Hold LB and RB while connecting its USB-C data cable directly to the computer, then release both buttons."
+EDITOR_PAGES = ("Profiles","Button Mapping","Joysticks and Triggers","RGB Lighting")
+CONFIG_URL = "https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux"
+
+
+class Job(QThread):
+    message = Signal(str)
+
+    def __init__(self, fn, parent):
+        super().__init__(parent)
+        self.fn = fn
+        self.result = None
+        self.error = None
+
+    def run(self):
+        try:
+            self.result = self.fn(self.message.emit)
+        except (Exception,SystemExit) as exc:
+            self.error = str(exc) or type(exc).__name__
+
+
+class Window(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Ultimate 2 Studio")
+        self.setWindowIcon(QIcon.fromTheme("input-gaming"))
+        self.resize(980,720)
+        self.settings = QSettings("Ultimate2Studio","Studio")
+        self.apply_theme(self.settings.value("appearance","System"))
+        self.manager = fw.Manager()
+        self.editor = Editor()
+        self.endpoints = ()
+        self.endpoint = None
+        self.info = {}
+        self.target = "switch2"
+        self.job = None
+        self.lines = []
+        self.update_text = ""
+        self.current = "Overview"
+        self.monitor = None
+        self.live_values = {}
+        host = QWidget()
+        self.setCentralWidget(host)
+        shell = QHBoxLayout(host)
+        shell.setContentsMargins(0,0,0,0)
+        shell.setSpacing(0)
+        rail = QFrame()
+        rail.setObjectName("rail")
+        rail.setFixedWidth(222)
+        sidebar = QVBoxLayout(rail)
+        sidebar.setContentsMargins(13,24,13,12)
+        sidebar.setSpacing(12)
+        sidebar.addWidget(label("Ultimate 2 Studio","brand"))
+        self.nav = QListWidget()
+        self.nav.setObjectName("nav")
+        for title, icon in SECTIONS.items():
+            item = QListWidgetItem(QIcon.fromTheme(icon), title)
+            item.setSizeHint(QSize(175, 40))
+            self.nav.addItem(item)
+        sidebar.addWidget(self.nav)
+        sidebar.addWidget(label("Studio  "+VERSION,"muted"))
+        shell.addWidget(rail)
+        self.right = QVBoxLayout()
+        self.right.setSpacing(0)
+        shell.addLayout(self.right,1)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.NoFrame)
+        self.right.addWidget(self.scroll)
+        self.progress = QProgressBar()
+        self.progress.setRange(0,0)
+        self.progress.setFixedHeight(4)
+        self.progress.hide()
+        self.right.addWidget(self.progress)
+        self.status = label("Scanning USB…","status")
+        self.right.addWidget(self.status)
+        self.nav.currentRowChanged.connect(self.change_page)
+        self.nav.setCurrentRow(0)
+        self.timer = QTimer(self)
+        self.timer.setInterval(2500)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start()
+        self.live_timer = QTimer(self)
+        self.live_timer.setInterval(60)
+        self.live_timer.timeout.connect(self.poll_input)
+        QTimer.singleShot(0,lambda:self.poll(True))
+
+    def apply_theme(self, name):
+        scheme = {"System":Qt.ColorScheme.Unknown,"Light":Qt.ColorScheme.Light,"Dark":Qt.ColorScheme.Dark}
+        QApplication.styleHints().setColorScheme(scheme.get(name,Qt.ColorScheme.Unknown))
+        self.settings.setValue("appearance",name)
+
+    def change_page(self,i):
+        if i < 0:
+            return
+        self.stop_input()
+        self.current = list(SECTIONS)[i]
+        self.render()
+
+    def go(self,name):
+        self.nav.setCurrentRow(list(SECTIONS).index(name))
+
+    def busy(self, title, fn, done=None, quiet=False):
+        if self.job:
+            if not quiet and self.job.property("background"):
+                previous = self.job
+                previous.finished.connect(lambda: QTimer.singleShot(0, lambda: self.busy(title,fn,done)))
+            return
+        worker = Job(fn,self)
+        worker.setProperty("background",quiet)
+        self.job = worker
+        if not quiet:
+            self.status.setText(title)
+            self.progress.show()
+            self.scroll.setEnabled(False)
+            self.nav.setEnabled(False)
+        worker.message.connect(self.log)
+        def finish():
+            self.job = None
+            self.progress.hide()
+            self.scroll.setEnabled(True)
+            self.nav.setEnabled(True)
+            if worker.error:
+                self.log(worker.error)
+                self.status.setText(worker.error)
+                if not quiet:
+                    self.render()
+                    QMessageBox.warning(self, title, worker.error)
+            else:
+                if done:
+                    done(worker.result)
+                if not quiet:
+                    self.status.setText(self.lines[-1] if self.lines else "Ready")
+            worker.deleteLater()
+        worker.finished.connect(finish)
+        worker.start()
+
+    def log(self,text):
+        if text:
+            self.lines.extend(text.splitlines())
+            self.lines = self.lines[-300:]
+            if getattr(self,"console",None):
+                self.console.setPlainText("\n".join(self.lines))
+                self.console.verticalScrollBar().setValue(self.console.verticalScrollBar().maximum())
+            self.status.setText(self.lines[-1])
+
+    def poll(self,force=False):
+        if self.job or QApplication.activeModalWidget():
+            return
+        rows = devices.enumerate_usb()
+        changed = rows != self.endpoints
+        if changed:
+            self.stop_input()
+            self.manager.discard()
+            self.info = {}
+            self.endpoints = rows
+            self.endpoint = devices.select_endpoint(rows)
+            self.editor = Editor()
+            self.render()
+        if self.endpoint and (changed or force or self.endpoint.pid == 0x6013 and self.current == "Overview"):
+            endpoint = self.endpoint
+            def report(info):
+                altered = self.info != info
+                self.info = info
+                self.status.setText("Controller responding" if self.has_pad() else "Receiver connected · waiting for controller")
+                if altered or force:
+                    self.render()
+            def inspect(log):
+                try:
+                    info = devices.inspect(endpoint)
+                    receivers = [e for e in rows if e.pid==0x6013 and e.path]
+                    if endpoint.pid != 0x6013 and len(receivers)==1:
+                        try:
+                            info["receiver"] = devices.receiver_info(receivers[0])
+                        except (OSError,ValueError,SystemExit):
+                            pass
+                    return info
+                except (OSError, ValueError, SystemExit) as exc:
+                    return {"error":str(exc)}
+            self.busy("Reading device status",inspect,report,quiet=True)
+        elif changed or force:
+            self.status.setText("USB bootloader detected" if self.has_boot() else "Waiting for a supported controller")
+
+    def has_pad(self):
+        return bool(self.info.get("controller"))
+
+    def has_boot(self):
+        return sum(e.pid==0x3208 for e in self.endpoints)==1
+
+    def render(self):
+        self.console = None
+        content = QWidget()
+        l = QVBoxLayout(content)
+        l.setAlignment(Qt.AlignTop)
+        l.setContentsMargins(26,24,26,20)
+        l.setSpacing(14)
+        l.addWidget(label(self.current,"title"))
+        if self.current in EDITOR_PAGES:
+            self.editor.draw(self,self.current,l)
+        else:
+            {"Overview":self.overview,"Firmware":self.firmware,"Connectivity":self.connectivity,
+             "Diagnostics":self.diagnostics,"Recovery":self.recovery,"Settings":self.preferences}[self.current](l)
+        old = self.scroll.takeWidget()
+        self.scroll.setWidget(content)
+        if old:
+            old.deleteLater()
+
+    def facts(self,l,title,items):
+        box = card(l,title)
+        form = QFormLayout()
+        form.setVerticalSpacing(8)
+        box.addLayout(form)
+        for k,v in items:
+            form.addRow(label(k,"muted"),label(str(v)))
+        return box
+
+    def overview(self,l):
+        frame = QFrame()
+        frame.setObjectName("hero")
+        l.addWidget(frame)
+        row = QHBoxLayout(frame)
+        row.setContentsMargins(22,16,18,16)
+        text = QVBoxLayout()
+        row.addLayout(text,3)
+        text.addStretch()
+        text.addWidget(label("8BitDo","heroBrand"))
+        text.addWidget(label("Ultimate 2 Wireless","heroName"))
+        state = ("Controller connected" if self.has_pad() else "Bootloader detected" if self.has_boot()
+                 else "Receiver connected" if self.info.get("receiver") else "Waiting for controller")
+        text.addWidget(label(state,"heroState"))
+        text.addStretch()
+        picture = ControllerDrawing()
+        picture.setFixedHeight(150)
+        row.addWidget(picture,2)
+        pad = self.info.get("controller")
+        slot = self.info.get("slot")
+        profile = f"Profile {slot+1}" if slot in (0,1,2) else "Default" if slot == 3 else "Unavailable"
+        mode = self.editor.doc["gamepad_mode"] if self.editor.doc else None
+        note = self.info.get("error")
+        box = self.facts(l,"Device status",[
+            ("Connection",devices.USB_NAMES[self.endpoint.pid] if self.endpoint else state),
+            ("Controller firmware",devices.version(pad)),("Receiver firmware",devices.version(self.info.get("receiver"))),
+            ("Battery",f"{pad['battery']}%" if pad and "battery" in pad else "Unavailable"),
+            ("Onboard profile",profile),("Configuration mode", devices.MODES.get(mode, "Read configuration" if pad else "Unavailable"))])
+        if note:
+            box.addWidget(label(note))
+        actions = QHBoxLayout()
+        box.addLayout(actions)
+        actions.addWidget(button("Refresh status",lambda:self.poll(True)))
+        cfg = button("Read configuration",self.read_config,True)
+        cfg.setEnabled(self.has_pad())
+        actions.addWidget(cfg)
+        box = card(l,"Controller firmware")
+        box.addWidget(label("Back up the controller and review the proposed changes before installing community firmware."))
+        box.addWidget(button("Open firmware manager",lambda:self.go("Firmware")))
+
+    def read_config(self):
+        if self.editor.raw and self.editor.doc != config.decode(self.editor.raw):
+            if not self.confirm("Reload configuration","Discard the current draft and read the controller again?"):
+                return
+        e = self.endpoint
+        def loaded(data):
+            self.editor.load(data)
+            self.log("Read the controller’s three profile slots.")
+            if self.current == "Overview":
+                self.go("Profiles")
+            else:
+                self.render()
+        self.busy("Reading onboard profiles…",lambda log:devices.read_record(e),loaded)
+
+    def confirm(self,title,body):
+        return QMessageBox.question(self,title,body,QMessageBox.Yes | QMessageBox.Cancel,QMessageBox.Cancel)==QMessageBox.Yes
+
+    def review(self):
+        try:
+            wanted, changes = self.editor.encoded()
+        except (ValueError,TypeError,KeyError,OverflowError,struct.error) as exc:
+            QMessageBox.warning(self,"Invalid profile",str(exc))
+            return
+        if not changes:
+            self.status.setText("No pending profile changes.")
+            return
+        details = "\n".join(changes[:14]) + (f"\n… and {len(changes)-14} more" if len(changes)>14 else "")
+        if self.confirm("Write controller configuration",f"Save {len(changes)} changed fields to the connected controller?\n\n{details}"):
+            e, raw = self.endpoint,self.editor.raw
+            def saved(result):
+                self.editor.load((result,self.editor.theme))
+                self.log("Profile changes saved and verified.")
+                self.render()
+            self.busy("Saving configuration…",lambda log:devices.write_record(e,raw,wanted),saved)
+
+    def export_config(self):
+        path,_ = QFileDialog.getSaveFileName(self,"Export stock configuration","ultimate2-profile.u2cfg","Controller record (*.u2cfg)")
+        if path:
+            try:
+                fw.boot.atomic_write_bytes(Path(path),self.editor.raw)
+                self.status.setText(f"Exported configuration to {path}")
+            except OSError as exc:
+                QMessageBox.warning(self,"Export failed",str(exc))
+
+    def import_config(self):
+        path,_ = QFileDialog.getOpenFileName(self,"Import stock configuration","","Controller record (*.u2cfg)")
+        if path:
+            try:
+                data = Path(path).read_bytes()
+                if len(data)!=config.CFG_SIZE:
+                    raise ValueError("Expected a 1592-byte Ultimate 2 Wireless configuration record.")
+                draft = config.decode(data)
+                if draft["gamepad_mode"] != self.editor.doc["gamepad_mode"]:
+                    raise ValueError("The imported record belongs to a different configuration mode.")
+                self.editor.doc["slots"] = draft["slots"]
+                self.render()
+                self.status.setText("Imported three profiles into the draft. Review changes to apply.")
+            except (OSError,ValueError) as exc:
+                QMessageBox.warning(self,"Import failed",str(exc))
+
+    def change_theme(self,theme):
+        if theme and self.confirm("Write lighting theme","Apply this lighting theme to the connected controller?"):
+            def done(_):
+                self.editor.theme = theme
+                self.log("Lighting theme applied and verified.")
+            self.busy("Applying theme…",lambda log:devices.set_theme(self.endpoint,theme),done)
+
+    def connectivity(self,l):
+        self.facts(l,"USB enumeration",[(e.port, f"2dc8:{e.pid:04x} · {devices.USB_NAMES[e.pid]}") for e in self.endpoints]
+                   or [("USB","No matching endpoint")])
+        box = card(l,"Connection preferences")
+        box.addWidget(label("The community firmware remembers the 2.4 GHz mode and four Bluetooth pairing slots. Its current USB protocol does not expose those preferences to Studio."))
+        box.addWidget(label("Wired USB will be the first transport for the Studio configuration protocol. Pairing slots, operating mode and onboard profile will have separate controls once firmware support is available."))
+        box.addWidget(button("Upstream connection guide", lambda:self.open_url(fw.REPO_URL+"/blob/"+fw.PIN+"/README.md")))
+
+    def firmware(self,l):
+        box = card(l,"Target firmware")
+        combo = QComboBox()
+        for key,name in fw.NAMES.items():
+            combo.addItem(name,key)
+        combo.addItem("Studio firmware · no build available",None)
+        combo.model().item(combo.count()-1).setEnabled(False)
+        combo.setCurrentIndex(combo.findData(self.target))
+        box.addWidget(combo)
+        def select(_):
+            self.manager.discard()
+            self.target = combo.currentData()
+            self.render()
+        combo.currentIndexChanged.connect(select)
+        box.addWidget(label(BOOT_GUIDE))
+        ready = self.has_boot()
+        box.addWidget(label("Bootloader detected · identification required" if ready else "Waiting for one wired USB bootloader (2dc8:3208).","muted"))
+        row = QHBoxLayout()
+        box.addLayout(row)
+        prepare = button("Back up and validate",self.prepare,True)
+        prepare.setEnabled(ready)
+        row.addWidget(prepare)
+        plan = self.manager.plan
+        install = button("Restore stock…" if self.target=="stock" else "Install firmware…",self.install)
+        install.setEnabled(bool(plan and plan.sectors and ready))
+        row.addWidget(install)
+        if plan:
+            box.addWidget(label(f"{fw.NAMES[plan.source]} → {fw.NAMES[plan.key]}\n{len(plan.sectors)} changed sectors · SHA-256 {fw.boot.sha256(plan.target)}"))
+        self.history(l)
+        box = card(l,"Upstream revisions")
+        row = QHBoxLayout()
+        box.addLayout(row)
+        row.addWidget(button("Check for updates",self.updates))
+        row.addWidget(button("Browse firmware commits",lambda:self.open_url(fw.REPO_URL+"/commits/main/")))
+        if self.update_text:
+            box.addWidget(label(self.update_text))
+        if self.lines:
+            self.add_console(l)
+
+    def history(self,l):
+        box = card(l,"Known-good firmware")
+        key = self.settings.value("knownGood","")
+        box.addWidget(label(f"Recorded build · {fw.NAMES[key]}" if key in fw.NAMES else "Record a build here after it passes your controller tests."))
+        last = self.settings.value("lastInstalled","")
+        if last in fw.NAMES and self.has_pad():
+            def mark():
+                if self.confirm("Record tested firmware", f"Have you tested {fw.NAMES[last]} on the controller and confirmed it works?"):
+                    self.settings.setValue("knownGood",last)
+                    self.render()
+            box.addWidget(button(f"Mark {fw.NAMES[last]} as tested…",mark))
+        if key in fw.NAMES and key != self.target:
+            def choose():
+                self.manager.discard()
+                self.target = key
+                self.render()
+            box.addWidget(button("Select recorded build",choose))
+
+    def updates(self):
+        def check(log):
+            reports = []
+            for name,url,repo in (("Controller",fw.REPO_URL,fw.FIRMWARE),("Configurator",CONFIG_URL,BACKEND)):
+                args = ["git","ls-remote","--exit-code",url,"refs/heads/main"]
+                remote = subprocess.check_output(args,text=True,timeout=20).split()[0]
+                pin = subprocess.check_output(["git","-C",repo,"rev-parse","HEAD"],text=True).strip()
+                reports.append(f"{name} · {pin[:10]} · "+("up to date" if remote==pin else f"upstream {remote[:10]} available"))
+            return "\n".join(reports)
+        def done(text):
+            self.update_text = text
+            self.log(text)
+            self.render()
+        self.busy("Checking both upstream repositories…",check,done)
+
+    def prepare(self):
+        key = self.target
+        def done(plan):
+            self.log("No firmware changes required." if not plan.sectors else "Validation complete. Review installation when ready.")
+            self.render()
+        self.busy("Reading controller and validating backups…",lambda log:self.manager.prepare(key,log),done)
+
+    def install(self):
+        p = self.manager.plan
+        if not p or not p.sectors:
+            return
+        body = (f"Program the wired Ultimate 2 Wireless controller with {fw.NAMES[p.key]}?\n\n"
+                f"Current build · {fw.NAMES[p.source]}\nChanged sectors · {len(p.sectors)}\n"
+                f"Target SHA-256 · {fw.boot.sha256(p.target)}\nBackup · {p.folder}\n\n"
+                "Keep the USB cable connected until full readback finishes.")
+        if self.confirm("Confirm physical firmware write",body):
+            def done(key):
+                self.settings.setValue("lastInstalled",key)
+                self.render()
+            self.busy("Writing controller firmware…",lambda log:self.manager.install(p,log),done)
+
+    def recovery(self,l):
+        box = card(l,"Restore stock firmware")
+        box.addWidget(label("Studio restores the verified v1.10 application through the wired bootloader. It preserves pairing records and factory regions. A full dump is kept for investigation."))
+        box.addWidget(label(BOOT_GUIDE))
+        def restore():
+            self.manager.discard()
+            self.target = "stock"
+            self.go("Firmware")
+        box.addWidget(button("Prepare stock restoration",restore,True))
+        box = card(l,"Local backup archive")
+        try:
+            root = fw.vault()
+            folders = sorted((p.parent for p in root.glob("*/manifest.json") if not p.parent.name.startswith(".")), reverse=True)
+            box.addWidget(label(str(root),"muted"))
+            if folders:
+                choices = QComboBox()
+                for p in folders:
+                    choices.addItem(p.name,p)
+                box.addWidget(choices)
+                def verify():
+                    path = choices.currentData()
+                    self.busy("Verifying backup…",lambda log:fw.verify_backup(path),
+                              lambda _:self.log(f"Verified full flash, application and stock restoration image · {path.name}"))
+                box.addWidget(button("Verify selected backup",verify))
+            else:
+                box.addWidget(label("No backups yet. Back up and validate in Firmware to create the first archive."))
+        except ValueError as exc:
+            box.addWidget(label(str(exc)))
+        box = card(l,"Recovery limits")
+        box.addWidget(label("An application freeze may clear after a power cycle. A damaged application needs a functioning bootloader. Studio accepts recognized images. Interrupted writes can require separate recovery. Bootloader, secondary MCU, receiver and physical faults need independent diagnosis. SWire pads and electrical recovery remain unverified on this unit."))
+
+    def diagnostics(self,l):
+        self.facts(l,"Detected interfaces",[(f"2dc8:{e.pid:04x}", f"{e.port} · {e.path or 'No stock config channel'}") for e in self.endpoints]
+                   or [("Device","Disconnected")])
+        box = card(l,"Input monitor")
+        self.live_label = label("Open a connected controller’s Linux joystick input to inspect button and axis events.")
+        box.addWidget(self.live_label)
+        toggle = button("Stop monitoring" if self.monitor is not None else "Monitor controller input",self.toggle_input)
+        toggle.setEnabled(bool(self.endpoint and self.endpoint.input and Path(self.endpoint.input).name.startswith("js")))
+        box.addWidget(toggle)
+        self.add_console(l)
+
+    def add_console(self,l):
+        box = card(l,"Activity log")
+        self.console = QPlainTextEdit()
+        self.console.setReadOnly(True)
+        self.console.setPlaceholderText("Device and firmware operations appear here.")
+        self.console.setMaximumHeight(150)
+        self.console.setPlainText("\n".join(self.lines))
+        box.addWidget(self.console)
+
+    def toggle_input(self):
+        if self.monitor is not None:
+            self.stop_input()
+        elif self.endpoint and self.endpoint.input:
+            try:
+                self.monitor = os.open(self.endpoint.input,os.O_RDONLY|os.O_NONBLOCK)
+                self.live_values.clear()
+                self.live_timer.start()
+            except OSError as exc:
+                self.log(str(exc))
+        self.render()
+
+    def poll_input(self):
+        try:
+            for _ in range(64):
+                item = os.read(self.monitor,8)
+                if len(item)!=8:
+                    raise OSError("Controller input disconnected")
+                _,v,kind,n = struct.unpack("<IhBB",item)
+                group = "Button" if kind & 0x7f == 1 else "Axis"
+                self.live_values[(group,n)] = str(v)
+        except BlockingIOError:
+            pass
+        except OSError as exc:
+            self.stop_input()
+            self.log(str(exc))
+            self.render()
+            return
+        self.live_label.setText("   ".join(f"{k} {n} = {v}" for (k,n),v in sorted(self.live_values.items())) or "Waiting for input…")
+
+    def stop_input(self):
+        if self.monitor is not None:
+            self.live_timer.stop()
+            os.close(self.monitor)
+            self.monitor = None
+
+    def preferences(self,l):
+        box = card(l,"Appearance")
+        theme = QComboBox()
+        theme.addItems(["System","Light","Dark"])
+        theme.setCurrentText(self.settings.value("appearance","System"))
+        theme.currentTextChanged.connect(self.apply_theme)
+        box.addWidget(theme)
+        box = card(l,"About Studio")
+        box.addWidget(label(f"Ultimate 2 Studio {VERSION} · Linux / Qt 6"))
+        box.addWidget(button("Configurator source and license",lambda:self.open_url(CONFIG_URL)))
+        box.addWidget(button("Controller firmware source and license",lambda:self.open_url(fw.REPO_URL)))
+
+    def open_url(self,url):
+        QDesktopServices.openUrl(QUrl(url))
+
+    def closeEvent(self,event):
+        if self.job:
+            self.status.setText("Wait for the active operation to finish before closing Studio.")
+            event.ignore()
+            return
+        if self.editor.raw and self.editor.doc != config.decode(self.editor.raw):
+            if not self.confirm("Discard edits","Close Studio and discard unapplied profile changes?"):
+                event.ignore()
+                return
+        self.stop_input()
+        self.manager.discard()
+        event.accept()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setApplicationName("Ultimate 2 Studio")
+    lock = QLockFile(QStandardPaths.writableLocation(QStandardPaths.RuntimeLocation)+"/ultimate2-studio.lock")
+    if not lock.tryLock(0):
+        QMessageBox.information(None,"Ultimate 2 Studio","Studio is already open.")
+        return 1
+    app.setStyleSheet((ROOT/"studio/style.qss").read_text())
+    win = Window()
+    win.show()
+    return app.exec()

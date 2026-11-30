@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""Install a user-only application entry pointing at this checkout."""
+from pathlib import Path
+import os
+
+root = Path(__file__).resolve().parents[1]
+apps = Path(os.environ.get("XDG_DATA_HOME",Path.home()/".local/share"))/"applications"
+apps.mkdir(parents=True,exist_ok=True)
+path = apps/"ultimate2-studio.desktop"
+def quoted(value):
+    return '"' + str(value).replace('\\','\\\\').replace('"','\\"').replace('$','\\$').replace('`','\\`').replace('%','%%') + '"'
+path.write_text("\n".join(["[Desktop Entry]","Type=Application","Name=Ultimate 2 Studio",
+                          "Comment=Manage 8BitDo Ultimate 2 Wireless profiles and controller firmware",
+                          "Exec="+quoted(root/"run-studio"),"Icon=input-gaming","Terminal=false",
+                          "Categories=Settings;HardwareSettings;","StartupNotify=true",""]))
+print(path)

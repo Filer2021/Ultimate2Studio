@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+git submodule update --init
+scripts/configure-forks
+"${STUDIO_PYTHON:-/usr/bin/python3}" -m venv --system-site-packages .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -c 'from PySide6 import QtWidgets; import hidraw; from studio import app'

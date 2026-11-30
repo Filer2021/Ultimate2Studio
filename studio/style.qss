@@ -1,0 +1,18 @@
+QFrame#rail { background: palette(base); border-right: 1px solid palette(midlight); }
+QLabel#brand { font-size: 20px; font-weight: 700; padding: 0 5px 8px; }
+QListWidget#nav { border: 0; background: transparent; outline: none; }
+QListWidget#nav::item { min-height: 35px; padding: 0 6px; border-radius: 5px; }
+QListWidget#nav::item:selected { background: palette(highlight); color: palette(highlighted-text); }
+QLabel#title { font-size: 29px; font-weight: 700; padding-bottom: 3px; }
+QLabel#section { font-size: 16px; font-weight: 650; }
+QFrame#card { background: palette(base); border: 1px solid palette(midlight); border-radius: 9px; }
+QFrame#hero { background: #1a2f3a; border-radius: 10px; }
+QLabel#heroBrand { color: #8ee6d5; font-size: 14px; font-weight: 650; }
+QLabel#heroName { color: #f3f7f8; font-size: 26px; font-weight: 700; }
+QLabel#heroState { color: #b5d4d6; font-size: 14px; }
+QLabel#status { padding: 6px 16px; background: palette(base); }
+QPushButton#action, QPushButton#primary { padding: 6px 12px; }
+QPushButton#primary:enabled { background: #176b60; color: white; border: 1px solid #26796c; border-radius: 5px; }
+QPushButton#primary:focus { border: 2px solid palette(highlight); }
+QPushButton#primary:hover { background: #21806f; }
+QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit { min-height: 25px; }
