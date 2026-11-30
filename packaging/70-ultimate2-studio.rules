@@ -1,0 +1,9 @@
+# Specific Ultimate 2 Wireless controller/receiver interfaces. Apply to the active local seat.
+# Must sort before 73-seat-late.rules. Reconnect the device after installation.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="310b", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="6012", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="6013", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="3208", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="3107", TAG+="uaccess"
+# Native Bluetooth/Hybrid HID identity (USB ancestry attributes are absent).
+SUBSYSTEM=="hidraw", KERNELS=="0005:2DC8:6012.*", TAG+="uaccess"

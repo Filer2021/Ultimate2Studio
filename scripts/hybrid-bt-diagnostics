@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Read alpha.2 Bluetooth counters. No pairing, subscriptions or settings writes."""
+
+import argparse
+import json
+import struct
+import subprocess
+import time
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--samples", type=int, default=5)
+    parser.add_argument("--interval", type=float, default=1)
+    args = parser.parse_args()
+    if not 1 <= args.samples <= 60 or not 0.1 <= args.interval <= 10:
+        parser.error("Use 1–60 samples and an interval of 0.1–10 seconds.")
+    devices = subprocess.check_output(
+        ["bluetoothctl", "devices", "Connected"], text=True
+    ).splitlines()
+    addresses = [
+        line.split()[1]
+        for line in devices
+        if line.startswith("Device ") and line.endswith(" 8BitDo Hybrid")
+    ]
+    if len(addresses) != 1:
+        raise SystemExit("Connect exactly one 8BitDo Hybrid controller first.")
+    path = (
+        "/org/bluez/hci0/dev_"
+        + addresses[0].replace(":", "_")
+        + "/service002b/char002c"
+    )
+    fields = (
+        "loops", "captures", "attempts", "queued", "physical", "tick",
+        "ll_state", "encryption", "app_connected", "control", "protocol",
+        "subscriptions", "last_result", "last_length",
+    )
+    for i in range(args.samples):
+        result = subprocess.run(
+            ["busctl", "--system", "--json=short", "call", "org.bluez", path,
+             "org.bluez.GattCharacteristic1", "ReadValue", "a{sv}", "0"],
+            check=False, capture_output=True, text=True, timeout=5,
+        )
+        if result.returncode:
+            raise SystemExit(
+                "Cannot read alpha.2 diagnostics: " + result.stderr.strip()
+            )
+        data = bytes(json.loads(result.stdout)["data"][0])
+        if len(data) != 32:
+            raise SystemExit("Unexpected alpha diagnostics length.")
+        print(json.dumps(dict(zip(fields, struct.unpack("<6I8B", data)))), flush=True)
+        if i + 1 < args.samples:
+            time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,10 +1,14 @@
 QFrame#rail { background: palette(base); border-right: 1px solid palette(midlight); }
+QFrame#saveBar { background: palette(base); border-top: 1px solid palette(midlight); }
 QLabel#brand { font-size: 20px; font-weight: 700; padding: 0 5px 8px; }
 QListWidget#nav { border: 0; background: transparent; outline: none; }
 QListWidget#nav::item { min-height: 35px; padding: 0 6px; border-radius: 5px; }
 QListWidget#nav::item:selected { background: palette(highlight); color: palette(highlighted-text); }
 QLabel#title { font-size: 29px; font-weight: 700; padding-bottom: 3px; }
 QLabel#section { font-size: 16px; font-weight: 650; }
+QLabel#keycap { font-family: monospace; font-weight: 650; padding: 8px; background: palette(alternate-base); border: 1px solid palette(midlight); border-radius: 5px; }
+QTabBar::tab { padding: 9px 11px; margin-right: 3px; border-bottom: 2px solid transparent; }
+QTabBar::tab:selected { border-bottom: 2px solid palette(highlight); font-weight: 650; }
 QFrame#card { background: palette(base); border: 1px solid palette(midlight); border-radius: 9px; }
 QFrame#hero { background: #1a2f3a; border-radius: 10px; }
 QLabel#heroBrand { color: #8ee6d5; font-size: 14px; font-weight: 650; }
@@ -21,4 +25,4 @@ QLabel#liveTitle { color: #9be3d4; font-size: 16px; font-weight: 650; }
 QLabel#liveText { color: #edf8f7; }
 QProgressBar#trigger { background: #243c46; border: 1px solid #647c86; border-radius: 3px; color: white; text-align: center; min-height: 20px; }
 QProgressBar#trigger::chunk { background: #237369; }
-QLabel#joystickCenter { border-radius: 48px; background: #283d49; color: #e9f5f3; border: 3px solid #536976; }
+QFrame#joystickCenter { border-radius: 48px; background: #283d49; border: 3px solid #536976; }

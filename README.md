@@ -1,56 +1,72 @@
 # Ultimate 2 Studio
 
-A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.8 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
+A Linux desktop utility for the Xbox-layout **8BitDo Ultimate 2 Wireless**, using original 8BitDo firmware or [ClosetPie107’s community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). Studio 0.3.0 configures existing controller features, tests input and vibration, and manages reviewed firmware installations. Saved settings keep working after Studio closes.
 
-## Open Studio
+The focused [Hybrid firmware](controller/hybrid/alpha/README.md) replaces Bluetooth Home+Y with gamepad, keyboard and mouse input. Alpha.5 adds one held **Quick Layer** to each of three profiles: for example, L4/R4 send Escape/Insert normally, while holding PL turns them into mouse clicks and a stick into a mouse. Alpha.3/.4 have owner-reported Linux testing; alpha.5 awaits its first physical trial. Windows and Apple Hybrid support remain unqualified. The full firmware rewrite and receiver Hybrid remain out of scope.
 
-Install from [GitHub](https://github.com/Filer2021/Ultimate2Studio) using the [Linux installation instructions](docs/releases.md). Open **Ultimate 2 Studio** from the desktop application menu or run `./run-studio` in the checkout. In Overview, power on the controller and select **Read configuration**. The editor uses a local draft. **Review changes** lists the edited fields and requests confirmation before saving. The selected editor slot and the controller's active slot are independent.
+## Install on CachyOS / Arch Linux
 
-## See and edit gamepad input
-
-Overview opens the live controller diagram automatically on a supported Linux gamepad interface. Green indicates held outputs, the stick markers follow movement, and LT/RT show proportional travel. The last button event stays visible after release. This works over the USB cable and the 2.4 GHz receiver. DInput also highlights the four independent extra buttons. Stock DInput configuration availability is explained in the app.
-
-RGB Lighting provides color swatches and two rings of twelve clickable LED squares. Each square opens the native color picker. **Apply lighting** saves the pending profile edits and applies the selected animation after confirmation. The page shows when edits are unsaved. The edited profile must be active on the controller to see its colors.
-
-In **Button Mapping**, read the controller configuration, select an onboard profile and choose a physical button on the diagram or in the table. **Saved output** shows the profile read from the controller. **Draft output** shows the edit that **Review changes** will offer to write. For example, assigning L4 to A makes L4 send the gamepad's A input when that profile is active. An XInput report containing A cannot identify which physical button produced it. P1, P2, P3 and P4 are the stock codes corresponding to PR, PL, L4 and R4. Keyboard assignments for the proposed Hybrid Input mode require future firmware support.
-
-## Set up another checkout
-
-Use Linux with Python 3.10 or later, Git, a desktop session and user access to the supported hidraw interfaces. The tested environment uses Manjaro x86-64, Python 3.14.10, PySide6 6.12.0 and hidapi 0.15.0. System PySide6 can be reused by the virtual environment.
+Follow the [step-by-step CachyOS and Arch guide](docs/install-arch.md), including the system dependencies and device permissions. Then:
 
 ```sh
-./scripts/setup
-./run-studio
-# Optional KDE / freedesktop menu entry for the current user
+git clone --recurse-submodules https://github.com/Filer2021/Ultimate2Studio.git
+cd Ultimate2Studio
+./scripts/setup --arch
+sudo ./scripts/install-device-rules
 ./scripts/install-launcher
+./run-studio
 ```
 
-The setup script initializes the pinned submodules, prepares private local Git forks and installs the project dependencies in `.venv`. To select a different interpreter, set `STUDIO_PYTHON`. Qt follows the desktop color scheme by default. Settings provides explicit light and dark choices.
+Run Studio as your normal desktop user. The installer does not flash a controller. See [releases and firmware distribution](docs/releases.md) for updates and source archives. Debian/Ubuntu packaging is a later task.
 
-## Firmware versions
+## Everyday use
 
-Firmware lists the published Ultimate 2 Wireless controller patch revisions from local upstream Git history, newest first. **Refresh firmware versions** retrieves current GitHub history. Each row includes date, commit, BLE variant and a **Most recent** label for that variant. Revision details link to the original commit. All listed builds require the verified stock v1.10 base and pass backup and dry-run checks before installation. Use the source filter to choose Official 8BitDo downloads, your backups, ClosetPie107 community patches or custom Studio releases. Official v1.10 downloads are checked against the exact known file hash. Other stock versions require version-specific update support. Custom builds appear when their firmware manifests are published in the project Releases.
+1. **Connect for configuration.** Plug the controller in normally by USB, or use the 2.4 GHz receiver in XInput mode. With the tested community firmware, power off, select 2.4G and start with **Home + X** to select receiver XInput.
+2. **Open Customize.** Load settings, then select the onboard profile you want to edit. Selecting it in Studio does not activate it on the controller; use the physical profile button for that.
+3. **Edit.** Lighting, Buttons, Sticks / triggers, Motion / vibration and Profiles / files share the same draft and profile selection. Lighting shows controls for the selected animation, including two rings of twelve independently editable LED squares in Custom mode.
+4. **Save to controller.** The save button stays visible below the editor. It reviews and saves all pending profile edits and the selected lighting animation after confirmation. Choosing a color alone does not write anything. Saved lighting appears when the corresponding profile is active.
 
-[The configuration model](docs/configuration-model.md) records the independent connection, input-mode, profile and Bluetooth-slot selections, along with the goal of management access over all three transports.
+Reload asks before discarding an unsaved draft. Export saves the last settings read from the controller. Import loads settings into a draft for review and saving.
 
-## First community installation
+## Five places for five tasks
 
-1. Open **Firmware** and choose the upstream Switch 2 BLE build or the alternate Switch 1 BLE build. Both use your own stock v1.10 application as the patch base.
-2. Enter the wired bootloader using the on-screen guide. Select **Back up and validate**.
-3. Review the identified source, target, backup path, hash and number of changed sectors. You may stop here or unplug to leave the bootloader.
-4. **Install firmware** opens a separate physical-write confirmation. After full readback, power-cycle the controller. Mark the build known-good only after testing it.
-5. **Recovery → Prepare stock restoration** uses the same backup, validation and confirmation sequence with the pinned stock application as its target.
-
-Stock and patched application binaries stay in your private data directory. The source repository contains the upstream patches and their Git history. See [backup and recovery](docs/recovery.md) for exact prerequisites, region boundaries and failure handling.
-
-## Project references
-
-| Reference | Contents |
+| Section | Use it for |
 | --- | --- |
-| [Architecture and upstream maintenance](docs/architecture.md) | Module boundaries, Git remotes, reproducible patch selection and dependency updates |
-| [Hardware and flash map](docs/hardware.md) | Identifiers, capability evidence and protected flash regions |
-| [Compatibility and roadmap](docs/roadmap.md) | Stock, community and planned features by transport |
-| [Test and acceptance plan](docs/testing.md) | Host tests and the device checks needed for first release acceptance |
-| [Receiver research](receiver/README.md) | Separate Ultimate 2 Wireless receiver workstream |
+| **Controller** | Connection status, live button/stick/trigger diagram and short left/right/both motor tests. USB details and activity logs expand on demand. |
+| **Customize** | Lighting, mappings, stick/trigger settings, vibration, gyro-to-stick settings and profile files. One shared save action. |
+| **Firmware** | Community or official firmware selection, installed-image verification, guided backup/validation, installation, private backup checks and stock restoration. |
+| **Controller Guide** | Offline Home shortcuts by connection, Bluetooth slot recall and protocol assignment, USB DInput entry, pairing and profile-button explanations. |
+| **Settings** | Appearance and project/source information. |
 
-Studio code is MIT licensed. The unchanged configurator and firmware histories retain the original [Miguel Sanz notice](backend/upstream/LICENSE) and [firmware contributors' notice](controller/upstream/LICENSE). The stock protocol codec, physical button geometry, boot protocol, patch validator and sector layout come from those projects.
+The live diagram shows outputs received by Linux. An XInput A report cannot distinguish the physical A button from another button mapped to A. DInput can expose independent L4/R4/PL/PR outputs. Gamepad mappings do not create keyboard keys.
+
+## Connection support
+
+| Connection | Live input | Lighting/profile configuration |
+| --- | --- | --- |
+| Normal USB XInput | Yes | Yes |
+| Receiver XInput | Yes | Yes |
+| Receiver DInput | Yes; independent extras and native rumble tests | Use XInput instead |
+| Community wired DInput, B during USB insertion | Yes; detected independently of an idle receiver | Configuration did not respond in the tested build; reconnect normally for USB XInput |
+| Stock/native, Xbox Elite-compatible or Switch-compatible Bluetooth | Detected through the Linux input interface when the OS exposes it; host qualification varies | Unavailable in Studio with stock/community firmware |
+
+Bluetooth Xbox mode uses Xbox-compatible BLE HID. It is distinct from USB XInput. Switch-compatible Bluetooth identities alone do not prove that a connected device is an 8BitDo controller; these connections are input-only in Studio.
+
+The guide explicitly covers the tested community baseline **981188b704**, with separate Switch 2 and alternate Switch 1 BLE descriptions. Newer community releases can change USB behavior. Use the README for the exact installed revision when it differs. Bluetooth device slots and the three onboard configuration profiles are separate concepts.
+
+Studio Hybrid has its own Controller Guide entry and separate mappings at **Customize → Buttons → Edit Hybrid mappings…**, configured through normal direct USB. Hybrid output is Bluetooth-only in this alpha; existing receiver/USB input modes remain. See the alpha guide for build instructions, safeguards and hardware-test limits.
+
+## Firmware and recovery
+
+In Firmware, **Install / update** offers Community, Official and Studio Hybrid GitHub sources. Versions are newest first; experimental builds show their physical testing status. **Refresh Studio firmware from GitHub** downloads verified patches without installing or restarting. It also offers community controller revisions and official downloads. Builds that require unreviewed patch regions are labeled and unavailable for installation. Studio currently validates official stock v1.10; other official versions remain unavailable until reviewed.
+
+1. Choose a compatible controller build.
+2. Power off, hold **LB + RB**, connect its USB data cable directly, then release the bumpers.
+3. **Back up and validate** reads the device, creates verified private backups and runs the original upstream read-only preflight.
+4. **Install firmware** requests a separate confirmation before programming and full-flash readback. Keep the cable connected until completion, then unplug and power-cycle.
+
+**Backups / restore** verifies existing archives, chooses an archived application for restoration or selects official v1.10 for stock restoration. All restoration writes use the same validation and confirmation flow. Receiver firmware programming is outside Studio’s supported scope.
+
+Proprietary firmware images, calibration and pairing data stay outside the Git checkout in the private data directory. See [recovery](docs/recovery.md), [hardware](docs/hardware.md), [architecture](docs/architecture.md) and [testing](docs/testing.md).
+
+Studio is MIT licensed. The source-pinned dependencies retain the original [configurator notice](backend/upstream/LICENSE) and [community firmware notice](controller/upstream/LICENSE).

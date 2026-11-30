@@ -113,6 +113,33 @@ def test_install_and_restore(kit):
     assert kit.pad.raw == kit.raw
 
 
+def test_studio_usb_hook_uses_only_the_audited_four_byte_call_site(kit, tmp_path):
+    assert b.PATCH_SECTION_MAP[".hook_studio_config_out"] == (0x13B52, 4)
+    image = bytearray(kit.stock)
+    address = 0x13B52
+    data = bytes((1, 2, 3, 4))
+    image[address - b.APP_START : address - b.APP_START + 4] = data
+    target = b.validate_and_fix_image(image, kit.stock, fix_sums=True)
+    doc = dict(
+        format="u2w-telink-patch-v1",
+        base_image_sha256=b.sha256(kit.stock),
+        patched_image_sha256=b.sha256(target),
+        sections=[dict(name=".hook_studio_config_out", flash_addr=address, data_hex=data.hex())],
+    )
+    path = tmp_path / "studio.patch.json"
+    path.write_text(json.dumps(doc))
+    assert b.apply_patch_file(kit.stock, path) == target
+    doc["sections"][0]["data_hex"] += "00"
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="outside"):
+        b.apply_patch_file(kit.stock, path)
+    doc["sections"][0]["data_hex"] = data.hex()
+    doc["sections"][0]["flash_addr"] += 4
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="expected"):
+        b.apply_patch_file(kit.stock, path)
+
+
 @pytest.mark.parametrize("corruption", ["logical", "boot", "app", "tail", "metadata", "patch"])
 def test_bad_preflight_never_arms(kit, corruption):
     if corruption == "logical":

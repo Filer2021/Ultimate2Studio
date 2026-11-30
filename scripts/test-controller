@@ -11,3 +11,7 @@ cc "${flags[@]}" -DSW1_MODE csa2.c sw1_gatt.c sw1_proto.c test_sw1_proto.c -o "$
 cc "${flags[@]}" elite.c test_elite.c -o "$out/elite"
 "$out/elite"
 python3 test_csa2.py
+cd ../../../..
+python3 controller/studio/build.py --test-only --output "$out/studio-switch2"
+python3 controller/studio/build.py --test-only --variant switch1 --output "$out/studio-switch1"
+python3 controller/hybrid/alpha/build.py --test-only --output "$out/hybrid-alpha"

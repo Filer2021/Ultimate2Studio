@@ -81,12 +81,85 @@ def test_gamepad_input_without_config_endpoint():
     assert d.select_endpoint([pad]) is None
     assert d.input_endpoint([pad], None) == pad
     assert d.input_endpoint([pad, pad], None) is None
+    idle = d.Endpoint(0x6013, "1-2", "1", "/test/receiver", "")
+    assert d.input_endpoint([idle, pad], idle) == pad
+    hybrid = d.Endpoint(
+        0x0B05, "bt", "bt", "", "/test/input", "bluetooth", "8BitDo Hybrid", 0x045E
+    )
+    assert d.input_mode(hybrid) == "Hybrid gamepad + keyboard/mouse"
+
+
+@pytest.mark.parametrize(
+    "vid,pid,name,expected",
+    [
+        (0x2DC8, 0x6012, "8BitDo Ultimate 2", "Native HID / DInput"),
+        (0x2DC8, 0x6012, "8BitDo Hybrid", "Hybrid gamepad + keyboard/mouse"),
+        (0x045E, 0x0B05, "8BitDo Ultimate 2 Xbox", "Xbox Elite-compatible BLE"),
+        (0x057E, 0x2069, "Pro Controller 2", "Switch-compatible BLE"),
+        (0x057E, 0x2009, "Pro Controller", "Switch-compatible BLE"),
+    ],
+)
+def test_bluetooth_personalities_are_input_only(
+    monkeypatch, tmp_path, vid, pid, name, expected
+):
+    from ultimate2 import discovery
+    from evdev import ecodes as ev
+
+    root = tmp_path / "sys"
+    hid = root / f"devices/virtual/misc/uhid/0005:{vid:04X}:{pid:04X}.0001"
+    hid.mkdir(parents=True)
+    bus = root / "bus/hid/devices"
+    bus.mkdir(parents=True)
+    (bus / hid.name).symlink_to(hid, target_is_directory=True)
+    (hid / "uevent").write_text(f"HID_ID=0005:{vid:08X}:{pid:08X}\nHID_NAME={name}\n")
+    source = hid / "input/input7"
+    (source / "capabilities").mkdir(parents=True)
+    (source / "capabilities/key").write_text(f"{1 << ev.BTN_GAMEPAD:x}")
+    node = root / "class/input/event7"
+    node.mkdir(parents=True)
+    (node / "device").symlink_to(source, target_is_directory=True)
+    # hid-generic creates one node per application collection. Pick the pad
+    # even if the mouse/keyboard appear earlier in the directory listing.
+    for number, code in ((5, ev.KEY_A), (6, ev.BTN_MOUSE)):
+        other = hid / f"input/input{number}"
+        (other / "capabilities").mkdir(parents=True)
+        (other / "capabilities/key").write_text(f"{1 << code:x}")
+        sibling = root / f"class/input/event{number}"
+        sibling.mkdir(parents=True)
+        (sibling / "device").symlink_to(other, target_is_directory=True)
+    monkeypatch.setattr(discovery, "SYS", str(root))
+    monkeypatch.setattr(discovery, "DEV", str(tmp_path / "dev"))
+    endpoints = d.enumerate_usb()
+    assert len(endpoints) == 1
+    endpoint = endpoints[0]
+    assert endpoint.transport == "bluetooth" and endpoint.input.endswith("/event7")
+    assert not endpoint.path and d.select_endpoint(endpoints) is None
+    assert d.input_mode(endpoint) == expected
+    if vid == 0x045E:
+        (hid / "uevent").write_text(
+            f"HID_ID=0005:{vid:08X}:{pid:08X}\nHID_NAME=Xbox Wireless Controller\n"
+        )
+        assert not d.enumerate_usb()
+
+
+def test_config_drain_does_not_wait_for_a_continuous_stream(monkeypatch):
+    import os
+    import select
+
+    dev = d.ConfigDevice.__new__(d.ConfigDevice)
+    dev.fd = 99
+    reads = []
+    monkeypatch.setattr(select, "select", lambda *args: ([99], [], []))
+    monkeypatch.setattr(os, "read", lambda *args: reads.append(True) or bytes(34))
+    dev._drain()
+    assert len(reads) == 64
 
 
 @pytest.mark.parametrize("fail", [False, True])
 def test_rumble_releases_motor_and_effect(connection, monkeypatch, fail):
     from evdev import ecodes as ev
-    import evdev, time
+    import evdev
+    import time
 
     _, endpoint = connection
     events = []
@@ -126,7 +199,8 @@ def test_rumble_releases_motor_and_effect(connection, monkeypatch, fail):
 
 @pytest.mark.parametrize("changed", [False, True])
 def test_application_hash_requires_two_matching_reads(connection, monkeypatch, changed):
-    import u2w_read_flash as reader, hidraw
+    import u2w_read_flash as reader
+    import hidraw
     from studio import firmware as fw
 
     _, endpoint = connection
@@ -145,14 +219,18 @@ def test_application_hash_requires_two_matching_reads(connection, monkeypatch, c
             calls.append((address, length))
             offset = address - fw.boot.APP_START
             assert 0 <= offset < offset + length <= size
-            return (b"a" if changed and len(calls) > ((size + 45) // 46) else b"b") * length
+            return (
+                b"a" if changed and len(calls) > ((size + 45) // 46) else b"b"
+            ) * length
 
         def close(self):
             closed.append(True)
 
     monkeypatch.setattr(reader, "Pad", Pad)
     monkeypatch.setattr(
-        hidraw, "enumerate", lambda vid: [dict(path=endpoint.path.encode(), serial_number="test")]
+        hidraw,
+        "enumerate",
+        lambda vid: [dict(path=endpoint.path.encode(), serial_number="test")],
     )
     monkeypatch.setattr(fw, "identify_image", lambda image: "switch2")
     if changed:
@@ -160,7 +238,9 @@ def test_application_hash_requires_two_matching_reads(connection, monkeypatch, c
             d.application_identity(endpoint, lambda _: None)
     else:
         result = d.application_identity(endpoint, lambda _: None)
-        assert result["key"] == "switch2" and result["sha256"] == fw.boot.sha256(b"b" * size)
+        assert result["key"] == "switch2" and result["sha256"] == fw.boot.sha256(
+            b"b" * size
+        )
     assert closed == [True]
 
 
@@ -175,21 +255,31 @@ def test_dinput_rumble_matches_only_the_same_device_descriptor(monkeypatch, tmp_
     node.mkdir(parents=True)
     (node / "device").symlink_to(hid, target_is_directory=True)
     (hid / "uevent").write_text("HID_ID=0003:00002DC8:00006012")
-    (hid / "report_descriptor").write_bytes(bytes.fromhex("050f0970850515002564750895049102c0"))
+    (hid / "report_descriptor").write_bytes(
+        bytes.fromhex("050f0970850515002564750895049102c0")
+    )
     monkeypatch.setattr(discovery, "SYS", str(root))
     monkeypatch.setattr(discovery, "DEV", str(tmp_path / "dev"))
     endpoint = d.Endpoint(0x6012, "1-6", "1", "", "/test/gamepad")
     assert d.dinput_rumble_path(endpoint) == str(tmp_path / "dev/hidraw7")
     assert d.rumble_supported(endpoint)
-    assert d.dinput_rumble_path(d.Endpoint(0x6012, "1-7", "1", "", "/test/gamepad")) is None
+    assert (
+        d.dinput_rumble_path(d.Endpoint(0x6012, "1-7", "1", "", "/test/gamepad"))
+        is None
+    )
     (hid / "report_descriptor").write_bytes(b"no rumble output report")
     assert d.dinput_rumble_path(endpoint) is None
 
 
-@pytest.mark.parametrize("motor,left,right", [("left", 45, 0), ("right", 0, 45), ("both", 45, 45)])
+@pytest.mark.parametrize(
+    "motor,left,right", [("left", 45, 0), ("right", 0, 45), ("both", 45, 45)]
+)
 @pytest.mark.parametrize("short_write", [False, True])
-def test_dinput_rumble_sends_stop_even_after_short_write(monkeypatch, motor, left, right, short_write):
-    import os, time
+def test_dinput_rumble_sends_stop_even_after_short_write(
+    monkeypatch, motor, left, right, short_write
+):
+    import os
+    import time
 
     endpoint = d.Endpoint(0x6012, "1-6", "1", "", "/test/gamepad")
     monkeypatch.setattr(d, "enumerate_usb", lambda: (endpoint,))
@@ -214,4 +304,8 @@ def test_dinput_rumble_sends_stop_even_after_short_write(monkeypatch, motor, lef
             d.test_rumble(endpoint, motor)
     else:
         d.test_rumble(endpoint, motor)
-    assert events == [bytes((5, left, right, 0, 0)), bytes((5, 0, 0, 0, 0)), ("closed", 777)]
+    assert events == [
+        bytes((5, left, right, 0, 0)),
+        bytes((5, 0, 0, 0, 0)),
+        ("closed", 777),
+    ]

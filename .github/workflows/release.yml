@@ -25,6 +25,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
+          python scripts/validate-firmware-catalog
           python -m pytest -q tests
           ./scripts/test-controller
       - name: Package tracked project source

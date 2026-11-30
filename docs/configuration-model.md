@@ -1,5 +1,7 @@
 # Controller configuration model
 
+> Historical research. The broad multi-transport firmware plan was discontinued. A focused Bluetooth Hybrid fork is now implemented separately; see the [current alpha guide](../controller/hybrid/alpha/README.md). The 36-profile proposal below is not an application capability.
+
 The owner confirmed these requirements on 2026-11-29 after accepting the stock Studio editor.
 
 ## Independent selections

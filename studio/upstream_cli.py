@@ -5,6 +5,7 @@ import sys
 import hidraw
 import u2w_boot
 import flash
+from . import patch_layout
 
 
 def main():
@@ -18,6 +19,7 @@ def main():
     if bool(args.base) != bool(args.patch):
         parser.error("Use a stock base with a controller patch, or select stock restore.")
     u2w_boot.hid = hidraw
+    patch_layout.enable(u2w_boot)
     params = ["--restore", args.restore] if args.restore else ["--base", args.base, "--patch", args.patch]
     sys.argv = [sys.argv[0], "--path", args.path, *params]
     return flash.main()

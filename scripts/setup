@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")/.."
+mode="${1:-}"
+case "$mode" in
+  --help|-h) echo "Usage: ./scripts/setup [--arch]"; echo "--arch uses pacman-provided PySide6 and evdev on Arch/CachyOS."; exit 0 ;;
+  ""|--arch) ;;
+  *) echo "Unknown option: $mode" >&2; exit 2 ;;
+esac
+if [[ $# -gt 1 ]]; then echo "Too many arguments" >&2; exit 2; fi
+if [[ "$mode" == --arch ]]; then
+  "${STUDIO_PYTHON:-/usr/bin/python3}" -c 'from PySide6 import QtCore; import evdev' || {
+    echo "Install the dependencies listed in docs/install-arch.md first." >&2; exit 1;
+  }
+fi
 if [[ -e .git ]]; then
   git submodule update --init
 else
@@ -18,7 +30,11 @@ for path, source in json.loads(Path("upstreams.json").read_text()).items():
     subprocess.run(["git", "-C", path, "checkout", "--detach", source["commit"]], check=True)
 PY
 fi
-scripts/configure-forks
 "${STUDIO_PYTHON:-/usr/bin/python3}" -m venv --system-site-packages .venv
-.venv/bin/python -m pip install -r requirements.txt
+if [[ "$mode" == --arch ]]; then
+  # Arch's python-hidapi exposes hid, whereas our adapter uses hidraw.
+  .venv/bin/python -m pip install hidapi==0.15.0
+else
+  .venv/bin/python -m pip install -r requirements.txt
+fi
 .venv/bin/python -c 'from PySide6 import QtWidgets; import hidraw; from studio import app'

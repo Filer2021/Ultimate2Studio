@@ -1,0 +1,158 @@
+"""Only pinned, bounded project patches can enter the public firmware selector."""
+
+import copy
+import json
+
+import pytest
+
+from studio import firmware as fw
+from studio import published_firmware as feed
+
+
+@pytest.fixture
+def release(monkeypatch, tmp_path):
+    for name in ("PATCHES", "PATCH_HASHES", "NAMES"):
+        monkeypatch.setattr(fw, name, dict(getattr(fw, name)))
+    monkeypatch.setattr(fw, "vault", lambda: tmp_path / "backups")
+    monkeypatch.setattr(feed, "ROOT", tmp_path / "checkout")
+    name, (address, _) = next(iter(fw.boot.PATCH_SECTION_MAP.items()))
+    patch = json.dumps(
+        {
+            "format": "u2w-telink-patch-v1",
+            "base_image_sha256": fw.boot.STOCK_IMAGE_SHA256,
+            "patched_image_sha256": "a" * 64,
+            "sections": [{"name": name, "flash_addr": address, "data_hex": "00"}],
+        }
+    ).encode()
+    entry = {
+        "target": "ultimate2-wireless-controller",
+        "community_revision": fw.PIN,
+        "base_image_sha256": fw.boot.STOCK_IMAGE_SHA256,
+        "version": "0.1.0-alpha.5",
+        "artifact_revision": "b" * 40,
+        "patch": "firmware/releases/0.1.0-alpha.5/hybrid.patch.json",
+        "patch_sha256": fw.boot.sha256(patch),
+        "image_sha256": "a" * 64,
+        "source_sha256": "c" * 64,
+        "build_id": "c" * 16,
+        "minimum_studio": "0.3.0",
+        "owner_tested_linux": False,
+        "validation": {
+            k: True
+            for k in (
+                "app_reconstructed",
+                "checksums_verified",
+                "peer_preserved",
+                "no_undefined_symbols",
+                "stack_reserved",
+                "irq_queues_only",
+            )
+        },
+    }
+    catalog = {"schema": 1, "repository": feed.REPOSITORY, "releases": [entry]}
+    return catalog, patch
+
+
+def test_refresh_pins_hashes_and_offline_cache(release, monkeypatch):
+    catalog, patch = release
+    requested = []
+
+    def read(url, maximum):
+        requested.append(url)
+        return json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch
+
+    monkeypatch.setattr(feed, "_read", read)
+    builds = feed.refresh(lambda _: None)
+    assert len(builds) == 1 and builds[0].compatible
+    assert not builds[0].tested and "pending" in builds[0].label
+    assert requested[1] == feed.RAW + "b" * 40 + "/" + catalog["releases"][0]["patch"]
+    assert fw.verified_patch(builds[0].key).read_bytes() == patch
+    monkeypatch.setattr(
+        feed, "_read", lambda *_: pytest.fail("offline cache fetched network")
+    )
+    assert feed.builds() == builds
+    fw.PATCHES[builds[0].key].write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="SHA-256"):
+        feed.builds()
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("patch", "../../secret.patch.json"),
+        ("artifact_revision", "main"),
+        ("target", "ultimate2-bluetooth"),
+        ("image_sha256", "bad"),
+        ("owner_tested_linux", "yes"),
+        ("minimum_studio", "0.3"),
+        ("validation", {}),
+        ("build_id", "d" * 16),
+    ],
+)
+def test_invalid_catalog_rejected(release, field, value):
+    catalog, _ = release
+    catalog["releases"][0][field] = value
+    with pytest.raises(ValueError):
+        feed._catalog(json.dumps(catalog))
+
+
+def test_failed_refresh_keeps_previous_catalog(release, monkeypatch):
+    catalog, patch = release
+    monkeypatch.setattr(
+        feed,
+        "_read",
+        lambda url, _: (
+            json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch
+        ),
+    )
+    before = feed.refresh(lambda _: None)
+    old_manifest = (feed._folder() / "catalog-v1.json").read_bytes()
+    broken = copy.deepcopy(catalog)
+    broken["releases"][0]["patch_sha256"] = "f" * 64
+    monkeypatch.setattr(
+        feed,
+        "_read",
+        lambda url, _: (
+            json.dumps(broken).encode() if url == feed.CATALOG_URL else b"corrupt"
+        ),
+    )
+    with pytest.raises(ValueError):
+        feed.refresh(lambda _: None)
+    assert (feed._folder() / "catalog-v1.json").read_bytes() == old_manifest
+    assert feed.builds() == before
+
+
+def test_newer_studio_requirement_disables_selection(release, monkeypatch):
+    catalog, patch = release
+    catalog["releases"][0]["minimum_studio"] = "9.0.0"
+    monkeypatch.setattr(
+        feed,
+        "_read",
+        lambda url, _: (
+            json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch
+        ),
+    )
+    assert not feed.refresh(lambda _: None)[0].compatible
+
+
+def test_download_bounds_and_origin(monkeypatch):
+    class Response:
+        url = feed.CATALOG_URL
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def read(self, count):
+            return b"x" * count
+
+    monkeypatch.setattr(feed, "urlopen", lambda *a, **k: Response())
+    with pytest.raises(ValueError, match="size limit"):
+        feed._read(feed.CATALOG_URL, 10)
+    with pytest.raises(ValueError, match="repository"):
+        feed._read("https://example.com/patch.json", 10)
+    Response.url = "https://example.com/patch.json"
+    with pytest.raises(ValueError, match="redirect"):
+        feed._read(feed.CATALOG_URL, 10)

@@ -1,0 +1,205 @@
+{
+  "version": "0.1.0-alpha.3",
+  "target": "ultimate2-wireless-controller",
+  "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+  "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+  "patch_sha256": "bf4d7a0948d0eb1a48345efef86da887dddd21a9c33a56671dadb15459409d02",
+  "image_sha256": "7aa84ccbffd9967ad66f72ee72beb5e3ec3e61bb85609334be5122281eae6d83",
+  "source_sha256": "acdfa7468d1a2884acf5e21357a96c0b675f445397eed8aca35b7efc56400435",
+  "build_id": "acdfa7468d1a2884",
+  "minimum_studio": "0.2.2",
+  "owner_tested_linux": true,
+  "validation": {
+    "app_reconstructed": true,
+    "checksums_verified": true,
+    "peer_preserved": true,
+    "no_undefined_symbols": true,
+    "stack_reserved": true,
+    "irq_queues_only": true
+  },
+  "schema": 1,
+  "compiler": "tc32-elf-gcc (Telink TC32 version 2.0 build) 4.5.1.tc32-elf-1.5",
+  "sections": [
+    {
+      "name": ".hook_profile_leds",
+      "address": 22484,
+      "size": 4
+    },
+    {
+      "name": ".elite_stack_top",
+      "address": 20692,
+      "size": 4
+    },
+    {
+      "name": ".cave",
+      "address": 41024,
+      "size": 10756
+    },
+    {
+      "name": ".hook_conn_mtu",
+      "address": 54410,
+      "size": 4
+    },
+    {
+      "name": ".hook_conn_param",
+      "address": 54422,
+      "size": 4
+    },
+    {
+      "name": ".hook_disconn",
+      "address": 54506,
+      "size": 4
+    },
+    {
+      "name": ".hook_bt_mac_init",
+      "address": 54640,
+      "size": 4
+    },
+    {
+      "name": ".hook_ble_init",
+      "address": 54670,
+      "size": 4
+    },
+    {
+      "name": ".hook_gatt_init",
+      "address": 54682,
+      "size": 4
+    },
+    {
+      "name": ".hook_smp_init",
+      "address": 54698,
+      "size": 4
+    },
+    {
+      "name": ".hook_adv_data",
+      "address": 54706,
+      "size": 4
+    },
+    {
+      "name": ".hook_scan_rsp",
+      "address": 54714,
+      "size": 4
+    },
+    {
+      "name": ".hook_bond_count",
+      "address": 54718,
+      "size": 4
+    },
+    {
+      "name": ".hook_batt_notify",
+      "address": 54996,
+      "size": 4
+    },
+    {
+      "name": ".hook_input_report",
+      "address": 55002,
+      "size": 4
+    },
+    {
+      "name": ".hook_ble_app_loop",
+      "address": 55116,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_init",
+      "address": 55626,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_poll",
+      "address": 55720,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_vbus",
+      "address": 55746,
+      "size": 4
+    },
+    {
+      "name": ".hook_24g_init",
+      "address": 55788,
+      "size": 4
+    },
+    {
+      "name": ".hook_start_pairing",
+      "address": 57716,
+      "size": 4
+    },
+    {
+      "name": ".hook_elite_notify",
+      "address": 58464,
+      "size": 4
+    },
+    {
+      "name": ".hook_pair_mac_inc",
+      "address": 64176,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_out",
+      "address": 80654,
+      "size": 4
+    },
+    {
+      "name": ".hook_studio_config_out",
+      "address": 80722,
+      "size": 4
+    },
+    {
+      "name": ".hook_hybrid_profile",
+      "address": 22248,
+      "size": 4
+    },
+    {
+      "name": ".hook_conn_interval",
+      "address": 88924,
+      "size": 4
+    },
+    {
+      "name": ".hook_phy_update",
+      "address": 93452,
+      "size": 4
+    },
+    {
+      "name": ".elite_name_ptr",
+      "address": 112156,
+      "size": 4
+    },
+    {
+      "name": ".elite_pnp_ptr",
+      "address": 112420,
+      "size": 4
+    },
+    {
+      "name": ".elite_rumble_ptr",
+      "address": 112880,
+      "size": 4
+    },
+    {
+      "name": ".elite_map_ptr",
+      "address": 112948,
+      "size": 4
+    },
+    {
+      "name": ".wired_dinput_desc",
+      "address": 113804,
+      "size": 145
+    },
+    {
+      "name": ".cave_elite",
+      "address": 116572,
+      "size": 704
+    }
+  ],
+  "ram": {
+    "address": "0x847da0",
+    "reserved": 448,
+    "bss_end": "0x84777d",
+    "svc_stack_available": 1568
+  },
+  "physical_test_scope": "Owner reports working Linux keyboard/mouse",
+  "independent_rebuild": false,
+  "original_local_commit": "96a89fc1e4d8bc22c3d65685ef18d136d28e7d29",
+  "source_archive": "firmware/source-archives/hybrid-0.1.0-alpha.3.tar.gz",
+  "source_archive_sha256": "d19f60899856e0b04e1a02563a3a5924e7998da86c4d604a202dea2095507c6a"
+}

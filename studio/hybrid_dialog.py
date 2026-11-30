@@ -1,0 +1,475 @@
+"""Direct-USB Hybrid alpha customization, separate from stock profile banks."""
+
+import json
+from pathlib import Path
+
+from PySide6.QtCore import QThread
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QTabWidget,
+    QVBoxLayout,
+)
+
+from . import hybrid, management
+from .hybrid_controls import ProfileEditor, assignment, stick_description
+from .widgets import ComboBox as QComboBox
+
+
+class Work(QThread):
+    def __init__(self, fn, parent):
+        super().__init__(parent)
+        self.fn = fn
+        self.result = None
+        self.error = None
+
+    def run(self):
+        try:
+            self.result = self.fn()
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 - report worker errors to the dialog
+            self.error = str(exc) or type(exc).__name__
+
+
+class HybridDialog(QDialog):
+    def __init__(self, parent, endpoint, snapshot):
+        super().__init__(parent)
+        self.setWindowTitle("Hybrid profiles")
+        self.resize(1000, 850)
+        self.setMinimumSize(840, 700)
+        self.endpoint = endpoint
+        self.worker = None
+        self.slot = 0
+        self.snapshot = snapshot
+        self.profiles = [bytearray(p) for p in snapshot.profiles]
+        self.initial = snapshot.initial
+        self.quick_profiles = [
+            bytearray(p)
+            for p in (
+                snapshot.quick_profiles
+                or tuple(hybrid.inherited_profile() for _ in range(3))
+            )
+        ]
+        self.quick_activation = list(snapshot.quick_activation)
+        layout = QVBoxLayout(self)
+        note = QLabel(
+            "These three mapping profiles apply to Bluetooth Home + Y. Use the controller’s profile button to cycle them. Power, pairing and startup shortcuts remain available."
+        )
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        toolbar = QHBoxLayout()
+        layout.addLayout(toolbar)
+        toolbar.addWidget(QLabel("Editing"))
+        self.selector = QComboBox()
+        self.selector.addItems([f"Profile {i + 1}" for i in range(3)])
+        toolbar.addWidget(self.selector)
+        toolbar.addStretch()
+        toolbar.addWidget(QLabel("Start with"))
+        self.start = QComboBox()
+        self.start.addItems([f"Profile {i + 1}" for i in range(3)])
+        self.start.setCurrentIndex(self.initial)
+        toolbar.addWidget(self.start)
+        self.start.setToolTip(
+            "Initial Hybrid profile after connecting or restarting Bluetooth. This does not change the active profile immediately."
+        )
+        self.start.currentIndexChanged.connect(lambda i: setattr(self, "initial", i))
+        quick_bar = QHBoxLayout()
+        layout.addLayout(quick_bar)
+        self.quick_enabled = QCheckBox("Enable Quick Layer")
+        self.quick_hold = QComboBox()
+        self.quick_hold.addItems(hybrid.BUTTONS[:22])
+        self.quick_report = QCheckBox("Also send this button’s normal output")
+        quick_bar.addWidget(self.quick_enabled)
+        quick_bar.addWidget(QLabel("Hold"))
+        quick_bar.addWidget(self.quick_hold)
+        quick_bar.addWidget(self.quick_report)
+        self.layer_note = QLabel(
+            "Every profile has Normal assignments and one Quick Layer. Unchanged controls inherit Normal."
+        )
+        self.layer_note.setWordWrap(True)
+        layout.addWidget(self.layer_note)
+        self.views = QTabWidget()
+        layout.addWidget(self.views, 1)
+        self.editor = ProfileEditor(snapshot.schema)
+        self.quick_editor = ProfileEditor(snapshot.schema, quick=True)
+        self.views.addTab(self.editor, "Normal")
+        self.views.addTab(self.quick_editor, "Quick Layer")
+        self.editor.changed.connect(self.normal_changed)
+        self.quick_editor.changed.connect(self.draft_changed)
+        self.quick_enabled.toggled.connect(self.quick_changed)
+        self.quick_hold.currentIndexChanged.connect(self.quick_changed)
+        self.quick_report.toggled.connect(self.quick_changed)
+        copy = QPushButton("Use another profile for Quick Layer…")
+        copy.clicked.connect(self.copy_quick)
+        copy_bar = QHBoxLayout()
+        copy_bar.addStretch()
+        copy_bar.addWidget(copy)
+        layout.insertLayout(4, copy_bar)
+        self.copy_quick_button = copy
+        if snapshot.schema < 4:
+            self.views.setTabEnabled(1, False)
+            for widget in (
+                self.quick_enabled,
+                self.quick_hold,
+                self.quick_report,
+                copy,
+            ):
+                widget.setEnabled(False)
+            self.layer_note.setText(
+                "Quick Layers require Hybrid alpha.5 or later. Normal assignments remain editable."
+            )
+        self.feedback = QLabel(
+            "Direct USB configuration · changes are drafts until saved."
+        )
+        self.feedback.setWordWrap(True)
+        layout.addWidget(self.feedback)
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
+        for text, fn in (
+            ("Reload", self.reload),
+            ("Import…", self.import_file),
+            ("Export…", self.export_file),
+        ):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            actions.addWidget(b)
+        actions.addStretch()
+        self.save = QPushButton("Save to controller…")
+        self.save.setObjectName("primary")
+        self.save.clicked.connect(self.apply)
+        actions.addWidget(self.save)
+        close = QPushButton("Close")
+        close.clicked.connect(self.close)
+        actions.addWidget(close)
+        self.selector.currentIndexChanged.connect(self.select)
+        self.draw()
+
+    def dirty(self):
+        return (
+            tuple(bytes(p) for p in self.profiles) != self.snapshot.profiles
+            or self.initial != self.snapshot.initial
+            or tuple(bytes(p) for p in self.quick_profiles)
+            != (
+                self.snapshot.quick_profiles
+                or tuple(hybrid.inherited_profile() for _ in range(3))
+            )
+            or tuple(self.quick_activation) != self.snapshot.quick_activation
+        )
+
+    def select(self, index):
+        self.slot = index
+        self.draw()
+
+    def draw(self):
+        self.editor.load(self.profiles[self.slot])
+        self.quick_editor.load(
+            self.quick_profiles[self.slot],
+            self.profiles[self.slot],
+            self.quick_activation[self.slot],
+        )
+        value = self.quick_activation[self.slot]
+        self.views.setTabText(
+            1,
+            "While holding " + hybrid.BUTTONS[(value & 0x7F) - 1]
+            if value
+            else "Quick Layer",
+        )
+        for widget in (self.quick_enabled, self.quick_hold, self.quick_report):
+            widget.blockSignals(True)
+        self.quick_enabled.setChecked(bool(value))
+        self.quick_hold.setCurrentIndex((value & 0x7F) - 1 if value else 19)
+        self.quick_report.setChecked(bool(value & 0x80))
+        for widget in (self.quick_enabled, self.quick_hold, self.quick_report):
+            widget.blockSignals(False)
+
+    def normal_changed(self):
+        self.quick_editor.load(
+            self.quick_profiles[self.slot],
+            self.profiles[self.slot],
+            self.quick_activation[self.slot],
+        )
+        self.draft_changed()
+
+    def quick_changed(self, *_):
+        if self.snapshot.schema < 4:
+            return
+        value = (self.quick_hold.currentIndex() + 1) | (
+            0x80 if self.quick_report.isChecked() else 0
+        )
+        self.quick_activation[self.slot] = (
+            value if self.quick_enabled.isChecked() else 0
+        )
+        self.quick_editor.load(
+            self.quick_profiles[self.slot],
+            self.profiles[self.slot],
+            self.quick_activation[self.slot],
+        )
+        self.views.setTabText(
+            1,
+            "While holding " + hybrid.BUTTONS[(value & 0x7F) - 1]
+            if self.quick_enabled.isChecked()
+            else "Quick Layer",
+        )
+        self.draft_changed()
+
+    def copy_quick(self):
+        choices = [f"Profile {i + 1}" for i in range(3)]
+        choice, ok = QInputDialog.getItem(
+            self,
+            "Quick Layer starting point",
+            "Copy differences from",
+            choices,
+            2,
+            False,
+        )
+        if ok:
+            source = choices.index(choice)
+            self.quick_profiles[self.slot] = bytearray(
+                hybrid.quick_from_profile(
+                    self.profiles[self.slot], self.profiles[source]
+                )
+            )
+            self.quick_enabled.setChecked(True)
+            self.draw()
+            self.draft_changed()
+
+    def draft_changed(self):
+        self.feedback.setText("Unsaved Hybrid changes · review and save when ready.")
+
+    def ask(self, title, text):
+        return (
+            QMessageBox.question(
+                self,
+                title,
+                text,
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel,
+            )
+            == QMessageBox.Yes
+        )
+
+    def work(self, fn, done):
+        if self.worker:
+            return
+        self.setEnabled(False)
+        worker = Work(fn, self)
+        self.worker = worker
+
+        def finish():
+            self.worker = None
+            self.setEnabled(True)
+            if worker.error:
+                self.feedback.setText(
+                    "Operation failed. Reload before another save; an interrupted multi-profile save may be partial."
+                )
+                QMessageBox.warning(self, "Hybrid settings", worker.error)
+            else:
+                done(worker.result)
+            worker.deleteLater()
+
+        worker.finished.connect(finish)
+        worker.start()
+
+    def loaded(self, snapshot):
+        self.snapshot = snapshot
+        self.profiles = [bytearray(p) for p in snapshot.profiles]
+        self.initial = snapshot.initial
+        self.quick_profiles = [
+            bytearray(p)
+            for p in (
+                snapshot.quick_profiles
+                or tuple(hybrid.inherited_profile() for _ in range(3))
+            )
+        ]
+        self.quick_activation = list(snapshot.quick_activation)
+        self.start.setCurrentIndex(self.initial)
+        self.draw()
+        self.feedback.setText("Hybrid settings read and verified.")
+
+    def reload(self):
+        if self.dirty() and not self.ask(
+            "Reload Hybrid settings",
+            "Discard the current Hybrid draft and read the controller again?",
+        ):
+            return
+
+        def read():
+            with management.session(self.endpoint) as channel:
+                return hybrid.read(channel)
+
+        self.work(read, self.loaded)
+
+    def apply(self):
+        if not self.dirty():
+            self.feedback.setText("No pending changes.")
+            return
+        try:
+            profiles = tuple(
+                hybrid.validate_profile(p, self.snapshot.schema) for p in self.profiles
+            )
+            quick = tuple(
+                hybrid.validate_profile(p, 4, quick=True) for p in self.quick_profiles
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid Hybrid profile", str(exc))
+            return
+        changed = [
+            str(i + 1)
+            for i in range(3)
+            if profiles[i] != self.snapshot.profiles[i]
+            or bytes(self.quick_profiles[i])
+            != (
+                self.snapshot.quick_profiles[i]
+                if self.snapshot.quick_profiles
+                else hybrid.inherited_profile()
+            )
+            or self.quick_activation[i] != self.snapshot.quick_activation[i]
+        ]
+        details = []
+        for index in range(3):
+            before, after = self.snapshot.profiles[index], profiles[index]
+            for row, name in enumerate(hybrid.BUTTONS):
+                if before[row * 4 : row * 4 + 4] != after[row * 4 : row * 4 + 4]:
+                    details.append(
+                        f"Profile {index + 1} · {name} → {assignment(after, row)}"
+                    )
+            for side, name in enumerate(("Left stick", "Right stick")):
+                off = 120 + side * 4
+                if before[off : off + 4] != after[off : off + 4]:
+                    details.append(
+                        f"Profile {index + 1} · {name}: {stick_description(after, side)}"
+                    )
+        for index in range(3):
+            old = (
+                self.snapshot.quick_profiles[index]
+                if self.snapshot.quick_profiles
+                else hybrid.inherited_profile()
+            )
+            if (
+                bytes(self.quick_profiles[index]) != old
+                or self.quick_activation[index] != self.snapshot.quick_activation[index]
+            ):
+                value = self.quick_activation[index]
+                title = (
+                    "Disabled"
+                    if not value
+                    else "Hold " + hybrid.BUTTONS[(value & 0x7F) - 1]
+                )
+                details.append(f"Profile {index + 1} Quick Layer: {title}")
+                for row, name in enumerate(hybrid.BUTTONS):
+                    if self.quick_profiles[index][row * 4] != 5:
+                        details.append(
+                            f"  {name} → {assignment(self.quick_profiles[index], row)}"
+                        )
+                for side, name in enumerate(("Left stick", "Right stick")):
+                    if self.quick_profiles[index][120 + side * 4] != 3:
+                        details.append(
+                            f"  {name}: {stick_description(self.quick_profiles[index], side)}"
+                        )
+        review = "\n".join(details[:12])
+        if len(details) > 12:
+            review += f"\n…and {len(details) - 12} more changes shown in the editor."
+        if not self.ask(
+            "Save Hybrid mappings",
+            f"Save profiles {', '.join(changed) or '(unchanged)'}; start with profile {self.initial + 1}?\n\n"
+            + review
+            + "\n\nThe previous mappings will be backed up on this computer.",
+        ):
+            return
+
+        def save():
+            with management.session(self.endpoint) as channel:
+                return hybrid.write(
+                    channel,
+                    self.snapshot,
+                    profiles,
+                    self.initial,
+                    quick,
+                    self.quick_activation,
+                )
+
+        self.work(
+            save,
+            lambda result: (
+                self.loaded(result),
+                self.feedback.setText(
+                    "Hybrid settings saved and read back. Reconnect with Bluetooth Home + Y to test."
+                ),
+            ),
+        )
+
+    def export_file(self):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export Hybrid draft", "hybrid-mappings.json", "JSON (*.json)"
+        )
+        if path:
+            try:
+                Path(path).write_text(
+                    json.dumps(
+                        hybrid.export(
+                            self.snapshot,
+                            self.profiles,
+                            self.initial,
+                            self.quick_profiles,
+                            self.quick_activation,
+                        ),
+                        indent=2,
+                    )
+                    + "\n"
+                )
+            except (OSError, ValueError) as exc:
+                QMessageBox.warning(self, "Export failed", str(exc))
+
+    def import_file(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Import Hybrid mappings", "", "JSON (*.json)"
+        )
+        if path:
+            try:
+                profiles, initial, quick, activation = hybrid.imported_layers(
+                    json.loads(Path(path).read_text())
+                )
+                for profile in profiles:
+                    hybrid.validate_profile(profile, self.snapshot.schema)
+                if self.snapshot.schema < 4 and (
+                    any(activation)
+                    or any(p != hybrid.inherited_profile() for p in quick)
+                ):
+                    raise ValueError("Quick Layers require Hybrid alpha.5 or later.")
+                self.profiles = [bytearray(p) for p in profiles]
+                self.quick_profiles = [bytearray(p) for p in quick]
+                self.quick_activation = list(activation)
+                self.initial = initial
+                self.start.setCurrentIndex(initial)
+                self.draw()
+                self.feedback.setText(
+                    "Imported as a draft. Save to controller to apply."
+                )
+            except (OSError, ValueError, TypeError) as exc:
+                QMessageBox.warning(self, "Import failed", str(exc))
+
+    def closeEvent(self, event):
+        if (
+            self.worker
+            or self.dirty()
+            and not self.ask(
+                "Discard Hybrid draft", "Close without saving the Hybrid draft?"
+            )
+        ):
+            event.ignore()
+        else:
+            event.accept()
+
+    def reject(self):
+        if self.worker:
+            return
+        if self.dirty() and not self.ask(
+            "Discard Hybrid draft", "Close without saving the Hybrid draft?"
+        ):
+            return
+        super().reject()

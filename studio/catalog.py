@@ -20,11 +20,16 @@ class Version:
     path: str
     image_hash: str
     newest: bool = False
+    compatible: bool = True
 
     @property
     def label(self):
         variant = "Switch 2 BLE" if self.variant == "switch2" else "Switch 1 BLE"
-        return f"{self.date} · {self.commit[:10]} · {variant}" + (" · Most recent" if self.newest else "")
+        return (
+            f"{self.date} · {self.commit[:10]} · {variant}"
+            + (" · Most recent" if self.newest else "")
+            + (" · Compatibility review needed" if not self.compatible else "")
+        )
 
     @property
     def url(self):
@@ -102,8 +107,29 @@ def versions():
                 fw.PATCHES[key] = cached
                 fw.PATCH_HASHES[key] = fw.boot.sha256(payload)
                 fw.NAMES[key] = f"Community · {date} · {sha[:10]} · {variant}"
-            entries.append(Version(key, variant, sha, date, title, path, digest, len(seen) == 1))
+            compatible = compatible_layout(doc)
+            entries.append(Version(key, variant, sha, date, title, path, digest, len(seen) == 1, compatible))
     # Ancestry order disambiguates commits authored on the same date.
     ancestry = git("rev-list", ref).decode().splitlines()
     order = {sha: i for i, sha in enumerate(ancestry)}
     return sorted(entries, key=lambda item: (order[item.commit], item.variant))
+
+
+def compatible_layout(doc):
+    """A new base-compatible revision can still need new, unreviewed patch regions."""
+    sections = doc.get("sections")
+    if not isinstance(sections, list) or not sections:
+        return False
+    try:
+        names = set()
+        for section in sections:
+            name = section["name"]
+            if name in names or name not in fw.boot.PATCH_SECTION_MAP:
+                return False
+            names.add(name)
+            address, maximum = fw.boot.PATCH_SECTION_MAP[name]
+            if section["flash_addr"] != address or not 0 < len(bytes.fromhex(section["data_hex"])) <= maximum:
+                return False
+    except (KeyError, TypeError, ValueError):
+        return False
+    return True

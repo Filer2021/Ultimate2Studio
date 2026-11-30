@@ -1,7 +1,6 @@
 """Native controls edit a local copy. The device adapter owns every read and commit."""
 
 import copy
-from functools import partial
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
@@ -11,26 +10,78 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QCheckBox,
     QColorDialog,
-    QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLineEdit,
     QPushButton,
-    QSpinBox,
 )
 from ultimate2 import config
 from ultimate2.gui.catalog import DISPLAY, KEY_NAMES, GYRO_KEYS
 from ultimate2.protocol import THEMES
 from .widgets import LedRing, color_icon, button, card, label
+from .widgets import ComboBox as QComboBox
+from .widgets import DoubleSpinBox as QDoubleSpinBox
+from .widgets import SpinBox as QSpinBox
 
 
 def output_name(code):
-    if code == "None":
+    if code is None or code == "None":
         return "Unassigned"
     if code in DISPLAY:
         return f"{code} (extra button {DISPLAY[code]})"
     return code.replace("_", " ")
+
+
+def describe_change(path, saved, wanted):
+    parts = path.split("/")
+    if len(parts) < 3 or parts[0] != "slots":
+        return path.replace("_", " ")
+    index = int(parts[1])
+    before, after = saved[index], wanted[index]
+    for part in parts[2:]:
+        before = before[int(part)] if isinstance(before, list) else before[part]
+        after = after[int(part)] if isinstance(after, list) else after[part]
+    group = parts[2]
+    titles = {
+        "name": "Name",
+        "flag": "Profile enabled",
+        "mapping": "Button mapping",
+        "sticks": "Joystick range",
+        "triggers": "Trigger range",
+        "rumble": "Motor strength",
+        "sixaxis": "Gyro to stick",
+        "special": "Stick / trigger options",
+        "xinput_rumble": "Trigger vibration",
+        "led_dynamic": "Dynamic colors",
+        "led_hotwheel": "Hotwheel colors",
+        "led_single": "Custom ring colors",
+    }
+    title = titles.get(group, group.replace("_", " ").title())
+    if group == "mapping" and len(parts) == 4 and parts[3] != "flag":
+        title = DISPLAY.get(parts[3], parts[3])
+        before, after = output_name(before), output_name(after)
+    elif len(parts) == 5 and parts[3] == "colors":
+        led = int(parts[4])
+        title = f"{'Left' if led < 12 else 'Right'} ring LED {led % 12 + 1}"
+    elif len(parts) >= 4:
+        fields = {
+            "flag": "custom settings",
+            "color": "foreground",
+            "bg_color": "background",
+            "left_start": "left start",
+            "left_end": "left end",
+            "right_start": "right start",
+            "right_end": "right end",
+        }
+        title += " · " + fields.get(parts[3], parts[3].replace("_", " "))
+    if group == "rumble" and parts[-1] in ("left", "right"):
+        before, after = (
+            f"{value * 100:g}%" if value is not None else "Unset"
+            for value in (before, after)
+        )
+    if group == "sixaxis" and parts[-1] == "type":
+        before, after = output_name(before), output_name(after)
+    return f"Profile {index + 1} · {title}: {before} → {after}"
 
 
 class Editor:
@@ -41,30 +92,82 @@ class Editor:
         self.selected = "P3"
         self.theme = None
         self.pending_feedback = None
+        self.draft_feedback = None
+        self.wanted_theme = None
 
     def load(self, data):
         self.raw, self.theme = data
+        self.wanted_theme = self.theme
         self.doc = config.decode(self.raw)
+
+    def has_draft(self):
+        return bool(
+            self.raw
+            and (self.doc != config.decode(self.raw) or self.wanted_theme != self.theme)
+        )
+
+    def controls(self, ui, layout):
+        self.pending_feedback = None
+        self.draft_feedback = None
+        if self.raw is None:
+            return
+        box = card(layout, "Edit an onboard profile")
+        toolbar = QHBoxLayout()
+        box.addLayout(toolbar)
+        slots = QComboBox()
+        slots.setObjectName("editingProfile")
+        for i, slot in enumerate(self.doc["slots"]):
+            slots.addItem(f"Profile {i + 1} · {slot['name'] or 'Empty'}", i)
+        slots.setCurrentIndex(self.slot)
+        slots.currentIndexChanged.connect(
+            lambda i: (setattr(self, "slot", i), ui.render())
+        )
+        toolbar.addWidget(slots, 1)
+        toolbar.addWidget(button("Reload settings", ui.read_config))
+
+        def pending():
+            ui.update_draft()
+
+        self.draft_feedback = pending
+        pending()
+        box.addWidget(
+            label(
+                "Selecting a profile here only chooses what you edit. Use the profile button on the controller to activate it.",
+                "muted",
+            )
+        )
 
     @property
     def slot_data(self):
         return self.doc["slots"][self.slot]
 
     def defaults(self):
-        return config.default_slot(copy.deepcopy(self.doc), self.slot, f"Profile {self.slot + 1}")["slots"][
-            self.slot
-        ]
+        return config.default_slot(
+            copy.deepcopy(self.doc), self.slot, f"Profile {self.slot + 1}"
+        )["slots"][self.slot]
 
     def encoded(self):
         # Upstream truncates names by code point. Check UTF-16 storage before packing.
         previous = config.decode(self.raw)
         for index, slot in enumerate(self.doc["slots"]):
-            for group, maximum in (("sticks", 128), ("triggers", 255), ("xinput_rumble", 100)):
+            for group, maximum in (
+                ("sticks", 128),
+                ("triggers", 255),
+                ("xinput_rumble", 100),
+            ):
                 section = slot[group]
-                if section == previous["slots"][index][group] or section["flag"] != "enabled":
+                if (
+                    section == previous["slots"][index][group]
+                    or section["flag"] != "enabled"
+                ):
                     continue
                 for side in ("left", "right"):
-                    if not 0 <= section[side + "_start"] <= section[side + "_end"] <= maximum:
+                    if (
+                        not 0
+                        <= section[side + "_start"]
+                        <= section[side + "_end"]
+                        <= maximum
+                    ):
                         raise ValueError(
                             f"Profile {index + 1} {side} {group} needs an ordered range between 0 and {maximum}."
                         )
@@ -76,29 +179,13 @@ class Editor:
         return data, changes
 
     def draw(self, ui, section, layout):
-        self.pending_feedback = None
         if self.raw is None:
-            if section == "Button Mapping":
-                ui.add_live(layout)
-            box = card(layout, "Onboard profiles")
+            box = card(layout, "Load your controller settings")
             box.addWidget(label(ui.configuration_hint()))
-            b = button("Read configuration", ui.read_config, True)
+            b = button("Load settings", ui.read_config, True)
             b.setEnabled(ui.has_pad())
             box.addWidget(b)
             return
-        toolbar = QHBoxLayout()
-        layout.addLayout(toolbar)
-        slots = QComboBox()
-        for i, s in enumerate(self.doc["slots"]):
-            slots.addItem(f"{i + 1}   {s['name'] or 'Empty profile'}")
-        slots.setCurrentIndex(self.slot)
-        slots.currentIndexChanged.connect(lambda i: (setattr(self, "slot", i), ui.render()))
-        toolbar.addWidget(label("Editing profile"))
-        toolbar.addWidget(slots)
-        toolbar.addStretch()
-        toolbar.addWidget(button("Reload", ui.read_config))
-        if section != "RGB Lighting":
-            toolbar.addWidget(button("Review changes…", ui.review, True))
         if section == "Profiles":
             box = card(layout, "Profile settings")
             form = QFormLayout()
@@ -118,25 +205,37 @@ class Editor:
             if enabled.isChecked():
                 name = QLineEdit(self.slot_data["name"])
                 name.setMaxLength(16)
-                name.textEdited.connect(lambda v: self.slot_data.update(name=v))
+
+                def rename(value):
+                    self.slot_data.update(name=value)
+                    self.draft_feedback()
+
+                name.textEdited.connect(rename)
                 form.addRow("Name", name)
-                box.addWidget(button("Reset draft to stock defaults", lambda: self.reset(ui)))
-                self.features(layout)
+                box.addWidget(
+                    button("Reset draft to stock defaults", lambda: self.reset(ui))
+                )
             files = card(layout, "Configuration backup")
             files.addWidget(
-                label("Save the full stock configuration record or load a saved record for review.")
+                label(
+                    "Export saves the last settings read from the controller. Import loads three profiles into your draft; save them to apply."
+                )
             )
             row = QHBoxLayout()
             files.addLayout(row)
-            row.addWidget(button("Export on-device record…", ui.export_config))
-            row.addWidget(button("Import record…", ui.import_config))
+            row.addWidget(button("Export saved settings…", ui.export_config))
+            row.addWidget(button("Import settings…", ui.import_config))
             return
         if self.slot_data["flag"] != "enabled":
-            if section == "Button Mapping":
-                ui.add_live(layout)
             box = card(layout, "Empty profile")
-            box.addWidget(label("Enable this slot in Profiles to edit its assignments."))
-            box.addWidget(button("Open Profiles", lambda: ui.go("Profiles")))
+            box.addWidget(
+                label(
+                    "This profile is not enabled. Enable it in your draft, choose its settings, then save to the controller."
+                )
+            )
+            box.addWidget(
+                button("Enable this profile in draft", lambda: self.reset(ui), True)
+            )
             return
         if section == "Button Mapping":
             drawing = ui.add_live(layout, True)
@@ -161,7 +260,9 @@ class Editor:
             box.addWidget(explanation)
             saved = config.decode(self.raw)["slots"][self.slot]
             table = QTableWidget(len(config.BUTTONS), 3)
-            table.setHorizontalHeaderLabels(["Controller button", "Saved output", "Draft output"])
+            table.setHorizontalHeaderLabels(
+                ["Controller button", "Saved output", "Draft output"]
+            )
             table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
             table.verticalHeader().hide()
             table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -180,7 +281,9 @@ class Editor:
                     if saved["mapping"]["flag"] != "enabled"
                     else output_name(saved["mapping"][k])
                 )
-                for col, value in enumerate((DISPLAY.get(k, k), stored, output_name(mapping[k]))):
+                for col, value in enumerate(
+                    (DISPLAY.get(k, k), stored, output_name(mapping[k]))
+                ):
                     table.setItem(row, col, QTableWidgetItem(value))
 
             def describe():
@@ -191,10 +294,10 @@ class Editor:
                 elif target in DISPLAY:
                     text = f"{name} uses stock extra-button code {target}. XInput has no separate gamepad button for {DISPLAY[target]}."
                 else:
-                    text = (
-                        f"With profile {self.slot + 1} active, pressing {name} sends {output_name(target)}."
-                    )
-                explanation.setText(text + "  Review changes to save your draft to the controller.")
+                    text = f"With profile {self.slot + 1} active, pressing {name} sends {output_name(target)}."
+                explanation.setText(
+                    text + "  Save to controller applies this assignment."
+                )
 
             def select(k):
                 self.selected = k
@@ -218,7 +321,9 @@ class Editor:
             def assign(_):
                 value = targets.currentData()
                 self.set_value("mapping", self.selected, value)
-                table.item(config.BUTTONS.index(self.selected), 2).setText(output_name(value))
+                table.item(config.BUTTONS.index(self.selected), 2).setText(
+                    output_name(value)
+                )
                 describe()
 
             select(self.selected)
@@ -236,10 +341,9 @@ class Editor:
             themes = QComboBox()
             for code, name in THEMES.items():
                 themes.addItem(name.title(), code)
-            themes.setCurrentIndex(themes.findData(self.theme))
+            themes.setObjectName("lightingTheme")
+            themes.setCurrentIndex(themes.findData(self.wanted_theme))
             line.addWidget(themes)
-            apply = button("Apply lighting…", lambda: ui.review(theme=themes.currentData()), True)
-            line.addWidget(apply)
             feedback = label("")
             feedback.setObjectName("lightingSaveStatus")
             box.addWidget(feedback)
@@ -252,29 +356,43 @@ class Editor:
             def pending():
                 _, changes = self.encoded()
                 feedback.setText(
-                    "Unsaved profile changes · Apply lighting to save colors and animation."
-                    if changes
-                    else "Colors match the loaded profile. Apply lighting to use the selected animation."
+                    "Unsaved lighting · Save to controller to apply your colors and animation."
+                    if changes or self.wanted_theme != self.theme
+                    else "Colors match the loaded profile. Choose colors or an animation, then save to apply."
                 )
 
             self.pending_feedback = pending
+
+            def choose_theme(_):
+                self.wanted_theme = themes.currentData()
+                pending()
+                self.draft_feedback()
+                ui.render()
+
+            themes.currentIndexChanged.connect(choose_theme)
             pending()
             for group, title in (
                 ("led_dynamic", "Dynamic"),
                 ("led_hotwheel", "Hotwheel"),
                 ("led_single", "Custom ring LEDs"),
             ):
+                if group != {2: "led_dynamic", 3: "led_hotwheel", 4: "led_single"}.get(
+                    self.wanted_theme
+                ):
+                    continue
                 box = card(layout, title)
                 if group == "led_single":
                     box.addWidget(
                         label(
-                            "Choose a colored square to edit that LED. The rings show the controller viewed from the front. Apply lighting to save."
+                            "Click a square to set that LED’s color. The rings show the controller from the front."
                         )
                     )
                     rings = QHBoxLayout()
                     box.addLayout(rings)
                     for start, side in ((0, "Left"), (12, "Right")):
-                        ring = LedRing(self.section(group)["colors"][start : start + 12], side)
+                        ring = LedRing(
+                            self.section(group)["colors"][start : start + 12], side
+                        )
 
                         def change(index, color, offset=start):
                             colors = list(self.section("led_single")["colors"])
@@ -290,21 +408,56 @@ class Editor:
                     self.color(form, group, "bg_color", "Background")
                     if group == "led_hotwheel":
                         self.number(form, group, "speed", "Speed", 1, 15)
+            if self.wanted_theme == 5:
+                box.addWidget(
+                    label(
+                        "The rings will be off after saving. Your saved colors are kept for the other lighting modes."
+                    )
+                )
             return
-        for group, title, limit in (
-            ("sticks", "Joystick range", 128),
-            ("triggers", "Trigger range", 255),
-            ("xinput_rumble", "Trigger vibration range", 100),
-        ):
-            form = QFormLayout()
-            card(layout, title).addLayout(form)
-            for side in ("left", "right"):
-                for end in ("start", "end"):
-                    self.number(form, group, f"{side}_{end}", f"{side.title()} {end}", 0, limit)
+        if section == "Joysticks and Triggers":
+            for group, title, limit in (
+                ("sticks", "Joystick input range", 128),
+                ("triggers", "Trigger input range", 255),
+            ):
+                box = card(layout, title)
+                box.addWidget(
+                    label(
+                        "Start is the inner dead zone; end is the full-output threshold. Keep start at or below end. Values use the controller’s native scale.",
+                        "muted",
+                    )
+                )
+                form = QFormLayout()
+                box.addLayout(form)
+                for side in ("left", "right"):
+                    for end in ("start", "end"):
+                        w = self.number(
+                            form,
+                            group,
+                            f"{side}_{end}",
+                            f"{side.title()} {'inner dead zone' if end == 'start' else 'outer limit'}",
+                            0,
+                            limit,
+                        )
+                        w.setSuffix(f" / {limit}")
+            self.features(layout)
+            return
         form = QFormLayout()
         card(layout, "Motor strength").addLayout(form)
         for side in ("left", "right"):
             self.number(form, "rumble", side, side.title(), 0, 1, True)
+        form = QFormLayout()
+        card(layout, "Trigger vibration range").addLayout(form)
+        for side in ("left", "right"):
+            for end in ("start", "end"):
+                self.number(
+                    form,
+                    "xinput_rumble",
+                    f"{side}_{end}",
+                    f"{side.title()} {end}",
+                    0,
+                    100,
+                )
         self.gyro(layout)
 
     def section(self, group):
@@ -315,11 +468,15 @@ class Editor:
         if self.slot_data[group]["flag"] != "enabled":
             self.slot_data[group] = copy.deepcopy(self.section(group))
             if group == "sixaxis":
-                self.slot_data[group].update(keys_map="0x00008000", trigger_mode=1, mapping_type=1)
+                self.slot_data[group].update(
+                    keys_map="0x00008000", trigger_mode=1, mapping_type=1
+                )
             self.slot_data[group]["flag"] = "enabled"
         self.slot_data[group][key] = value
         if self.pending_feedback:
             self.pending_feedback()
+        if self.draft_feedback:
+            self.draft_feedback()
 
     def reset(self, ui):
         self.doc["slots"][self.slot] = self.defaults()
@@ -329,7 +486,10 @@ class Editor:
         box = card(layout, "Stick and trigger options")
         for name in config.FEATURES.values():
             cb = QCheckBox(
-                name.replace("_", " ").replace("LS", "left stick").replace("RS", "right stick").capitalize()
+                name.replace("_", " ")
+                .replace("LS", "left stick")
+                .replace("RS", "right stick")
+                .capitalize()
             )
             values = self.section("special")["features"]
             cb.setChecked(isinstance(values, list) and name in values)
@@ -350,9 +510,13 @@ class Editor:
         w = QDoubleSpinBox() if floating else QSpinBox()
         w.setRange(low, high)
         if floating:
-            w.setSingleStep(0.05)
-        w.setValue(self.section(group)[key] or 0)
-        w.valueChanged.connect(partial(self.set_value, group, key))
+            w.setRange(low * 100, high * 100)
+            w.setSingleStep(5)
+            w.setSuffix(" %")
+        w.setValue((self.section(group)[key] or 0) * (100 if floating else 1))
+        w.valueChanged.connect(
+            lambda value: self.set_value(group, key, value / 100 if floating else value)
+        )
         form.addRow(title, w)
         return w
 
@@ -381,7 +545,14 @@ class Editor:
 
     def gyro(self, layout):
         form = QFormLayout()
-        card(layout, "Gyroscope").addLayout(form)
+        box = card(layout, "Gyroscope to stick")
+        box.addWidget(
+            label(
+                "Convert controller motion into stick movement for this profile. Native gyro input in compatible games is separate from this mapping.",
+                "muted",
+            )
+        )
+        box.addLayout(form)
         gyro = self.slot_data["sixaxis"]
 
         def choice(title, values, value, fn):
@@ -405,7 +576,12 @@ class Editor:
             for widget in fields:
                 widget.setEnabled(bool(v))
 
-        choice("Mapping", [("Off", 0), ("Right stick", 1), ("Left stick", 2)], mode, set_mode)
+        choice(
+            "Mapping",
+            [("Off", 0), ("Right stick", 1), ("Left stick", 2)],
+            mode,
+            set_mode,
+        )
         active = self.section("sixaxis")
         key_code = int(active["keys_map"], 16)
         fields.append(
@@ -425,6 +601,10 @@ class Editor:
             )
         )
         fields.append(self.number(form, "sixaxis", "sensitivity", "Sensitivity", 1, 10))
-        fields.append(self.number(form, "sixaxis", "dead_compensate", "Dead-zone compensation", 0, 100))
+        fields.append(
+            self.number(
+                form, "sixaxis", "dead_compensate", "Dead-zone compensation", 0, 100
+            )
+        )
         for widget in fields:
             widget.setEnabled(bool(mode))

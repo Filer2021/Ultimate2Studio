@@ -51,3 +51,13 @@ def test_catalog_filters_targets_and_keeps_commit_revisions(monkeypatch, tmp_pat
 
     with pytest.raises(ValueError):
         fw.verified_patch(entry.key)
+
+
+def test_new_patch_regions_need_compatibility_review():
+    name, (address, limit) = next(iter(fw.boot.PATCH_SECTION_MAP.items()))
+    section = dict(name=name, flash_addr=address, data_hex="00")
+    assert catalog.compatible_layout(dict(sections=[section]))
+    assert not catalog.compatible_layout(dict(sections=[section, section]))
+    assert not catalog.compatible_layout(dict(sections=[dict(section, name=".unreviewed_usb_mode")]))
+    assert not catalog.compatible_layout(dict(sections=[dict(section, flash_addr=address + 4)]))
+    assert not catalog.compatible_layout(dict(sections=[dict(section, data_hex="00" * (limit + 1))]))

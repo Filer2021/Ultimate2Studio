@@ -15,8 +15,10 @@ import tempfile
 from . import FIRMWARE, ROOT
 import hidraw
 import u2w_boot as boot
+from . import patch_layout
 
 boot.hid = hidraw
+patch_layout.enable(boot)
 
 FLASH_SIZE = 512 * 1024
 APP = slice(boot.APP_START, boot.APP_END)

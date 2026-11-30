@@ -1,0 +1,29 @@
+name: Check Studio and published patches
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libopengl0 libxkbcommon0 libglib2.0-0
+          python -m pip install -r requirements.txt pytest==9.0.2
+      - name: Check public patches and application
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python scripts/validate-firmware-catalog
+          python -m pytest -q tests
+          ./scripts/test-controller

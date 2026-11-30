@@ -1,6 +1,9 @@
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QSpinBox,
     QFrame,
     QGridLayout,
     QLabel,
@@ -12,6 +15,26 @@ from PySide6.QtWidgets import (
 )
 from ultimate2.gui import geometry as g
 from ultimate2.gui.catalog import DISPLAY
+
+
+class ComboBox(QComboBox):
+    """Scroll the page instead of changing a closed dropdown's selection."""
+
+    def wheelEvent(self, event):
+        if self.view().isVisible():
+            super().wheelEvent(event)
+        else:
+            event.ignore()
+
+
+class SpinBox(QSpinBox):
+    def wheelEvent(self, event):
+        event.ignore()
+
+
+class DoubleSpinBox(QDoubleSpinBox):
+    def wheelEvent(self, event):
+        event.ignore()
 
 
 def label(text, role=None):
@@ -235,9 +258,12 @@ class LedRing(QWidget):
         self.setFixedHeight(225)
         self.colors = list(colors)
         self.buttons = []
-        self.center = QLabel(side + "\njoystick", self)
+        self.hub = QFrame(self)
+        self.hub.setObjectName("joystickCenter")
+        self.center = QLabel(side + "\njoystick", self.hub)
         self.center.setAlignment(Qt.AlignCenter)
-        self.center.setObjectName("joystickCenter")
+        self.center.setGeometry(4, 4, 90, 90)
+        self.center.setStyleSheet("background: transparent; border: none; color: #e9f5f3;")
         for index, value in enumerate(colors):
             w = QPushButton(self)
             w.setFixedSize(28, 28)
@@ -269,7 +295,7 @@ class LedRing(QWidget):
         from math import sin, cos, pi
 
         cx, cy = self.width() / 2, 112
-        self.center.setGeometry(round(cx - 49), round(cy - 49), 98, 98)
+        self.hub.setGeometry(round(cx - 49), round(cy - 49), 98, 98)
         for i, w in enumerate(self.buttons):
             # On the physical controller, record index 0 is at the bottom.
             # Moving each square six positions aligns both axes with the front view.

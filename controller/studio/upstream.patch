@@ -1,0 +1,72 @@
+--- a/patches/u2w/csa2.c
++++ b/patches/u2w/csa2.c
+@@ -555,6 +555,8 @@
+ 
+ /* Hooked at 0x13b0e (replaces `tjl 0x10ea0`). */
+ void s2_usb_out_hook(const uint8_t *buf, uint32_t len) {
++    extern int studio_usb_out(const uint8_t *, uint32_t);
++    if (studio_usb_out(buf, len)) return;
+     stock_usb_out(buf, len);
+     if (USB_REGS[3] && len >= 3u && buf[0] == 5u) {
+         stock_set_rumble(buf[1], buf[2], 0u);
+--- a/patches/u2w/hooks.s
++++ b/patches/u2w/hooks.s
+@@ -85,7 +85,10 @@
+     .section .hook_usb_vbus, "ax"
+     tjl     s2_usb_vbus_hook
+ 
+-    .section .hook_usb_out, "ax"
++    .section .hook_studio_config_out, "ax"
++    tjl studio_usb_config_out
++
++.section .hook_usb_out, "ax"
+     tjl     s2_usb_out_hook
+ #endif
+ 
+--- a/patches/u2w/link.ld
++++ b/patches/u2w/link.ld
+@@ -88,6 +88,7 @@
+     .hook_pair_mac_inc : { *(.hook_pair_mac_inc) }
+ 
+     .hook_usb_out 0x00013b0e : { *(.hook_usb_out) }
++    .hook_studio_config_out 0x00013b52 : { *(.hook_studio_config_out) }
+ 
+     /* CONNECT_IND interval guard (replaces two instructions at 0x15b5c). */
+     . = 0x00015b5c;
+--- a/patches/u2w/build.py
++++ b/patches/u2w/build.py
+@@ -34,6 +34,7 @@
+     ".hook_usb_vbus": "03 90 27 9a",
+     ".hook_elite_notify": "0a 90 36 9a",
+     ".hook_usb_out": "fd 97 c7 99",
++    ".hook_studio_config_out": "fd 97 57 98",
+     ".elite_name_ptr": "68 b4 01 00",
+     ".elite_pnp_ptr": "4c b5 01 00",
+     ".elite_rumble_ptr": "35 d5 00 00",
+@@ -84,6 +85,8 @@
+     "stock_usb_vbus_poll": 0x10E14,
+     "stock_usb_out": 0x10EA0,
+     "stock_usb_ep4_send": 0x10EF8,
++    "stock_usb_config_send": 0x10F68,
++    "stock_usb_aux_out": 0x10C04,
+     "stock_aes_ll_encrypt": 0x1B058,
+ }
+ 
+@@ -166,6 +169,7 @@
+         else ("csa2.c", "s2_gatt.c", "s2_proto.c", "elite.c")
+     )
+     objs: list[str] = []
++    sources += ("management.c", "usb.c")
+     for src in sources:
+         obj = build / (Path(src).stem + ".o")
+         run([
+--- a/tools/u2w_boot.py
++++ b/tools/u2w_boot.py
+@@ -83,6 +83,7 @@
+     (".hook_elite_notify", 0x0E460, 4),
+     (".hook_pair_mac_inc", 0x0FAB0, 4),
+     (".hook_usb_out", 0x13B0E, 4),
++    (".hook_studio_config_out", 0x13B52, 4),
+     (".hook_conn_interval", 0x15B5C, 4),
+     (".hook_phy_update", 0x16D0C, 4),
+     (".elite_name_ptr", 0x1B61C, 4),

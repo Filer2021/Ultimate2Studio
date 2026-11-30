@@ -37,6 +37,38 @@ def test_unplugged_navigation_and_boot_gate(win):
     assert not buttons["Install firmware…"].isEnabled()
 
 
+@pytest.mark.parametrize("focused", [True, False])
+def test_scrolling_does_not_edit_controls_but_keyboard_does(win, focused):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtTest import QTest
+
+    from studio.widgets import ComboBox, DoubleSpinBox, SpinBox
+
+    for cls in (ComboBox, SpinBox, DoubleSpinBox):
+        field = cls(win)
+        if cls is ComboBox:
+            field.addItems(["One", "Two", "Three"])
+            field.setCurrentIndex(1)
+            value = field.currentIndex
+        else:
+            field.setValue(10)
+            value = field.value
+        field.show()
+        field.setFocus() if focused else field.clearFocus()
+        before = value()
+        event = QWheelEvent(
+            QPointF(5, 5), QPointF(field.mapToGlobal(QPoint(5, 5))),
+            QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier,
+            Qt.NoScrollPhase, False,
+        )
+        QApplication.sendEvent(field, event)
+        assert value() == before
+        QTest.keyClick(field, Qt.Key_Down)
+        assert value() != before
+        field.close()
+
+
 def test_confirmation_rejection_never_starts_writer(win, monkeypatch):
     win.manager.plan = SimpleNamespace(
         source="stock", key="switch2", target=b"demo", sectors=(0x5000,), folder="/test"
@@ -51,14 +83,129 @@ def test_confirmation_rejection_never_starts_writer(win, monkeypatch):
     win.change_theme(4)
 
 
+def test_sidebar_has_one_place_for_each_task(win):
+    assert list(SECTIONS) == [
+        "Controller",
+        "Customize",
+        "Firmware",
+        "Controller Guide",
+        "Settings",
+    ]
+    win.go("Firmware")
+    from PySide6.QtWidgets import QComboBox
+
+    assert any(
+        c.findData("studio") >= 0 for c in win.scroll.widget().findChildren(QComboBox)
+    )
+
+
+def test_wired_dinput_is_visible_beside_idle_receiver(win):
+    receiver = device.Endpoint(0x6013, "1-2", "2", "/test/receiver", "")
+    wired = device.Endpoint(
+        0x6012, "1-6", "3", "", "/test/gamepad", name="Wired DInput"
+    )
+    win.endpoint = receiver
+    win.endpoints = (receiver, wired)
+    win.info = {"receiver": {"firmware": 106}, "wireless": True}
+    assert device.input_endpoint(win.endpoints, receiver) == wired
+    assert "Wired USB" in win.connection_status()
+
+
+def test_alpha_selection_still_requires_bootloader_and_confirmation(win, monkeypatch):
+    from studio.local_firmware import LocalBuild
+    from studio import firmware as fw
+
+    build = LocalBuild("alpha-test", "0.1.0-alpha.1", "hybrid", "a" * 16, "b" * 64)
+    monkeypatch.setattr(fw, "NAMES", {**fw.NAMES, build.key: "Hybrid alpha test"})
+    win.alpha_builds = [build]
+    win.firmware_source = "alpha"
+    win.firmware_choice = build.key
+    win.go("Firmware")
+    buttons = {b.text(): b for b in win.scroll.widget().findChildren(QPushButton)}
+    assert (
+        not buttons["Back up and validate"].isEnabled()
+        and not buttons["Install firmware…"].isEnabled()
+    )
+    win.manager.plan = SimpleNamespace(
+        key=build.key,
+        source="switch2",
+        sectors=(0x5000,),
+        target=b"target",
+        folder="/private/backup",
+    )
+    messages = []
+    monkeypatch.setattr(
+        win, "confirm", lambda title, body: messages.append(body) or False
+    )
+    monkeypatch.setattr(
+        win, "busy", lambda *a, **k: pytest.fail("write started without confirmation")
+    )
+    win.install()
+    assert "experimental Hybrid firmware" in messages[0] and "Backup" in messages[0]
+
+
 def test_native_editors_render_without_implicit_changes(win):
     raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
     doc = config.default_slot(config.decode(raw), 0, "Review")
     record, _ = config.encode(doc, raw)
     win.editor.load((record, 2))
-    for section in ("Profiles", "Button Mapping", "Joysticks and Triggers", "RGB Lighting"):
+    for section in (
+        "Profiles",
+        "Button Mapping",
+        "Joysticks and Triggers",
+        "RGB Lighting",
+    ):
         win.go(section)
         assert win.editor.encoded()[1] == []
+
+
+def test_lighting_animation_draft_survives_tabs_and_cancel(win, monkeypatch):
+    from PySide6.QtWidgets import QComboBox
+
+    raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    doc = config.default_slot(config.decode(raw), 0, "Draft")
+    raw, _ = config.encode(doc, raw)
+    win.editor.load((raw, 2))
+    win.info = {"controller": {"firmware": 110}}
+    win.go("RGB Lighting")
+    win.scroll.widget().findChild(QComboBox, "lightingTheme").setCurrentIndex(
+        2
+    )  # Custom
+    assert win.editor.wanted_theme == 4 and win.editor.theme == 2
+    assert win.editor.has_draft()
+    win.go("Profiles")
+    win.go("RGB Lighting")
+    assert win.scroll.widget().findChild(QComboBox, "lightingTheme").currentData() == 4
+    assert "Unsaved" in win.draft_hint.text()
+    assert win.save_bar.isVisible()
+    monkeypatch.setattr(win, "confirm", lambda *args: False)
+    monkeypatch.setattr(
+        win, "busy", lambda *args, **kwargs: pytest.fail("Cancelled save wrote data")
+    )
+    win.save_configuration.click()
+    assert win.editor.wanted_theme == 4 and win.editor.theme == 2
+    win.go("Controller")
+    assert not win.save_bar.isVisible()
+
+
+def test_guide_separates_slot_recall_assignment_and_wired_version(win):
+    from PySide6.QtWidgets import QLabel
+
+    win.guide_connection = "Bluetooth"
+    win.go("Controller Guide")
+    text = "\n".join(w.text() for w in win.scroll.widget().findChildren(QLabel))
+    assert "Home + ↑" in text and "Direction + X + Home" in text
+    assert "clears its previous bond" in text
+    assert "Bluetooth slot ≠ onboard profile" in text
+    win.guide_connection = "USB"
+    win.render()
+    text = "\n".join(w.text() for w in win.scroll.widget().findChildren(QLabel))
+    assert "Hold B, then plug in" in text and "981188b704" in text
+    win.guide_firmware = "community-switch1"
+    win.guide_connection = "Bluetooth"
+    win.render()
+    text = "\n".join(w.text() for w in win.scroll.widget().findChildren(QLabel))
+    assert "Switch 1 Pro BLE" in text and "Bluetooth Classic" in text
 
 
 def test_wireless_buttons_axes_and_release_in_live_panel(win, monkeypatch):
@@ -99,7 +246,12 @@ def test_wireless_buttons_axes_and_release_in_live_panel(win, monkeypatch):
     monkeypatch.setattr(live, "InputDevice", FakeInput)
     win.endpoint = device.Endpoint(0x310B, "here", "5", "/test/config", "/test/gamepad")
     win.endpoints = (win.endpoint,)
-    win.info = {"wireless": True, "controller": {"firmware": 110}, "receiver": {"firmware": 106}, "slot": 0}
+    win.info = {
+        "wireless": True,
+        "controller": {"firmware": 110},
+        "receiver": {"firmware": 106},
+        "slot": 0,
+    }
     win.render()
     pending.extend(
         InputEvent(0, 0, t, k, v)
@@ -114,6 +266,10 @@ def test_wireless_buttons_axes_and_release_in_live_panel(win, monkeypatch):
     assert win.live_panel.drawing.pressed == {"A", "LT", "Left"}
     assert win.live_panel.drawing.axes["LX"] == 1
     assert win.live_panel.triggers["LT"].value() == 50
+    raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    doc = config.default_slot(config.decode(raw), 0, "Live")
+    record, _ = config.encode(doc, raw)
+    win.editor.load((record, 2))
     win.go("Button Mapping")
     assert "A" in win.live_panel.drawing.pressed
     pending.append(InputEvent(0, 0, ev.EV_KEY, ev.BTN_SOUTH, 0))
@@ -159,13 +315,21 @@ def test_dinput_extra_buttons_light_the_physical_parts(win, monkeypatch):
     monkeypatch.setattr("studio.live_input.InputDevice", lambda _: source)
     reader = GamepadInput("synthetic")
     panel = LivePanel()
-    for code, part, printed in ((704, "P3", "L4"), (705, "P4", "R4"), (309, "P2", "PL"), (306, "P1", "PR")):
+    for code, part, printed in (
+        (704, "P3", "L4"),
+        (705, "P4", "R4"),
+        (309, "P2", "PL"),
+        (306, "P1", "PR"),
+    ):
         reader.consume(InputEvent(0, 0, ev.EV_KEY, code, 1))
         panel.show_state(reader)
         assert part in panel.drawing.pressed and printed in panel.activity.text()
         reader.consume(InputEvent(0, 0, ev.EV_KEY, code, 0))
         panel.show_state(reader)
-        assert part not in panel.drawing.pressed and printed + " released" in panel.activity.text()
+        assert (
+            part not in panel.drawing.pressed
+            and printed + " released" in panel.activity.text()
+        )
     source.info.product = 0x310B
     reader.reset()
     assert reader.button_name(306) == "BTN_C"
@@ -183,6 +347,7 @@ def test_color_picker_updates_only_the_chosen_ring_led(win, monkeypatch):
     doc = config.default_slot(config.decode(raw), 0, "Color")
     record, _ = config.encode(doc, raw)
     win.editor.load((record, 2))
+    win.editor.wanted_theme = 4
     win.go("RGB Lighting")
     rings = win.scroll.widget().findChildren(LedRing)
     assert len(rings) == 2 and all(len(r.buttons) == 12 for r in rings)
@@ -203,13 +368,16 @@ def test_color_picker_updates_only_the_chosen_ring_led(win, monkeypatch):
         (4, "led_single", "colors", ["#f0b020"] * 24),
     ],
 )
-def test_apply_lighting_saves_colors_and_applies_animation(win, monkeypatch, theme, group, key, value):
+def test_apply_lighting_saves_colors_and_applies_animation(
+    win, monkeypatch, theme, group, key, value
+):
     from PySide6.QtWidgets import QComboBox, QLabel
 
     record = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
     doc = config.default_slot(config.decode(record), 0, "Lighting")
     record, _ = config.encode(doc, record)
     win.editor.load((record, 2))
+    win.info = {"controller": {"firmware": 110}}
     win.go("RGB Lighting")
     win.editor.set_value(group, key, value)
     feedback = win.scroll.widget().findChild(QLabel, "lightingSaveStatus")
@@ -230,9 +398,9 @@ def test_apply_lighting_saves_colors_and_applies_animation(win, monkeypatch, the
     monkeypatch.setattr(device, "set_theme", apply)
     monkeypatch.setattr(win, "confirm", lambda *args: True)
     monkeypatch.setattr(win, "busy", lambda title, fn, done: done(fn(lambda _: None)))
-    combo = win.scroll.widget().findChildren(QComboBox)[-1]
+    combo = win.scroll.widget().findChild(QComboBox, "lightingTheme")
     combo.setCurrentIndex(combo.findData(theme))
-    button = next(b for b in win.scroll.widget().findChildren(QPushButton) if b.text() == "Apply lighting…")
+    button = win.findChild(QPushButton, "saveConfiguration")
     assert commands == []
     button.click()
     assert commands == ["colors", "animation"]
@@ -250,7 +418,9 @@ def test_installation_result_survives_status_polling(win):
     QApplication.processEvents()
     texts = [label.text() for label in win.scroll.widget().findChildren(QLabel)]
     assert "Last successful installation" in texts
-    assert any("programming and full flash readback completed" in text for text in texts)
+    assert any(
+        "programming and full flash readback completed" in text for text in texts
+    )
     assert "Verified target test hash" in texts
 
 
@@ -260,12 +430,18 @@ def test_official_filter_and_connected_build_are_distinct(win):
 
     win.official_versions = [
         OfficialVersion(
-            "1.10", "2026-05-13", "Official controller fix", "https://support.8bitdo.cn/test.dat", 145436
+            "1.10",
+            "2026-05-13",
+            "Official controller fix",
+            "https://support.8bitdo.cn/test.dat",
+            145436,
         )
     ]
     win.firmware_source = "official"
     win.firmware_choice = ""
-    win.firmware_identity = dict(name="Community · Switch 2 BLE", sha256="a" * 64, verified_at="2026-11-30")
+    win.firmware_identity = dict(
+        name="Community · Switch 2 BLE", sha256="a" * 64, verified_at="2026-11-30"
+    )
     win.go("Firmware")
     assert win.target == "stock"
     labels = [w.text() for w in win.scroll.widget().findChildren(QLabel)]
@@ -274,6 +450,20 @@ def test_official_filter_and_connected_build_are_distinct(win):
     buttons = {w.text(): w for w in win.scroll.widget().findChildren(QPushButton)}
     assert "Download and verify official v1.10" in buttons
     assert "Verify installed build over USB" in buttons
+
+
+def test_change_review_names_leds_and_percentages():
+    import copy
+    from studio.editor import describe_change
+
+    saved = [{"led_single": {"colors": ["#000000"] * 24}, "rumble": {"left": 1.0}}]
+    wanted = copy.deepcopy(saved)
+    wanted[0]["led_single"]["colors"][13] = "#ffffff"
+    wanted[0]["rumble"]["left"] = 0.5
+    assert "Right ring LED 2" in describe_change(
+        "slots/0/led_single/colors/13", saved, wanted
+    )
+    assert "100% → 50%" in describe_change("slots/0/rumble/left", saved, wanted)
 
 
 def test_diagnostics_buttons_use_selected_gamepad(win, monkeypatch):
@@ -285,3 +475,21 @@ def test_diagnostics_buttons_use_selected_gamepad(win, monkeypatch):
     for title in ("Left motor", "Right motor", "Both motors"):
         buttons[title].click()
     assert calls == ["left", "right", "both"]
+
+
+def test_public_firmware_disables_newer_client_requirement(win):
+    from studio.published_firmware import PublishedBuild
+
+    win.studio_builds = [PublishedBuild("future", "0.1.0-alpha.99", "a" * 16,
+                                      "b" * 64, False, False, "9.0.0")]
+    win.firmware_source = "studio"
+    win.firmware_choice = "future"
+    win.go("Firmware")
+    from PySide6.QtWidgets import QComboBox
+
+    versions = next(c for c in win.scroll.widget().findChildren(QComboBox)
+                    if c.findData("future") >= 0)
+    assert not versions.model().item(0).isEnabled() and not win.target
+    buttons = {b.text(): b for b in win.scroll.widget().findChildren(QPushButton)}
+    assert not buttons["Back up and validate"].isEnabled()
+    assert not buttons["Install firmware…"].isEnabled()

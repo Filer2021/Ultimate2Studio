@@ -1,53 +1,26 @@
-# Public source and firmware releases
+# Project and firmware distribution
 
-Project repository is https://github.com/Filer2021/Ultimate2Studio.
+The public project is [Filer2021/Ultimate2Studio](https://github.com/Filer2021/Ultimate2Studio). Start with the [CachyOS / Arch installation guide](install-arch.md). Studio 0.3.0 adds a public firmware catalog and a Normal/Quick Layer editor for Hybrid alpha.5.
 
-## Install Studio
+## Three firmware sources
 
-On Linux with Python 3.10 or later and Git, either clone the source or extract a tagged release.
+**Community** reads ClosetPie107's Git history, newest first. It does not change the pinned development checkout. New regions/layouts require review before installation. **Official** queries 8BitDo's controller catalog, downloads directly from 8BitDo and checks the exact reviewed stock v1.10 hash. Other official versions remain listed but unavailable until reviewed. **Studio Hybrid · GitHub** uses `firmware/catalog-v1.json` from this repository. Backups remain a separate recovery choice.
 
-```sh
-git clone --recurse-submodules https://github.com/Filer2021/Ultimate2Studio.git
-cd Ultimate2Studio
-./scripts/setup
-./scripts/install-launcher
-./run-studio
-```
+The Studio catalog lists alpha.5 (Quick Layers, hardware trial pending), alpha.4 (conditional stick mouse, owner-reported Linux operation), and alpha.3 (earlier working Linux keyboard/mouse baseline). All remain experimental. The list is sorted newest first; newer does not imply more physical testing. Alpha.1/.2 are withdrawn from installation but their local identities remain recognizable for backup handling.
 
-The setup script creates a project-local virtual environment and installs pinned Python dependencies. Source archives restore the exact upstream revisions from `upstreams.json`. Upstream MIT licenses and histories stay in the component checkouts. A working Qt desktop and access to 8BitDo hidraw nodes are needed. If Linux denies device access, install the upstream `backend/upstream/udev/70-8bitdo-u2.rules` using the instructions in that component's README, then reconnect the device. Building evdev from source can require Python development headers and a C compiler.
+Each entry names the controller target, immutable artifact commit, patch SHA-256, reconstructed application SHA-256, source hash, minimum Studio version and offline validation flags. Downloads are bounded, JSON only, restricted to this project and verified before registration. Incompatible Studio versions disable selection. Refreshing never flashes; the existing fresh device-bound backup/preflight and separate install confirmation still apply. The prior verified catalog survives a failed refresh.
 
-The release workflow tests Studio and the controller's host C tests. Pushing a `v*` tag publishes the tracked source archive and SHA-256 checksums. A source release installs through `scripts/setup`. It requires network access to retrieve the exact upstream sources and Python dependencies. No proprietary firmware is included.
+The repo distributes compiled **patch JSON** containing replacement sections, rather than proprietary full 8BitDo images. Studio obtains/validates the exact stock base privately and applies those sections during preparation. No toolchain or local build folder is required for published builds. Local developer builds remain a separate optional source. No controller dumps, calibration, bonds, private mappings or derived full images are published.
 
-## Studio controller firmware feed
+## Publishing another build
 
-Studio's Custom source reads the project's GitHub Releases. Future firmware releases attach `ultimate2-studio-firmware.json` and the referenced JSON patches. Application-only releases carry no firmware manifest and create no firmware entries.
+1. Freeze the source, run the host tests and build offline against the exact private stock base. Independently rebuild in another directory and compare patch/application hashes. Retain validation results; do not label hardware testing complete based on software tests.
+2. Add the compiled `.patch.json` under `firmware/releases/<version>/`, a sanitized validation/provenance record and reproducible source reference. Keep withdrawn artifacts available for recognition, but do not list them as new targets.
+3. Commit the immutable artifact files first. In a later commit, update `firmware/catalog-v1.json` to name that artifact commit and exact hashes. Set `minimum_studio` whenever a management/schema change requires a new client.
+4. Run the catalog tests/validator and verify a clean installation can fetch and register the patches. Mark each build's physical testing accurately. Users refresh the firmware list; installing remains their separate action.
 
-A firmware manifest has the following structure.
+Old alpha.3/.4 source snapshots are included under `firmware/source-archives` because their original local development commits were not previously public. Their provenance records give the snapshot hash and original commit. Alpha.5 is reproducible from this release's source. All upstream sources/licenses remain pinned in `upstreams.json` and the submodules.
 
-```json
-{
-  "schema": 1,
-  "target": "ultimate2-wireless-controller",
-  "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
-  "patches": [
-    {
-      "name": "Studio configuration protocol",
-      "channel": "experimental",
-      "asset": "studio-controller.patch.json",
-      "sha256": "<SHA-256 of the JSON patch asset>",
-      "image_sha256": "<SHA-256 of the resulting application>",
-      "description": "<Implemented features and hardware validation>"
-    }
-  ]
-}
-```
+## Application releases
 
-The hashes in this example are placeholders for an actual future patch. Releases must supply the exact asset hashes. The patch must use the audited `u2w-telink-patch-v1` layout and stock v1.10 base. Studio checks hashes, device identity, code regions, stock invariants and backups before presenting its write confirmation. Stable and experimental channels describe release status. A firmware release still needs physical regression evidence before promotion.
-
-A friend's Studio discovers new published builds through **Custom → Refresh Studio releases**. Downloading a patch and installing it are separate actions. Receiver releases need their own verified target, backup, validation and recovery implementation.
-
-## Official firmware
-
-The Official source queries 8BitDo's HTTPS controller catalog with device type 94. It downloads stock v1.10 directly into the owner's private data directory, checks its exact file size and pinned SHA-256, then uses the same validated restoration path as a stock backup. Other catalog versions are visible with update support pending. The stock receiver is a separate device type.
-
-Official catalog and updater references are https://support.8bitdo.cn and https://web.8bitdo.com/. Downloaded stock files and personal backup archives remain outside the public source tree.
+The GitHub workflow validates the utility and host controller tests. A `v*` tag publishes a tracked source archive and SHA-256 checksums. Archives omit submodule contents; `scripts/setup` restores the exact upstream revisions. Use `./scripts/setup --arch` on CachyOS/Arch; the generic setup retains pinned pip dependencies for developers. Initial setup requires Internet access. See [testing](testing.md) for the distinction between automated and physical acceptance.

@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Validate bundled public patches without hardware, stock images or downloads."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from studio import ROOT
+from studio.published_firmware import _catalog, _check
+entries = _catalog((ROOT / 'firmware/catalog-v1.json').read_bytes())
+for entry in entries:
+    _check(entry, (ROOT / entry['patch']).read_bytes())
+    print(entry['version'] + ' · patch/hash/layout OK')

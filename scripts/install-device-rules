@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/.."
+if [[ "${1:-}" == --help ]]; then
+  echo "Usage: sudo ./scripts/install-device-rules"
+  exit 0
+fi
+if [[ $# -ne 0 ]]; then echo "Unexpected arguments" >&2; exit 2; fi
+if [[ $EUID -ne 0 ]]; then
+  echo "Installing udev rules requires: sudo ./scripts/install-device-rules" >&2
+  exit 1
+fi
+install -m 0644 packaging/70-ultimate2-studio.rules /etc/udev/rules.d/70-ultimate2-studio.rules
+udevadm control --reload-rules
+echo "Rules installed. Unplug/reconnect the controller and receiver; run Studio as your normal user."

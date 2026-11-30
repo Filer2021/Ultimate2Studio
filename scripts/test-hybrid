@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$0")/../controller/hybrid"
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -fno-omit-frame-pointer hybrid.c hid.c test_hybrid.c -o "$out/test-hybrid"
+"$out/test-hybrid"

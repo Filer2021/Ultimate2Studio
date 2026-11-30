@@ -3,6 +3,8 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+import os
+import select
 
 from ultimate2 import config, discovery
 from ultimate2.device import Device
@@ -26,11 +28,14 @@ class Endpoint:
     number: str
     path: str
     input: str
+    transport: str = "usb"
+    name: str = ""
+    vid: int = 0x2DC8
 
 
 def gamepad_input(usb_dir):
     """A joystick input under this USB device, excluding keyboard and mouse interfaces."""
-    for node in sorted(Path("/sys/class/input").glob("event*")):
+    for node in sorted((Path(discovery.SYS) / "class/input").glob("event*")):
         parent = (node / "device").resolve()
         if not parent.is_relative_to(usb_dir):
             continue
@@ -41,14 +46,68 @@ def gamepad_input(usb_dir):
             continue
         # BTN_JOYSTICK and BTN_GAMEPAD ranges in the Linux input ABI.
         if (mask >> 0x120) & 0xFFFFFFFF:
-            return "/dev/input/" + node.name
+            return str(Path(discovery.DEV) / "input" / node.name)
     return ""
 
 
-def enumerate_usb():
-    channels = {Path(d).resolve(): path for path, pid, d in discovery.find_devices() if pid in USB_NAMES}
+def wired_dinput_config_path(usb_dir):
+    candidates = []
+    for node in (Path(discovery.SYS) / "class/hidraw").glob("hidraw*"):
+        hid = (node / "device").resolve()
+        if not hid.is_relative_to(usb_dir):
+            continue
+        try:
+            if (
+                "HID_ID=0003:00002DC8:00006012"
+                not in (hid / "uevent").read_text().upper()
+            ):
+                continue
+            desc = (hid / "report_descriptor").read_bytes()
+            if (
+                b"\x85\x02\x09\x02\x75\x08\x95\x3f\x81\x03" in desc
+                and b"\x85\x81\x09\x03\x75\x08\x95\x3f\x91\x83" in desc
+            ):
+                candidates.append(str(Path(discovery.DEV) / node.name))
+        except OSError:
+            continue
+    return candidates[0] if len(candidates) == 1 else ""
+
+
+def bluetooth_inputs():
     result = []
-    for d in sorted(Path("/sys/bus/usb/devices").glob("*")):
+    for hid in sorted((Path(discovery.SYS) / "bus/hid/devices").glob("0005:*")):
+        try:
+            info = dict(
+                line.split("=", 1)
+                for line in (hid / "uevent").read_text().splitlines()
+                if "=" in line
+            )
+            bus, vid, pid = (int(v, 16) for v in info["HID_ID"].split(":"))
+            name = info.get("HID_NAME", "Bluetooth gamepad")
+            known = (
+                (vid, pid) == (0x2DC8, 0x6012)
+                or ((vid, pid) == (0x045E, 0x0B05) and "8bitdo" in name.lower())
+                or (vid, pid) in ((0x057E, 0x2069), (0x057E, 0x2009))
+            )
+            node = gamepad_input(hid.resolve()) if known and bus == 5 else ""
+            if known and bus == 5:
+                result.append(
+                    Endpoint(pid, hid.name, hid.name, "", node, "bluetooth", name, vid)
+                )
+        except (OSError, ValueError, KeyError):
+            continue
+    return result
+
+
+def enumerate_usb():
+    """USB configuration channels and input-only Bluetooth gamepads."""
+    channels = {
+        Path(d).resolve(): path
+        for path, pid, d in discovery.find_devices()
+        if pid in USB_NAMES
+    }
+    result = []
+    for d in sorted((Path(discovery.SYS) / "bus/usb/devices").glob("*")):
         try:
             if (d / "idVendor").read_text().strip() != "2dc8":
                 continue
@@ -56,11 +115,33 @@ def enumerate_usb():
             if pid in USB_NAMES:
                 usb_dir = d.resolve()
                 path = channels.get(usb_dir, "")
+                wired_d = pid == 0x6012 and bool(wired_dinput_config_path(usb_dir))
                 node = gamepad_input(usb_dir) if pid in (0x310B, 0x6012, 0x6013) else ""
-                result.append(Endpoint(pid, d.name, (d / "devnum").read_text().strip(), path, node))
+                result.append(
+                    Endpoint(
+                        pid,
+                        d.name,
+                        (d / "devnum").read_text().strip(),
+                        path,
+                        node,
+                        name="Wired DInput" if wired_d else "",
+                    )
+                )
         except (OSError, ValueError):
             continue
-    return tuple(result)
+    return tuple([*result, *bluetooth_inputs()])
+
+
+class ConfigDevice(Device):
+    """Bound upstream input draining even on an interface with continuous reports."""
+
+    def _drain(self):
+        # DInput streams gamepad reports on the same pipe; never wait for it to go idle.
+        for _ in range(64):
+            if not select.select([self.fd], [], [], 0)[0]:
+                return
+            if not os.read(self.fd, 64):
+                raise IOError("The controller disconnected.")
 
 
 def select_endpoint(endpoints):
@@ -73,9 +154,13 @@ def select_endpoint(endpoints):
 @contextmanager
 def session(endpoint, *, status_only=False):
     rows = enumerate_usb()
-    if endpoint is None or endpoint not in rows or (not status_only and select_endpoint(rows) != endpoint):
+    if (
+        endpoint is None
+        or endpoint not in rows
+        or (not status_only and select_endpoint(rows) != endpoint)
+    ):
         raise ValueError("The selected connection changed. Refresh the overview.")
-    dev = Device(endpoint.path)
+    dev = ConfigDevice(endpoint.path)
     try:
         if dev.pid != endpoint.pid:
             raise IOError("The config interface changed while opening.")
@@ -101,27 +186,45 @@ def peer_status(dev, endpoint):
         return dev.pad_status(), info
     if logical == 0x6012 and endpoint.pid in (0x310B, 0x6012):
         return info, None
-    raise IOError(f"Unexpected logical product ID 0x{logical:04x} on the configuration interface.")
+    raise IOError(
+        f"Unexpected logical product ID 0x{logical:04x} on the configuration interface."
+    )
 
 
 def inspect(endpoint):
     with session(endpoint) as dev:
         pad, receiver = peer_status(dev, endpoint)
         slot = dev.current_slot() if pad else None
-        return dict(controller=pad, receiver=receiver, wireless=receiver is not None, slot=slot)
+        return dict(
+            controller=pad, receiver=receiver, wireless=receiver is not None, slot=slot
+        )
 
 
 def check_peer(dev, endpoint):
     pad, _ = peer_status(dev, endpoint)
     if not pad:
-        raise IOError("The receiver is waiting for the controller. Wake it or connect its USB cable.")
+        raise IOError(
+            "The receiver is waiting for the controller. Wake it or connect its USB cable."
+        )
 
 
 def input_endpoint(endpoints, selected):
     if selected and selected.input:
         return selected
     candidates = [e for e in endpoints if e.input]
-    return candidates[0] if selected is None and len(candidates) == 1 else None
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def input_mode(endpoint):
+    if endpoint is None:
+        return "Unavailable"
+    if endpoint.transport == "bluetooth" and "8bitdo hybrid" in endpoint.name.lower():
+        return "Hybrid gamepad + keyboard/mouse"
+    if endpoint.vid == 0x045E:
+        return "Xbox Elite-compatible BLE"
+    if endpoint.vid == 0x057E:
+        return "Switch-compatible BLE"
+    return "Native HID / DInput" if endpoint.pid == 0x6012 else "XInput"
 
 
 def read_record(endpoint):
@@ -136,7 +239,9 @@ def write_record(endpoint, original, wanted):
     with session(endpoint) as dev:
         check_peer(dev, endpoint)
         if dev.read_config() != original:
-            raise ValueError("The on-device profile changed. Reload it before applying edits.")
+            raise ValueError(
+                "The on-device profile changed. Reload it before applying edits."
+            )
         span = config.changed_span(original, wanted)
         if span:
             try:
@@ -153,7 +258,9 @@ def write_record(endpoint, original, wanted):
             start, end = span
             expected[start:end] = wanted[start:end]
         if not config.same(expected, result):
-            raise IOError("Profile readback differs. Reload the controller configuration.")
+            raise IOError(
+                "Profile readback differs. Reload the controller configuration."
+            )
         return result
 
 
@@ -196,7 +303,8 @@ def dinput_rumble_path(endpoint):
 
 
 def test_dinput_rumble(path, motor):
-    import os, time
+    import os
+    import time
 
     left = 45 if motor in ("left", "both") else 0
     right = 45 if motor in ("right", "both") else 0
@@ -210,7 +318,9 @@ def test_dinput_rumble(path, motor):
         try:
             stop = bytes((5, 0, 0, 0, 0))
             if os.write(fd, stop) != len(stop):
-                raise IOError("The DInput stop-vibration report was not completely sent.")
+                raise IOError(
+                    "The DInput stop-vibration report was not completely sent."
+                )
         finally:
             os.close(fd)
 
@@ -248,7 +358,9 @@ def test_rumble(endpoint, motor):
     effect_id = None
     try:
         if ev.FF_RUMBLE not in pad.capabilities().get(ev.EV_FF, []):
-            raise ValueError("The current input mode has no Linux vibration test interface.")
+            raise ValueError(
+                "The current input mode has no Linux vibration test interface."
+            )
         strong = 30000 if motor in ("left", "both") else 0
         weak = 30000 if motor in ("right", "both") else 0
         effect = ff.Effect(
@@ -282,22 +394,33 @@ def application_identity(endpoint, log=print):
     with session(endpoint) as dev:
         controller, receiver = peer_status(dev, endpoint)
         if receiver or not controller:
-            raise ValueError("Connect the controller directly by USB to verify its installed image.")
+            raise ValueError(
+                "Connect the controller directly by USB to verify its installed image."
+            )
         reader.hid = hidraw
-        candidates = [item for item in hidraw.enumerate(0x2DC8) if item["path"] == endpoint.path.encode()]
+        candidates = [
+            item
+            for item in hidraw.enumerate(0x2DC8)
+            if item["path"] == endpoint.path.encode()
+        ]
         if len(candidates) != 1:
             raise ValueError("The wired configuration interface changed.")
         pad = reader.Pad(candidates[0], boot=False, timeout_ms=2000)
         try:
             if pad.identify() != 0x6012:
-                raise ValueError("The read protocol did not confirm the Wireless controller identity.")
+                raise ValueError(
+                    "The read protocol did not confirm the Wireless controller identity."
+                )
             images = []
             for phase in ("Reading installed firmware", "Verifying installed firmware"):
                 image = bytearray()
                 for offset in range(0, fw.boot.IMAGE_SIZE, reader.MAX_CHUNK):
                     size = min(reader.MAX_CHUNK, fw.boot.IMAGE_SIZE - offset)
                     image.extend(pad.read(fw.boot.APP_START + offset, size))
-                    if offset % (reader.MAX_CHUNK * 256) == 0 or len(image) == fw.boot.IMAGE_SIZE:
+                    if (
+                        offset % (reader.MAX_CHUNK * 256) == 0
+                        or len(image) == fw.boot.IMAGE_SIZE
+                    ):
                         log(f"{phase} · {len(image)} / {fw.boot.IMAGE_SIZE} bytes")
                 images.append(bytes(image))
             if images[0] != images[1]:
