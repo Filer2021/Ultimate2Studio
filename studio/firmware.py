@@ -142,7 +142,13 @@ def stock_for(raw, source):
     for candidate in sorted(vault().glob("*/stock.bin"), reverse=True):
         with suppress(OSError, ValueError):
             return boot.load_stock_image(candidate)
-    raise ValueError("A verified stock application backup is required for restoration.")
+    from . import official
+
+    if official.stock_path().is_file():
+        return boot.load_stock_image(official.stock_path())
+    raise ValueError(
+        "A verified stock application backup or official v1.10 download is required for restoration."
+    )
 
 
 def sector_plan(raw, target):

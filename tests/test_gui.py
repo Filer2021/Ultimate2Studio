@@ -252,3 +252,36 @@ def test_installation_result_survives_status_polling(win):
     assert "Last successful installation" in texts
     assert any("programming and full flash readback completed" in text for text in texts)
     assert "Verified target test hash" in texts
+
+
+def test_official_filter_and_connected_build_are_distinct(win):
+    from studio.official import OfficialVersion
+    from PySide6.QtWidgets import QLabel
+
+    win.official_versions = [
+        OfficialVersion(
+            "1.10", "2026-05-13", "Official controller fix", "https://support.8bitdo.cn/test.dat", 145436
+        )
+    ]
+    win.firmware_source = "official"
+    win.firmware_choice = ""
+    win.firmware_identity = dict(name="Community · Switch 2 BLE", sha256="a" * 64, verified_at="2026-11-30")
+    win.go("Firmware")
+    assert win.target == "stock"
+    labels = [w.text() for w in win.scroll.widget().findChildren(QLabel)]
+    assert any("Last USB hash-verified build · Community" in t for t in labels)
+    assert "Official controller fix" in labels
+    buttons = {w.text(): w for w in win.scroll.widget().findChildren(QPushButton)}
+    assert "Download and verify official v1.10" in buttons
+    assert "Verify installed build over USB" in buttons
+
+
+def test_diagnostics_buttons_use_selected_gamepad(win, monkeypatch):
+    monkeypatch.setattr(device, "rumble_supported", lambda endpoint: True)
+    win.go("Diagnostics")
+    calls = []
+    monkeypatch.setattr(win, "test_motor", lambda motor: calls.append(motor))
+    buttons = {w.text(): w for w in win.scroll.widget().findChildren(QPushButton)}
+    for title in ("Left motor", "Right motor", "Both motors"):
+        buttons[title].click()
+    assert calls == ["left", "right", "both"]

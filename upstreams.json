@@ -1,0 +1,10 @@
+{
+  "controller/upstream": {
+    "url": "https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware.git",
+    "commit": "981188b7044a1e8a1315e0fee195683ee29588ee"
+  },
+  "backend/upstream": {
+    "url": "https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux.git",
+    "commit": "03957a0c165b214a501337279149144e36764af3"
+  }
+}

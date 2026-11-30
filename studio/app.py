@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import struct
 import subprocess
@@ -25,7 +26,7 @@ from PySide6.QtWidgets import (
 from ultimate2 import config
 from . import BACKEND, ROOT, VERSION
 from . import device as devices, firmware as fw
-from . import catalog
+from . import catalog, official, project
 from .editor import Editor, output_name
 from ultimate2.gui.catalog import DISPLAY
 from .widgets import LivePanel, button, card, label
@@ -78,6 +79,11 @@ class Window(QMainWindow):
         self.endpoint = None
         self.info = {}
         self.target = "switch2"
+        self.firmware_source = "community"
+        self.firmware_choice = "switch2"
+        self.official_versions = official.cached_versions()
+        self.studio_versions = project.cached_versions()
+        self.firmware_identity = None
         self.versions = catalog.versions()
         self.catalog_checked = catalog.checked_at()
         self.job = None
@@ -205,6 +211,7 @@ class Window(QMainWindow):
             self.stop_input()
             self.manager.discard()
             self.info = {}
+            self.firmware_identity = None
             self.endpoints = rows
             self.endpoint = devices.select_endpoint(rows)
             self.editor = Editor()
@@ -220,6 +227,15 @@ class Window(QMainWindow):
                 if self.has_pad() and info.get("receiver") and not info.get("controller"):
                     self.editor = Editor()
                 self.info = info
+                if not self.firmware_identity and info.get("controller") and not info.get("wireless"):
+                    try:
+                        identity = json.loads((fw.vault().parent / "last-usb-identity.json").read_text())
+                        serial = (Path("/sys/bus/usb/devices") / endpoint.port / "serial").read_text().strip()
+                        if serial and identity.get("serial") == serial:
+                            self.firmware_identity = identity
+                            altered = True
+                    except (OSError, ValueError):
+                        pass
                 self.status.setText(self.connection_status())
                 if altered or force:
                     self.render()
@@ -537,58 +553,162 @@ class Window(QMainWindow):
             detail = self.settings.value("lastInstallationDetails", "")
             if detail:
                 result.addWidget(label(detail, "muted"))
-        box = card(l, "Controller firmware")
+        box = card(l, "Connected controller")
+        box.addWidget(label("Reported firmware · " + devices.version(self.info.get("controller"))))
+        if self.firmware_identity:
+            identified = self.firmware_identity
+            box.addWidget(label("Last USB hash-verified build · " + identified["name"]))
+            box.addWidget(
+                label(
+                    f"Verified {identified['verified_at']}\nApplication SHA-256 {identified['sha256']}",
+                    "muted",
+                )
+            )
+        else:
+            box.addWidget(
+                label(
+                    "Verify the installed application over USB to identify stock or community firmware. The reported version alone can be shared by both."
+                )
+            )
+        verify = button("Verify installed build over USB", self.verify_installed)
+        verify.setEnabled(self.has_pad() and not self.info.get("wireless"))
+        box.addWidget(verify)
+
+        box = card(l, "Choose firmware")
+        sources = QComboBox()
+        for name, key in (
+            ("Community · ClosetPie107", "community"),
+            ("Official · 8BitDo", "official"),
+            ("My backups", "backups"),
+            ("Custom · Ultimate 2 Studio", "studio"),
+        ):
+            sources.addItem(name, key)
+        sources.setCurrentIndex(sources.findData(self.firmware_source))
+        box.addWidget(sources)
+
+        def source_changed(_):
+            self.manager.discard()
+            self.firmware_source = sources.currentData()
+            self.firmware_choice = ""
+            self.render()
+
+        sources.currentIndexChanged.connect(source_changed)
         combo = QComboBox()
         combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         combo.setMinimumContentsLength(25)
         combo.setMaxVisibleItems(14)
-        for version in self.versions:
-            combo.addItem(version.label, version.key)
-        combo.addItem("8BitDo stock v1.10 · restore from your verified backup", "stock")
-        combo.addItem("Studio firmware · no build available", None)
-        combo.model().item(combo.count() - 1).setEnabled(False)
-        combo.setCurrentIndex(combo.findData(self.target))
-        box.addWidget(combo)
-        selected = next((v for v in self.versions if v.key == self.target), None)
-        if selected:
-            box.addWidget(label(selected.title))
+        choices = {}
+        selected = None
+        if self.firmware_source == "community":
+            for version in self.versions:
+                combo.addItem(version.label, version.key)
+                choices[version.key] = version.key
+            selected = next((v for v in self.versions if v.key == self.firmware_choice), None)
+        elif self.firmware_source == "official":
+            for version in self.official_versions:
+                choice = "official-" + version.version
+                combo.addItem(version.label, choice)
+                if version.supported:
+                    choices[choice] = "stock"
+                else:
+                    combo.model().item(combo.count() - 1).setEnabled(False)
             box.addWidget(
                 label(
-                    f"Controller · Ultimate 2 Wireless · stock base v1.10\n"
-                    f"Revision {selected.commit}\nTarget SHA-256 {selected.image_hash}",
+                    "Official controller downloads come directly from 8BitDo. Studio currently validates installation of v1.10. Other versions need their own memory-layout and recovery checks."
+                )
+            )
+            box.addWidget(button("Refresh official versions", self.refresh_official))
+            box.addWidget(button("Open 8BitDo web updater", lambda: self.open_url(official.WEB_UPDATER)))
+        elif self.firmware_source == "backups":
+            for folder in sorted(fw.vault().glob("*/manifest.json"), reverse=True):
+                try:
+                    manifest = json.loads(folder.read_text())
+                    key = manifest["source"]
+                    combo.addItem(
+                        f"{fw.NAMES.get(key, 'Unknown build')} · {folder.parent.name}", str(folder.parent)
+                    )
+                    if key in fw.NAMES:
+                        choices[str(folder.parent)] = key
+                    else:
+                        combo.model().item(combo.count() - 1).setEnabled(False)
+                except (OSError, ValueError, KeyError):
+                    continue
+            box.addWidget(
+                label(
+                    "Restore the application saved in a private archive. Backup integrity and exact target identity are checked before programming."
+                )
+            )
+        else:
+            for entry in self.studio_versions:
+                combo.addItem(f"{entry.name} · {entry.tag} · {entry.channel}", entry.key)
+                choices[entry.key] = entry.key
+            box.addWidget(
+                label("Studio controller patches are published through the project's GitHub Releases.")
+            )
+            box.addWidget(button("Refresh Studio releases", self.refresh_studio))
+            box.addWidget(button("Open project on GitHub", lambda: self.open_url(project.REPO_URL)))
+            if not self.studio_versions:
+                box.addWidget(label("No custom Studio controller firmware has been released yet."))
+        if combo.count():
+            if self.firmware_choice not in choices:
+                self.firmware_choice = next(iter(choices), "")
+            self.target = choices.get(self.firmware_choice, "")
+            combo.setCurrentIndex(combo.findData(self.firmware_choice))
+            box.addWidget(combo)
+        else:
+            self.target = ""
+        if self.firmware_source == "official":
+            candidate = next(
+                (v for v in self.official_versions if "official-" + v.version == self.firmware_choice), None
+            )
+            if candidate:
+                box.addWidget(label(candidate.description))
+                if candidate.supported:
+                    box.addWidget(
+                        button(
+                            "Download and verify official v1.10", lambda: self.download_official(candidate)
+                        )
+                    )
+        if self.firmware_source == "studio":
+            entry = next((e for e in self.studio_versions if e.key == self.firmware_choice), None)
+            if entry:
+                box.addWidget(label(entry.description))
+                box.addWidget(button("Download and verify patch", lambda: self.download_studio(entry)))
+        if self.firmware_source == "community":
+            selected = next((v for v in self.versions if v.key == self.firmware_choice), None)
+            if selected:
+                box.addWidget(label(selected.title))
+                box.addWidget(
+                    label(
+                        f"Ultimate 2 Wireless controller · requires stock base v1.10\n"
+                        f"Revision {selected.commit}\nTarget SHA-256 {selected.image_hash}",
+                        "muted",
+                    )
+                )
+                box.addWidget(button("View revision and changelog", lambda: self.open_url(selected.url)))
+            box.addWidget(
+                label(
+                    "Community controller patches are listed newest first. Installation requires backup and compatibility validation."
+                )
+            )
+            box.addWidget(
+                label(
+                    "History refreshed · " + self.catalog_checked
+                    if self.catalog_checked
+                    else "Using local Git history. Refresh to check GitHub for new controller patches.",
                     "muted",
                 )
             )
-            box.addWidget(button("View revision and changelog", lambda: self.open_url(selected.url)))
-        box.addWidget(
-            label(
-                "Community revisions are listed newest first from the downloaded Git history. "
-                "These controller patches require stock v1.10. Installation requires backup and compatibility validation."
-            )
-        )
-        box.addWidget(
-            label(
-                "History refreshed · " + self.catalog_checked
-                if self.catalog_checked
-                else "Using local Git history. Refresh to check GitHub for new controller patches.",
-                "muted",
-            )
-        )
-
-        box.addWidget(
-            label(
-                "The community builds add persistent 2.4 GHz mode selection and four Bluetooth slots. The planned Studio firmware adds a wired configuration protocol first. Hybrid gamepad and keyboard output is a later milestone."
-            )
-        )
 
         def select(_):
             self.manager.discard()
-            self.target = combo.currentData()
+            self.firmware_choice = combo.currentData()
+            self.target = choices.get(self.firmware_choice, "")
             self.render()
 
         combo.currentIndexChanged.connect(select)
         box.addWidget(label(BOOT_GUIDE))
-        ready = self.has_boot()
+        ready = self.has_boot() and self.target in fw.NAMES
         box.addWidget(
             label(
                 "Bootloader detected · identification required"
@@ -652,6 +772,10 @@ class Window(QMainWindow):
             def choose():
                 self.manager.discard()
                 self.target = key
+                self.firmware_source = (
+                    "official" if key == "stock" else "studio" if key.startswith("studio-") else "community"
+                )
+                self.firmware_choice = "official-1.10" if key == "stock" else key
                 self.render()
 
             box.addWidget(button("Select recorded build", choose))
@@ -676,6 +800,50 @@ class Window(QMainWindow):
 
         self.busy("Refreshing firmware history from GitHub…", check, done)
 
+    def verify_installed(self):
+        endpoint = self.endpoint
+
+        def done(result):
+            self.firmware_identity = result
+            fw.boot.atomic_write_bytes(
+                fw.vault().parent / "last-usb-identity.json", json.dumps(result, indent=2).encode()
+            )
+            self.log("Installed build verified · " + result["name"])
+            self.render()
+
+        self.busy(
+            "Reading installed application…", lambda log: devices.application_identity(endpoint, log), done
+        )
+
+    def refresh_official(self):
+        def done(entries):
+            self.official_versions = entries
+            self.render()
+            self.log(f"Official catalog refreshed · {len(entries)} controller versions")
+
+        self.busy("Checking 8BitDo controller firmware…", lambda log: official.refresh(), done)
+
+    def download_official(self, entry):
+        def done(path):
+            self.log("Official v1.10 SHA-256 verified · " + str(path))
+
+        self.busy("Downloading official controller firmware…", lambda log: official.download(entry), done)
+
+    def refresh_studio(self):
+        def done(entries):
+            self.studio_versions = entries
+            self.render()
+            self.log(f"Studio releases refreshed · {len(entries)} controller builds")
+
+        self.busy("Checking project releases…", lambda log: project.refresh(), done)
+
+    def download_studio(self, entry):
+        def done(path):
+            self.log("Studio patch SHA-256 verified · " + str(path))
+            self.render()
+
+        self.busy("Downloading Studio controller patch…", lambda log: project.download(entry), done)
+
     def prepare(self):
         key = self.target
 
@@ -687,9 +855,15 @@ class Window(QMainWindow):
             )
             self.render()
 
-        self.busy(
-            "Reading controller and validating backups…", lambda log: self.manager.prepare(key, log), done
-        )
+        source_archive = Path(self.firmware_choice) if self.firmware_source == "backups" else None
+
+        def prepare(log):
+            if source_archive:
+                fw.verify_backup(source_archive)
+                log("Selected backup verified · " + str(source_archive))
+            return self.manager.prepare(key, log)
+
+        self.busy("Reading controller and validating backups…", prepare, done)
 
     def install(self):
         p = self.manager.plan
@@ -704,6 +878,11 @@ class Window(QMainWindow):
         if self.confirm("Confirm physical firmware write", body):
 
             def done(key):
+                self.firmware_identity = None
+                try:
+                    (fw.vault().parent / "last-usb-identity.json").unlink(missing_ok=True)
+                except OSError:
+                    pass
                 self.settings.setValue("lastInstalled", key)
                 self.settings.setValue(
                     "lastInstallationDetails",
@@ -732,6 +911,8 @@ class Window(QMainWindow):
         def restore():
             self.manager.discard()
             self.target = "stock"
+            self.firmware_source = "backups"
+            self.firmware_choice = ""
             self.go("Firmware")
 
         box.addWidget(button("Prepare stock restoration", restore, True))
@@ -783,8 +964,32 @@ class Window(QMainWindow):
             ]
             or [("Device", "Disconnected")],
         )
+        box = card(l, "Vibration motors")
+        endpoint = devices.input_endpoint(self.endpoints, self.endpoint)
+        supported = devices.rumble_supported(endpoint)
+        box.addWidget(
+            label(
+                "Each test runs a short pulse and stops automatically."
+                if supported
+                else "Vibration testing is unavailable through the current Linux gamepad interface."
+            )
+        )
+        row = QHBoxLayout()
+        box.addLayout(row)
+        for title, motor in (("Left motor", "left"), ("Right motor", "right"), ("Both motors", "both")):
+            test = button(title, lambda m=motor: self.test_motor(m))
+            test.setEnabled(supported)
+            row.addWidget(test)
         self.add_live(l)
         self.add_console(l)
+
+    def test_motor(self, motor):
+        endpoint = devices.input_endpoint(self.endpoints, self.endpoint)
+
+        def done(_):
+            self.log(motor.title() + " motor test completed. Confirm the physical vibration.")
+
+        self.busy("Testing vibration…", lambda log: devices.test_rumble(endpoint, motor), done)
 
     def add_console(self, l):
         box = card(l, "Activity log")

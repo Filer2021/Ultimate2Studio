@@ -1,10 +1,10 @@
 # Ultimate 2 Studio
 
-A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.5 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
+A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.7 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
 
 ## Open Studio
 
-On this machine, open **Ultimate 2 Studio** from the KDE application menu or run `./run-studio` in this checkout. In Overview, power on the controller and select **Read configuration**. The editor uses a local draft. **Review changes** lists the edited fields and requests confirmation before saving. The selected editor slot and the controller's active slot are independent.
+Install from [GitHub](https://github.com/Filer2021/Ultimate2Studio) using the [Linux installation instructions](docs/releases.md). Open **Ultimate 2 Studio** from the desktop application menu or run `./run-studio` in the checkout. In Overview, power on the controller and select **Read configuration**. The editor uses a local draft. **Review changes** lists the edited fields and requests confirmation before saving. The selected editor slot and the controller's active slot are independent.
 
 ## See and edit gamepad input
 
@@ -29,7 +29,7 @@ The setup script initializes the pinned submodules, prepares private local Git f
 
 ## Firmware versions
 
-Firmware lists the published Ultimate 2 Wireless controller patch revisions from local upstream Git history, newest first. **Refresh firmware versions** retrieves current GitHub history. Each row includes date, commit, BLE variant and a **Most recent** label for that variant. Revision details link to the original commit. All listed builds require the verified stock v1.10 base and pass backup and dry-run checks before installation. Stock v1.10 is restored from your own backup. A Studio build will appear when its firmware implementation is available.
+Firmware lists the published Ultimate 2 Wireless controller patch revisions from local upstream Git history, newest first. **Refresh firmware versions** retrieves current GitHub history. Each row includes date, commit, BLE variant and a **Most recent** label for that variant. Revision details link to the original commit. All listed builds require the verified stock v1.10 base and pass backup and dry-run checks before installation. Use the source filter to choose Official 8BitDo downloads, your backups, ClosetPie107 community patches or custom Studio releases. Official v1.10 downloads are checked against the exact known file hash. Newer stock versions require version-specific update support. Custom builds appear when their firmware manifests are published in the project Releases.
 
 [The configuration model](docs/configuration-model.md) records the independent connection, input-mode, profile and Bluetooth-slot selections, along with the goal of management access over all three transports.
 

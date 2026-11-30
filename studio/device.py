@@ -172,3 +172,105 @@ def version(info):
         return "Unavailable"
     beta = info.get("beta", 0)
     return f"v{info['firmware'] / 100:.2f}" + (f" beta {beta}" if beta else "")
+
+
+def rumble_supported(endpoint):
+    from evdev import InputDevice, ecodes as ev
+
+    if endpoint is None or not endpoint.input:
+        return False
+    try:
+        pad = InputDevice(endpoint.input)
+        try:
+            return ev.FF_RUMBLE in pad.capabilities().get(ev.EV_FF, [])
+        finally:
+            pad.close()
+    except OSError:
+        return False
+
+
+def test_rumble(endpoint, motor):
+    from evdev import InputDevice, ecodes as ev, ff
+    import time
+
+    if motor not in ("left", "right", "both"):
+        raise ValueError("Unknown vibration motor")
+    if endpoint not in enumerate_usb():
+        raise ValueError("The gamepad connection changed. Refresh and try again.")
+    pad = InputDevice(endpoint.input)
+    effect_id = None
+    try:
+        if ev.FF_RUMBLE not in pad.capabilities().get(ev.EV_FF, []):
+            raise ValueError("The current input mode has no Linux vibration test interface.")
+        strong = 30000 if motor in ("left", "both") else 0
+        weak = 30000 if motor in ("right", "both") else 0
+        effect = ff.Effect(
+            ev.FF_RUMBLE,
+            -1,
+            0,
+            ff.Trigger(0, 0),
+            ff.Replay(350, 0),
+            ff.EffectType(ff_rumble_effect=ff.Rumble(strong, weak)),
+        )
+        effect_id = pad.upload_effect(effect)
+        pad.write(ev.EV_FF, effect_id, 1)
+        time.sleep(0.45)
+    finally:
+        try:
+            if effect_id is not None:
+                try:
+                    pad.write(ev.EV_FF, effect_id, 0)
+                finally:
+                    pad.erase_effect(effect_id)
+        finally:
+            pad.close()
+
+
+def application_identity(endpoint, log=print):
+    """Read the controller's application twice through the audited upstream read-only protocol."""
+    import hidraw
+    import u2w_read_flash as reader
+    from . import firmware as fw
+
+    with session(endpoint) as dev:
+        controller, receiver = peer_status(dev, endpoint)
+        if receiver or not controller:
+            raise ValueError("Connect the controller directly by USB to verify its installed image.")
+        reader.hid = hidraw
+        candidates = [item for item in hidraw.enumerate(0x2DC8) if item["path"] == endpoint.path.encode()]
+        if len(candidates) != 1:
+            raise ValueError("The wired configuration interface changed.")
+        pad = reader.Pad(candidates[0], boot=False, timeout_ms=2000)
+        try:
+            if pad.identify() != 0x6012:
+                raise ValueError("The read protocol did not confirm the Wireless controller identity.")
+            images = []
+            for phase in ("Reading installed firmware", "Verifying installed firmware"):
+                image = bytearray()
+                for offset in range(0, fw.boot.IMAGE_SIZE, reader.MAX_CHUNK):
+                    size = min(reader.MAX_CHUNK, fw.boot.IMAGE_SIZE - offset)
+                    image.extend(pad.read(fw.boot.APP_START + offset, size))
+                    if offset % (reader.MAX_CHUNK * 256) == 0 or len(image) == fw.boot.IMAGE_SIZE:
+                        log(f"{phase} · {len(image)} / {fw.boot.IMAGE_SIZE} bytes")
+                images.append(bytes(image))
+            if images[0] != images[1]:
+                raise IOError("The two firmware reads differ. Reconnect and try again.")
+            digest = fw.boot.sha256(images[0])
+            try:
+                key = fw.identify_image(images[0])
+                name = fw.NAMES[key]
+            except ValueError:
+                key = ""
+                name = "Unrecognized application image"
+            from datetime import datetime, timezone
+
+            return dict(
+                key=key,
+                name=name,
+                sha256=digest,
+                verified_at=datetime.now(timezone.utc).isoformat(),
+                serial=candidates[0].get("serial_number") or "",
+                method="Two matching application reads over wired USB",
+            )
+        finally:
+            pad.close()

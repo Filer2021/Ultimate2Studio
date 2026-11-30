@@ -1,7 +1,23 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")/.."
-git submodule update --init
+if [[ -e .git ]]; then
+  git submodule update --init
+else
+  # GitHub source archives omit submodule contents. Restore their exact source revisions.
+  git init -b development
+  "${STUDIO_PYTHON:-/usr/bin/python3}" - <<'PY'
+import json
+from pathlib import Path
+import subprocess
+for path, source in json.loads(Path("upstreams.json").read_text()).items():
+    target = Path(path)
+    if target.exists() and any(target.iterdir()):
+        raise SystemExit(f"Existing contents at {target}. Use a fresh source archive directory.")
+    subprocess.run(["git", "clone", source["url"], path], check=True)
+    subprocess.run(["git", "-C", path, "checkout", "--detach", source["commit"]], check=True)
+PY
+fi
 scripts/configure-forks
 "${STUDIO_PYTHON:-/usr/bin/python3}" -m venv --system-site-packages .venv
 .venv/bin/python -m pip install -r requirements.txt

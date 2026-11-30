@@ -1,0 +1,41 @@
+name: Validate and release Studio
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libopengl0 libxkbcommon0 libglib2.0-0
+          python -m pip install -r requirements.txt pytest==9.0.2
+      - name: Run Studio and firmware host tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pytest -q tests
+          ./scripts/test-controller
+      - name: Package tracked project source
+        run: |
+          mkdir -p dist
+          git archive --format=tar.gz --prefix=Ultimate2Studio/ HEAD > dist/Ultimate2Studio-source.tar.gz
+          cd dist
+          sha256sum Ultimate2Studio-source.tar.gz > SHA256SUMS
+      - name: Publish tagged source release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME"             dist/Ultimate2Studio-source.tar.gz dist/SHA256SUMS             --verify-tag --generate-notes --title "Ultimate 2 Studio $GITHUB_REF_NAME"
