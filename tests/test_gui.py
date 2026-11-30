@@ -238,3 +238,17 @@ def test_apply_lighting_saves_colors_and_applies_animation(win, monkeypatch, the
     assert commands == ["colors", "animation"]
     assert win.editor.theme == theme and win.editor.encoded()[1] == []
     assert "match" in win.scroll.widget().findChild(QLabel, "lightingSaveStatus").text()
+
+
+def test_installation_result_survives_status_polling(win):
+    from PySide6.QtWidgets import QLabel
+
+    win.settings.setValue("lastInstalled", "switch2")
+    win.settings.setValue("lastInstallationDetails", "Verified target test hash")
+    win.go("Firmware")
+    win.poll(force=True)
+    QApplication.processEvents()
+    texts = [label.text() for label in win.scroll.widget().findChildren(QLabel)]
+    assert "Last successful installation" in texts
+    assert any("programming and full flash readback completed" in text for text in texts)
+    assert "Verified target test hash" in texts

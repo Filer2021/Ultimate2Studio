@@ -527,6 +527,16 @@ class Window(QMainWindow):
         )
 
     def firmware(self, l):
+        last = self.settings.value("lastInstalled", "")
+        if last in fw.NAMES:
+            result = card(l, "Last successful installation")
+            result.addWidget(label(f"{fw.NAMES[last]} · programming and full flash readback completed."))
+            result.addWidget(
+                label("After installation, unplug USB and power-cycle the controller to test it.")
+            )
+            detail = self.settings.value("lastInstallationDetails", "")
+            if detail:
+                result.addWidget(label(detail, "muted"))
         box = card(l, "Controller firmware")
         combo = QComboBox()
         combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -695,7 +705,18 @@ class Window(QMainWindow):
 
             def done(key):
                 self.settings.setValue("lastInstalled", key)
+                self.settings.setValue(
+                    "lastInstallationDetails",
+                    f"Verified SHA-256 {fw.boot.sha256(p.target)}\nBackup {p.folder}",
+                )
+                self.settings.sync()
                 self.render()
+                QMessageBox.information(
+                    self,
+                    "Firmware installation complete",
+                    f"{fw.NAMES[key]} was installed and the complete flash readback passed.\n\n"
+                    "Unplug USB, power-cycle the controller, then reconnect normally to test it.",
+                )
 
             self.busy("Writing controller firmware…", lambda log: self.manager.install(p, log), done)
 
