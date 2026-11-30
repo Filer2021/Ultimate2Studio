@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "repository": "Filer2021/Ultimate2Studio",
+  "releases": [
+    {
+      "version": "0.1.0-alpha.5",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "5e18557df82dbe310f155653ba44e09f31b7537a683101c0e24773816fbeecf2",
+      "image_sha256": "9a49bcf6ff9325d67e78fd1659ad5740cf2149cac2b0ad6ed4a2945ae6a16198",
+      "source_sha256": "688486705a2981feeea544ec5317e9eb123a50a3fc5b92d0e66ae07a38c7c87c",
+      "build_id": "688486705a2981fe",
+      "artifact_revision": "f520f268559bbfbaebd541625cd225b320033dda",
+      "patch": "firmware/releases/0.1.0-alpha.5/hybrid.patch.json",
+      "minimum_studio": "0.3.0",
+      "owner_tested_linux": false,
+      "validation": {
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true
+      }
+    },
+    {
+      "version": "0.1.0-alpha.4",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "70b4160ebfe34b49ab2b47941bb4eda06578b6b076deaad117c4bdf7bbf9118b",
+      "image_sha256": "c2395decf04b9773417bc44e8171b6d0c6efec7b2ca6e5e358cd470e90981808",
+      "source_sha256": "699f1e856b4fa5b92622fcb5fd747ffb26b3bc283287ed473d1861694d9f3bd9",
+      "build_id": "699f1e856b4fa5b9",
+      "artifact_revision": "f520f268559bbfbaebd541625cd225b320033dda",
+      "patch": "firmware/releases/0.1.0-alpha.4/hybrid.patch.json",
+      "minimum_studio": "0.2.2",
+      "owner_tested_linux": true,
+      "validation": {
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true
+      }
+    },
+    {
+      "version": "0.1.0-alpha.3",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "bf4d7a0948d0eb1a48345efef86da887dddd21a9c33a56671dadb15459409d02",
+      "image_sha256": "7aa84ccbffd9967ad66f72ee72beb5e3ec3e61bb85609334be5122281eae6d83",
+      "source_sha256": "acdfa7468d1a2884acf5e21357a96c0b675f445397eed8aca35b7efc56400435",
+      "build_id": "acdfa7468d1a2884",
+      "artifact_revision": "f520f268559bbfbaebd541625cd225b320033dda",
+      "patch": "firmware/releases/0.1.0-alpha.3/hybrid.patch.json",
+      "minimum_studio": "0.2.2",
+      "owner_tested_linux": true,
+      "validation": {
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true
+      }
+    }
+  ]
+}
