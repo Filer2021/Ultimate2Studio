@@ -73,3 +73,8 @@ Studio originally replaced its successful-installation status line with bootload
 Two independent application reads through the normal wired USB configuration interface identified the installed community Switch 2 BLE image with SHA-256 `eb260208092ec74d1b4da73d1503378f75470f82dc6369c8e32de034d041e127`. This works with the controller running its application. The receiver's reported v1.10 value alone cannot distinguish patched and stock applications.
 
 The vendor's live controller catalog returned stable v1.10 and v1.09. The official v1.10 file was downloaded over HTTPS and its size, stock header, full-file SHA-256 and embedded application match the existing pinned stock baseline. This validates download preparation and the shared stock-restoration target. It does not establish a new physical official-update test or support for v1.09.
+
+
+### DInput rumble transport in Studio 0.1.8
+
+The Wireless receiver in DInput exposes a five-byte output report (report ID 0x05 and four payload bytes) while Linux exposes no EV_FF capability for its gamepad node. Studio now identifies that output on the same physical USB device and sends brief rumble and zero-strength stop reports directly through hidraw. Ordinary XInput tests continue to use Linux force feedback. The report framing follows the upstream community descriptor and SDL's 8BitDo HID driver. Tests cover interface matching, each motor, partial writes and stop/close cleanup. The owner then confirmed that Left motor, Right motor and Both motors all vibrated correctly in 2.4 GHz DInput and stopped automatically.

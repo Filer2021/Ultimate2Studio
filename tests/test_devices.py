@@ -162,3 +162,56 @@ def test_application_hash_requires_two_matching_reads(connection, monkeypatch, c
         result = d.application_identity(endpoint, lambda _: None)
         assert result["key"] == "switch2" and result["sha256"] == fw.boot.sha256(b"b" * size)
     assert closed == [True]
+
+
+def test_dinput_rumble_matches_only_the_same_device_descriptor(monkeypatch, tmp_path):
+    from ultimate2 import discovery
+
+    root = tmp_path / "sys"
+    usb = root / "bus/usb/devices/1-6"
+    hid = usb / "1-6:1.0/0003:2DC8:6012"
+    hid.mkdir(parents=True)
+    node = root / "class/hidraw/hidraw7"
+    node.mkdir(parents=True)
+    (node / "device").symlink_to(hid, target_is_directory=True)
+    (hid / "uevent").write_text("HID_ID=0003:00002DC8:00006012")
+    (hid / "report_descriptor").write_bytes(bytes.fromhex("050f0970850515002564750895049102c0"))
+    monkeypatch.setattr(discovery, "SYS", str(root))
+    monkeypatch.setattr(discovery, "DEV", str(tmp_path / "dev"))
+    endpoint = d.Endpoint(0x6012, "1-6", "1", "", "/test/gamepad")
+    assert d.dinput_rumble_path(endpoint) == str(tmp_path / "dev/hidraw7")
+    assert d.rumble_supported(endpoint)
+    assert d.dinput_rumble_path(d.Endpoint(0x6012, "1-7", "1", "", "/test/gamepad")) is None
+    (hid / "report_descriptor").write_bytes(b"no rumble output report")
+    assert d.dinput_rumble_path(endpoint) is None
+
+
+@pytest.mark.parametrize("motor,left,right", [("left", 45, 0), ("right", 0, 45), ("both", 45, 45)])
+@pytest.mark.parametrize("short_write", [False, True])
+def test_dinput_rumble_sends_stop_even_after_short_write(monkeypatch, motor, left, right, short_write):
+    import os, time
+
+    endpoint = d.Endpoint(0x6012, "1-6", "1", "", "/test/gamepad")
+    monkeypatch.setattr(d, "enumerate_usb", lambda: (endpoint,))
+    monkeypatch.setattr(d, "dinput_rumble_path", lambda ep: "/test/hidraw")
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    events = []
+
+    def open_node(path, flags):
+        assert path == "/test/hidraw"
+        return 777
+
+    def write(fd, data):
+        assert fd == 777
+        events.append(data)
+        return 1 if short_write and len(events) == 1 else len(data)
+
+    monkeypatch.setattr(os, "open", open_node)
+    monkeypatch.setattr(os, "write", write)
+    monkeypatch.setattr(os, "close", lambda fd: events.append(("closed", fd)))
+    if short_write:
+        with pytest.raises(OSError, match="completely"):
+            d.test_rumble(endpoint, motor)
+    else:
+        d.test_rumble(endpoint, motor)
+    assert events == [bytes((5, left, right, 0, 0)), bytes((5, 0, 0, 0, 0)), ("closed", 777)]

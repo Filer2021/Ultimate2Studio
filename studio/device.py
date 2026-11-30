@@ -174,9 +174,52 @@ def version(info):
     return f"v{info['firmware'] / 100:.2f}" + (f" beta {beta}" if beta else "")
 
 
+def dinput_rumble_path(endpoint):
+    """Find report 0x05 on this Wireless controller's own DInput USB interface."""
+    if endpoint is None or endpoint.pid != 0x6012:
+        return None
+    usb = (Path(discovery.SYS) / "bus/usb/devices" / endpoint.port).resolve()
+    expected = b"\x05\x0f\x09\x70\x85\x05\x15\x00\x25\x64\x75\x08\x95\x04\x91\x02"
+    candidates = []
+    for node in (Path(discovery.SYS) / "class/hidraw").glob("hidraw*"):
+        hid = (node / "device").resolve()
+        if not hid.is_relative_to(usb):
+            continue
+        try:
+            if "HID_ID=0003:00002DC8:00006012" not in (hid / "uevent").read_text():
+                continue
+            if expected in (hid / "report_descriptor").read_bytes():
+                candidates.append(str(Path(discovery.DEV) / node.name))
+        except OSError:
+            continue
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def test_dinput_rumble(path, motor):
+    import os, time
+
+    left = 45 if motor in ("left", "both") else 0
+    right = 45 if motor in ("right", "both") else 0
+    report = bytes((5, left, right, 0, 0))
+    fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    try:
+        if os.write(fd, report) != len(report):
+            raise IOError("The DInput vibration report was not completely sent.")
+        time.sleep(0.35)
+    finally:
+        try:
+            stop = bytes((5, 0, 0, 0, 0))
+            if os.write(fd, stop) != len(stop):
+                raise IOError("The DInput stop-vibration report was not completely sent.")
+        finally:
+            os.close(fd)
+
+
 def rumble_supported(endpoint):
     from evdev import InputDevice, ecodes as ev
 
+    if dinput_rumble_path(endpoint):
+        return True
     if endpoint is None or not endpoint.input:
         return False
     try:
@@ -197,6 +240,10 @@ def test_rumble(endpoint, motor):
         raise ValueError("Unknown vibration motor")
     if endpoint not in enumerate_usb():
         raise ValueError("The gamepad connection changed. Refresh and try again.")
+    hid_path = dinput_rumble_path(endpoint)
+    if hid_path:
+        test_dinput_rumble(hid_path, motor)
+        return
     pad = InputDevice(endpoint.input)
     effect_id = None
     try:
