@@ -1,6 +1,6 @@
 # Ultimate 2 Studio
 
-A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.4 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
+A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.5 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
 
 ## Open Studio
 
@@ -26,6 +26,12 @@ Use Linux with Python 3.10 or later, Git, a desktop session and user access to t
 ```
 
 The setup script initializes the pinned submodules, prepares private local Git forks and installs the project dependencies in `.venv`. To select a different interpreter, set `STUDIO_PYTHON`. Qt follows the desktop color scheme by default. Settings provides explicit light and dark choices.
+
+## Firmware versions
+
+Firmware lists the published Ultimate 2 Wireless controller patch revisions from local upstream Git history, newest first. **Refresh firmware versions** retrieves current GitHub history. Each row includes date, commit, BLE variant and a **Most recent** label for that variant. Revision details link to the original commit. All listed builds require the verified stock v1.10 base and pass backup and dry-run checks before installation. Stock v1.10 is restored from your own backup. A Studio build will appear when its firmware implementation is available.
+
+[The configuration model](docs/configuration-model.md) records the independent connection, input-mode, profile and Bluetooth-slot selections, along with the goal of management access over all three transports.
 
 ## First community installation
 

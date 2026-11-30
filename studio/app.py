@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from ultimate2 import config
 from . import BACKEND, ROOT, VERSION
 from . import device as devices, firmware as fw
+from . import catalog
 from .editor import Editor, output_name
 from ultimate2.gui.catalog import DISPLAY
 from .widgets import LivePanel, button, card, label
@@ -77,6 +78,8 @@ class Window(QMainWindow):
         self.endpoint = None
         self.info = {}
         self.target = "switch2"
+        self.versions = catalog.versions()
+        self.catalog_checked = catalog.checked_at()
         self.job = None
         self.lines = []
         self.update_text = ""
@@ -524,14 +527,44 @@ class Window(QMainWindow):
         )
 
     def firmware(self, l):
-        box = card(l, "Target firmware")
+        box = card(l, "Controller firmware")
         combo = QComboBox()
-        for key, name in fw.NAMES.items():
-            combo.addItem(name, key)
+        combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        combo.setMinimumContentsLength(25)
+        combo.setMaxVisibleItems(14)
+        for version in self.versions:
+            combo.addItem(version.label, version.key)
+        combo.addItem("8BitDo stock v1.10 · restore from your verified backup", "stock")
         combo.addItem("Studio firmware · no build available", None)
         combo.model().item(combo.count() - 1).setEnabled(False)
         combo.setCurrentIndex(combo.findData(self.target))
         box.addWidget(combo)
+        selected = next((v for v in self.versions if v.key == self.target), None)
+        if selected:
+            box.addWidget(label(selected.title))
+            box.addWidget(
+                label(
+                    f"Controller · Ultimate 2 Wireless · stock base v1.10\n"
+                    f"Revision {selected.commit}\nTarget SHA-256 {selected.image_hash}",
+                    "muted",
+                )
+            )
+            box.addWidget(button("View revision and changelog", lambda: self.open_url(selected.url)))
+        box.addWidget(
+            label(
+                "Community revisions are listed newest first from the downloaded Git history. "
+                "These controller patches require stock v1.10. Installation requires backup and compatibility validation."
+            )
+        )
+        box.addWidget(
+            label(
+                "History refreshed · " + self.catalog_checked
+                if self.catalog_checked
+                else "Using local Git history. Refresh to check GitHub for new controller patches.",
+                "muted",
+            )
+        )
+
         box.addWidget(
             label(
                 "The community builds add persistent 2.4 GHz mode selection and four Bluetooth slots. The planned Studio firmware adds a wired configuration protocol first. Hybrid gamepad and keyboard output is a later milestone."
@@ -573,7 +606,7 @@ class Window(QMainWindow):
         box = card(l, "Upstream revisions")
         row = QHBoxLayout()
         box.addLayout(row)
-        row.addWidget(button("Check for updates", self.updates))
+        row.addWidget(button("Refresh firmware versions", self.updates))
         row.addWidget(
             button("Browse firmware commits", lambda: self.open_url(fw.REPO_URL + "/commits/main/"))
         )
@@ -615,26 +648,23 @@ class Window(QMainWindow):
 
     def updates(self):
         def check(log):
-            reports = []
-            for name, url, repo in (
-                ("Controller", fw.REPO_URL, fw.FIRMWARE),
-                ("Configurator", CONFIG_URL, BACKEND),
-            ):
-                args = ["git", "ls-remote", "--exit-code", url, "refs/heads/main"]
-                remote = subprocess.check_output(args, text=True, timeout=20).split()[0]
-                pin = subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
-                reports.append(
-                    f"{name} · {pin[:10]} · "
-                    + ("up to date" if remote == pin else f"upstream {remote[:10]} available")
-                )
-            return "\n".join(reports)
+            stamp = catalog.fetch()
+            entries = catalog.versions()
+            remote = subprocess.check_output(
+                ["git", "ls-remote", "--exit-code", CONFIG_URL, "refs/heads/main"], text=True, timeout=20
+            ).split()[0]
+            pin = subprocess.check_output(["git", "-C", BACKEND, "rev-parse", "HEAD"], text=True).strip()
+            report = f"{len(entries)} controller patch revisions · Configurator " + (
+                "up to date" if remote == pin else f"upstream {remote[:10]} available"
+            )
+            return entries, stamp, report
 
-        def done(text):
-            self.update_text = text
-            self.log(text)
+        def done(result):
+            self.versions, self.catalog_checked, self.update_text = result
+            self.log(self.update_text)
             self.render()
 
-        self.busy("Checking both upstream repositories…", check, done)
+        self.busy("Refreshing firmware history from GitHub…", check, done)
 
     def prepare(self):
         key = self.target

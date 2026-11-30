@@ -26,6 +26,24 @@ The stock configuration editor is separate from firmware programming. The Linux 
 
 `git submodule status` records the exact revisions. `scripts/configure-forks` creates an independent local bare origin for each upstream under the parent Git directory, retains the original URL as the upstream remote and creates stable, development and experimental branch references. These are local forks. A hosted origin can be set when the owner provides a destination. No project publication is needed to reproduce the pinned sources.
 
-The shipped patch manifests include the compiled TC32 code and expected output image hash. No cross-compiler is required to install these manifests. Use a local verified stock application as the build input if changing firmware. The controller's [source build instructions](../controller/upstream/README.md#building-from-source-developers) describe TC32 discovery and variants. A TC32 compiler revision and reproducible binary rebuild remain tasks for the first Studio firmware change.
+The shipped patch manifests include the compiled TC32 code and expected output image hash. No cross-compiler is required to install these manifests. Use a local verified stock application as the build input if changing firmware. The controller's [source build instructions](../controller/upstream/README.md#building-from-source-developers) describe TC32 discovery and variants. Both variants were rebuilt on 2026-11-29 with the toolchain below. Their complete application hashes match the pinned upstream manifests exactly.
+
+| Toolchain | Value |
+| --- | --- |
+| Repository | https://github.com/flyskywhy/tc32 |
+| Pinned commit | `8ec375bb95ef63b6d0a4b18008913c03e7928710` |
+| Compiler identity | Telink TC32 version 2.0 build, GCC 4.5.1.tc32-elf-1.5 |
+| Local compiler | `~/.local/opt/ultimate2-tc32/bin/tc32-elf-gcc` |
+
+Set `TC32_BIN=$HOME/.local/opt/ultimate2-tc32/bin` when running the upstream build script. Switch 2 output SHA-256 is `eb260208092ec74d1b4da73d1503378f75470f82dc6369c8e32de034d041e127`. Switch 1 output SHA-256 is `6a9f91a0948183789aa460f468ab767a9fffb01cc746d047e6f736aa20788096`. This establishes a reproducible baseline before Studio firmware modifications.
+
+The Switch 2 main code cave occupies 11,476 of 12,224 allowed bytes, leaving 748 bytes. The alternate Switch 1 variant occupies 7,888 bytes. Both use 760 of 768 bytes in the Elite region. New firmware code needs size checks and potentially code-space optimization before adding protocol or keyboard support.
 
 To review an update, use Studio's **Check for updates** or fetch from the component's upstream remote. Compare commits and licenses, review target IDs, regions, patches, input codecs and protocol changes, then run the host suites. Update the gitlink and the reviewed firmware hashes together. Test a hardware dry run and obtain explicit approval for a hardware installation before promoting a new baseline.
+
+
+## Firmware revision catalog
+
+`studio/catalog.py` reads controller-specific manifests from immutable Git commits on the upstream main history. Refresh fetches into `refs/remotes/upstream/main` without changing the pinned checkout or executing downloaded tools. The list deduplicates identical images, identifies each revision by date, commit and BLE variant, and marks the most recent revision per variant. The local catalog works without a network connection after fetching.
+
+Only the two Ultimate 2 Wireless controller manifest paths and the pinned stock base hash are accepted by the catalog. Receiver and other-controller patches are excluded. Patches are cached privately and checked against their Git-derived SHA-256. The existing firmware manager applies the chosen patch to the verified owner-supplied stock image, checks bounds and image invariants, runs the pinned read-only upstream flasher, then requests explicit installation confirmation. The selected hash stays bound to the backup and open bootloader session. Stock restoration uses the owner's own verified v1.10 backup. The Studio firmware option becomes available when an actual Studio build exists.

@@ -30,3 +30,8 @@ The Studio-first amendment makes the versioned wired configuration extension the
 At the pinned upstream revision, `patches/u2w/csa2.c` contains `s2_usb_out_hook`, which calls the stock output handler and adds DInput rumble handling. Its wired DInput descriptor includes vendor reports 0x02/0x81, while the stock Wireless receiver's DInput descriptor observed on the development unit exposes gamepad and rumble reports only. A controller-side wired extension therefore needs descriptor, endpoint, command-dispatch and code-space validation. It does not establish a configuration channel through the stock receiver in DInput.
 
 Prepare the TC32 toolchain and reproduce the upstream build from the private stock image. Check hook boundaries and remaining cave space. Add host tests for version negotiation, length limits, unsupported commands and persistent preference validation. Build and dry-run the resulting controller patch, then request approval for its first physical installation. Hybrid Input and receiver changes follow their later stages.
+
+
+## Owner clarification and management transports
+
+Follow [the configuration model](configuration-model.md) for the confirmed product requirements. 2.4 GHz and Bluetooth are the primary usage targets. Keyboard assignments send keyboard input only by default. Studio controls and Home/heart + X/B/Y/A shortcuts both select modes, with per-connection last-mode persistence. Configuration access must eventually work across connections and input modes, with Switch support at lower priority. The initial wired protocol is the first implementation of that management channel.
