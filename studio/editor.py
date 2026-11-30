@@ -268,7 +268,7 @@ class Editor:
                 if group == "led_single":
                     box.addWidget(
                         label(
-                            "Choose a colored square to edit that LED. The first LED is at the top of each ring, followed clockwise. Apply lighting to save."
+                            "Choose a colored square to edit that LED. The rings show the controller viewed from the front. Apply lighting to save."
                         )
                     )
                     rings = QHBoxLayout()

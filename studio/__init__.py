@@ -10,4 +10,4 @@ for source in (FIRMWARE / "tools", BACKEND / "src"):
     if not source.is_dir():
         raise RuntimeError("Initialize the source dependencies with git submodule update --init")
     sys.path.insert(0, str(source))
-VERSION = "0.1.3"
+VERSION = "0.1.4"

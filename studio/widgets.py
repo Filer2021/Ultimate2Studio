@@ -271,6 +271,8 @@ class LedRing(QWidget):
         cx, cy = self.width() / 2, 112
         self.center.setGeometry(round(cx - 49), round(cy - 49), 98, 98)
         for i, w in enumerate(self.buttons):
-            angle = i * pi / 6
+            # On the physical controller, record index 0 is at the bottom.
+            # Moving each square six positions aligns both axes with the front view.
+            angle = (i + 6) * pi / 6
             w.move(round(cx + 85 * sin(angle) - 14), round(cy - 85 * cos(angle) - 14))
         super().resizeEvent(event)

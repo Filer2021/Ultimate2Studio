@@ -1,6 +1,6 @@
 # Ultimate 2 Studio
 
-A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.3 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
+A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.4 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
 
 ## Open Studio
 
