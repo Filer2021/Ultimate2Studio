@@ -214,11 +214,7 @@ class Window(QMainWindow):
                 if self.has_pad() and not info.get("controller"):
                     self.editor = Editor()
                 self.info = info
-                self.status.setText(
-                    "Controller responding"
-                    if self.has_pad()
-                    else "Receiver connected · waiting for controller"
-                )
+                self.status.setText(self.connection_status())
                 if altered or force:
                     self.render()
 
@@ -240,6 +236,15 @@ class Window(QMainWindow):
             self.status.setText(
                 "USB bootloader detected" if self.has_boot() else "Waiting for a supported controller"
             )
+
+    def connection_status(self):
+        if self.has_boot():
+            return "Wired USB bootloader detected"
+        if self.has_pad():
+            return "Controller connected"
+        if self.info.get("receiver"):
+            return "Receiver connected · waiting for controller"
+        return self.info.get("error", "Waiting for controller")
 
     def has_pad(self):
         return bool(self.info.get("controller"))
@@ -291,15 +296,10 @@ class Window(QMainWindow):
         text.addStretch()
         text.addWidget(label("8BitDo", "heroBrand"))
         text.addWidget(label("Ultimate 2 Wireless", "heroName"))
-        state = (
-            "Controller connected"
-            if self.has_pad()
-            else "Bootloader detected"
-            if self.has_boot()
-            else "Receiver connected"
-            if self.info.get("receiver")
-            else "Waiting for controller"
-        )
+        state = self.connection_status()
+        connection = devices.USB_NAMES[self.endpoint.pid] if self.endpoint else state
+        if self.has_boot():
+            connection = "Wired USB bootloader"
         text.addWidget(label(state, "heroState"))
         text.addStretch()
         picture = ControllerDrawing()
@@ -314,7 +314,7 @@ class Window(QMainWindow):
             l,
             "Device status",
             [
-                ("Connection", devices.USB_NAMES[self.endpoint.pid] if self.endpoint else state),
+                ("Connection", connection),
                 ("Controller firmware", devices.version(pad)),
                 ("Receiver firmware", devices.version(self.info.get("receiver"))),
                 ("Battery", f"{pad['battery']}%" if pad and "battery" in pad else "Unavailable"),

@@ -1,8 +1,9 @@
 """Controller-only backup, upstream preflight, and a device-bound installation session."""
 
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -162,6 +163,11 @@ def upstream_dry_run(path, folder, target_key, log):
         text=True,
         timeout=300,
     )
+    diagnostic = result.stderr.strip().splitlines()[-1:] if result.returncode else []
+    report = "\n".join(
+        [f"Controller upstream {PIN}", f"Exit status {result.returncode}", result.stdout.strip(), *diagnostic]
+    )
+    boot.atomic_write_bytes(folder / f"preflight-{target_key}.txt", (report + "\n").encode())
     log(result.stdout.strip())
     if result.returncode:
         raise ValueError(
@@ -171,6 +177,7 @@ def upstream_dry_run(path, folder, target_key, log):
 
 @dataclass(frozen=True)
 class Plan:
+    session: ExitStack
     pad: object
     folder: Path
     source: str
@@ -186,17 +193,25 @@ class Manager:
 
     def discard(self):
         if self.plan:
-            self.plan.pad.close()
+            self.plan.session.close()
             self.plan = None
 
     def prepare(self, key, log=print):
         self.discard()
         if key not in NAMES:
             raise ValueError("Unknown controller distribution")
-        info = boot.find_boot_device(None)
-        path = os.fsdecode(info["path"])
-        pad = boot.BootPad(info)
-        try:
+        with ExitStack() as session:
+            root = vault().parent
+            root.mkdir(mode=0o700, parents=True, exist_ok=True)
+            lock = session.enter_context((root / ".firmware-session.lock").open("a"))
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise ValueError("Another Studio session is using the bootloader.") from exc
+            info = boot.find_boot_device(None)
+            path = os.fsdecode(info["path"])
+            pad = boot.BootPad(info)
+            session.callback(pad.close)
             if pad.identify() != boot.LOGICAL_PID:
                 raise ValueError(
                     "Logical PID mismatch. Only the Ultimate 2 Wireless controller is supported."
@@ -216,12 +231,9 @@ class Manager:
             log(f"Verified backup · {folder}")
             upstream_dry_run(path, folder, key, log)
             sectors = sector_plan(raw, target)
-            self.plan = Plan(pad, folder, source, key, target, boot.sha256(raw), sectors)
             log(f"{NAMES[source]} → {NAMES[key]} · {len(sectors)} changed sectors")
+            self.plan = Plan(session.pop_all(), pad, folder, source, key, target, boot.sha256(raw), sectors)
             return self.plan
-        except BaseException:
-            pad.close()
-            raise
 
     def install(self, approved, log=print):
         # The GUI passes the exact in-memory plan shown in its confirmation dialog.
@@ -253,4 +265,4 @@ class Manager:
             log("Full readback verified. Disconnect USB and power-cycle the controller.")
             return plan.key
         finally:
-            pad.close()
+            plan.session.close()

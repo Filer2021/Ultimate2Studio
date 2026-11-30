@@ -167,3 +167,12 @@ def test_pinned_distribution_files():
     for key, path in fw.PATCHES.items():
         assert fw.verified_patch(key) == path
         assert json.loads(path.read_text())["base_image_sha256"] == b.STOCK_IMAGE_SHA256
+
+
+def test_second_session_cannot_use_reviewed_device(kit):
+    first = kit.manager.prepare("switch2")
+    with pytest.raises(ValueError, match="Another Studio"):
+        fw.Manager().prepare("switch2")
+    kit.manager.discard()
+    assert not kit.pad.erases
+    assert first.folder.is_dir()

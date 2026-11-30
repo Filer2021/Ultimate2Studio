@@ -29,3 +29,9 @@ On 2026-11-29, the normal wired controller enumerated as 2dc8:310b and reported 
 | Compatibility | Exercise wired and receiver XInput/DInput, all four extra buttons, motion, rumble, BLE slots and target host pairing. Record firmware, connection and input mode for each observation. |
 
 Interruption and corrupt-backup cases use test doubles. A deliberate power interruption on the owner's controller is outside this acceptance plan.
+
+### Wired bootloader session on 2026-11-29
+
+The owner entered boot mode with LB + RB and USB. The unit enumerated as 2dc8:3208 and identified as logical 0x6012. Two complete physical reads matched. Studio verified the bootloader fingerprint, idle update metadata, erased tail, stock application hash, 524,288-byte flash backup and 145,408-byte application backup. The disk archive verified again after both preflights.
+
+The original upstream Switch 2 BLE dry run proposed 12 sectors, with the header sector last. Its target SHA-256 was `eb260208092ec74d1b4da73d1503378f75470f82dc6369c8e32de034d041e127`. The stock restoration dry run proposed zero changes because the controller already contained exact stock v1.10. Both community variants also reconstructed their pinned hashes in memory from this unit's stock backup. No physical flash or configuration writes were performed. A private validation receipt is stored with the full backup.
