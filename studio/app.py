@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 import struct
 import subprocess
@@ -10,7 +9,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QFileDialog,
-    QFormLayout,
+    QGridLayout,
     QFrame,
     QHBoxLayout,
     QListWidget,
@@ -26,8 +25,10 @@ from PySide6.QtWidgets import (
 from ultimate2 import config
 from . import BACKEND, ROOT, VERSION
 from . import device as devices, firmware as fw
-from .editor import Editor
-from .widgets import ControllerDrawing, button, card, label
+from .editor import Editor, output_name
+from ultimate2.gui.catalog import DISPLAY
+from .widgets import LivePanel, button, card, label
+from .live_input import GamepadInput
 
 SECTIONS = {
     "Overview": "input-gaming",
@@ -81,7 +82,10 @@ class Window(QMainWindow):
         self.update_text = ""
         self.current = "Overview"
         self.monitor = None
-        self.live_values = {}
+        self.live_panel = None
+        self.live_timer = QTimer(self)
+        self.live_timer.setInterval(16)
+        self.live_timer.timeout.connect(self.poll_input)
         host = QWidget()
         self.setCentralWidget(host)
         shell = QHBoxLayout(host)
@@ -123,9 +127,6 @@ class Window(QMainWindow):
         self.timer.setInterval(2500)
         self.timer.timeout.connect(self.poll)
         self.timer.start()
-        self.live_timer = QTimer(self)
-        self.live_timer.setInterval(60)
-        self.live_timer.timeout.connect(self.poll_input)
         QTimer.singleShot(0, lambda: self.poll(True))
 
     def apply_theme(self, name):
@@ -140,7 +141,6 @@ class Window(QMainWindow):
     def change_page(self, i):
         if i < 0:
             return
-        self.stop_input()
         self.current = list(SECTIONS)[i]
         self.render()
 
@@ -206,12 +206,15 @@ class Window(QMainWindow):
             self.endpoint = devices.select_endpoint(rows)
             self.editor = Editor()
             self.render()
-        if self.endpoint and (changed or force or self.endpoint.pid == 0x6013 and self.current == "Overview"):
+        self.sync_input()
+        if self.endpoint and (
+            changed or force or not self.has_pad() or self.current in ("Overview", "Connectivity")
+        ):
             endpoint = self.endpoint
 
             def report(info):
                 altered = self.info != info
-                if self.has_pad() and not info.get("controller"):
+                if self.has_pad() and info.get("receiver") and not info.get("controller"):
                     self.editor = Editor()
                 self.info = info
                 self.status.setText(self.connection_status())
@@ -222,7 +225,7 @@ class Window(QMainWindow):
                 try:
                     info = devices.inspect(endpoint)
                     receivers = [e for e in rows if e.pid == 0x6013 and e.path]
-                    if endpoint.pid != 0x6013 and len(receivers) == 1:
+                    if not info["wireless"] and len(receivers) == 1:
                         try:
                             info["receiver"] = devices.receiver_info(receivers[0])
                         except (OSError, ValueError, SystemExit):
@@ -241,7 +244,9 @@ class Window(QMainWindow):
         if self.has_boot():
             return "Wired USB bootloader detected"
         if self.has_pad():
-            return "Controller connected"
+            return "Connected over 2.4 GHz" if self.info.get("wireless") else "Connected by USB"
+        if devices.input_endpoint(self.endpoints, self.endpoint):
+            return "Gamepad input available · configuration unconfirmed"
         if self.info.get("receiver"):
             return "Receiver connected · waiting for controller"
         return self.info.get("error", "Waiting for controller")
@@ -254,6 +259,7 @@ class Window(QMainWindow):
 
     def render(self):
         self.console = None
+        self.live_panel = None
         content = QWidget()
         l = QVBoxLayout(content)
         l.setAlignment(Qt.AlignTop)
@@ -273,38 +279,27 @@ class Window(QMainWindow):
             }[self.current](l)
         old = self.scroll.takeWidget()
         self.scroll.setWidget(content)
+        self.sync_input()
         if old:
             old.deleteLater()
 
     def facts(self, l, title, items):
         box = card(l, title)
-        form = QFormLayout()
+        form = QGridLayout()
+        form.setColumnStretch(1, 1)
+        form.setHorizontalSpacing(16)
         form.setVerticalSpacing(8)
         box.addLayout(form)
-        for k, v in items:
-            form.addRow(label(k, "muted"), label(str(v)))
+        for row, (k, v) in enumerate(items):
+            key = label(k, "muted")
+            key.setWordWrap(False)
+            form.addWidget(key, row, 0, Qt.AlignTop)
+            form.addWidget(label(str(v)), row, 1)
         return box
 
     def overview(self, l):
-        frame = QFrame()
-        frame.setObjectName("hero")
-        l.addWidget(frame)
-        row = QHBoxLayout(frame)
-        row.setContentsMargins(22, 16, 18, 16)
-        text = QVBoxLayout()
-        row.addLayout(text, 3)
-        text.addStretch()
-        text.addWidget(label("8BitDo", "heroBrand"))
-        text.addWidget(label("Ultimate 2 Wireless", "heroName"))
-        state = self.connection_status()
-        connection = devices.USB_NAMES[self.endpoint.pid] if self.endpoint else state
-        if self.has_boot():
-            connection = "Wired USB bootloader"
-        text.addWidget(label(state, "heroState"))
-        text.addStretch()
-        picture = ControllerDrawing()
-        picture.setFixedHeight(150)
-        row.addWidget(picture, 2)
+        self.add_live(l)
+        connection = self.connection_status()
         pad = self.info.get("controller")
         slot = self.info.get("slot")
         profile = f"Profile {slot + 1}" if slot in (0, 1, 2) else "Default" if slot == 3 else "Unavailable"
@@ -320,8 +315,10 @@ class Window(QMainWindow):
                 ("Battery", f"{pad['battery']}%" if pad and "battery" in pad else "Unavailable"),
                 ("Onboard profile", profile),
                 (
-                    "Configuration mode",
-                    devices.MODES.get(mode, "Read configuration" if pad else "Unavailable"),
+                    "Input protocol",
+                    devices.USB_NAMES[self.endpoint.pid].split(" ")[0]
+                    if self.endpoint and self.endpoint.pid in (0x310B, 0x6012)
+                    else devices.MODES.get(mode, "Unavailable"),
                 ),
             ],
         )
@@ -350,7 +347,10 @@ class Window(QMainWindow):
         e = self.endpoint
 
         def loaded(data):
+            first_load = self.editor.raw is None
             self.editor.load(data)
+            if first_load and self.editor.doc["cur_slot"] in (0, 1, 2):
+                self.editor.slot = self.editor.doc["cur_slot"]
             self.log("Read the controller’s three profile slots.")
             if self.current == "Overview":
                 self.go("Profiles")
@@ -374,7 +374,22 @@ class Window(QMainWindow):
         if not changes:
             self.status.setText("No pending profile changes.")
             return
-        details = "\n".join(changes[:14]) + (f"\n… and {len(changes) - 14} more" if len(changes) > 14 else "")
+        saved_slots = config.decode(self.editor.raw)["slots"]
+        display = []
+        for path in changes[:14]:
+            parts = path.split("/")
+            if len(parts) == 4 and parts[0] == "slots" and parts[2] == "mapping" and parts[3] != "flag":
+                slot, key = int(parts[1]), parts[3]
+                before = saved_slots[slot]["mapping"][key]
+                after = self.editor.doc["slots"][slot]["mapping"][key]
+                display.append(
+                    f"Profile {slot + 1} · {DISPLAY.get(key, key)}    {output_name(before)} → {output_name(after)}"
+                )
+            else:
+                display.append(path)
+        if len(changes) > len(display):
+            display.append(f"… and {len(changes) - len(display)} more")
+        details = "\n".join(display)
         if self.confirm(
             "Write controller configuration",
             f"Save {len(changes)} changed fields to the connected controller?\n\n{details}",
@@ -432,7 +447,18 @@ class Window(QMainWindow):
         self.facts(
             l,
             "USB enumeration",
-            [(e.port, f"2dc8:{e.pid:04x} · {devices.USB_NAMES[e.pid]}") for e in self.endpoints]
+            [
+                (
+                    f"Port {e.port}",
+                    f"2dc8:{e.pid:04x} · {devices.USB_NAMES[e.pid]}"
+                    + (
+                        " · 2.4 GHz link"
+                        if e == self.endpoint and self.info.get("wireless") and self.has_pad()
+                        else ""
+                    ),
+                )
+                for e in self.endpoints
+            ]
             or [("USB", "No matching endpoint")],
         )
         box = card(l, "Connection preferences")
@@ -462,6 +488,11 @@ class Window(QMainWindow):
         combo.model().item(combo.count() - 1).setEnabled(False)
         combo.setCurrentIndex(combo.findData(self.target))
         box.addWidget(combo)
+        box.addWidget(
+            label(
+                "The community builds add persistent 2.4 GHz mode selection and four Bluetooth slots. The planned Studio firmware adds a wired configuration protocol first. Hybrid gamepad and keyboard output is a later milestone."
+            )
+        )
 
         def select(_):
             self.manager.discard()
@@ -657,18 +688,7 @@ class Window(QMainWindow):
             ]
             or [("Device", "Disconnected")],
         )
-        box = card(l, "Input monitor")
-        self.live_label = label(
-            "Open a connected controller’s Linux joystick input to inspect button and axis events."
-        )
-        box.addWidget(self.live_label)
-        toggle = button(
-            "Stop monitoring" if self.monitor is not None else "Monitor controller input", self.toggle_input
-        )
-        toggle.setEnabled(
-            bool(self.endpoint and self.endpoint.input and Path(self.endpoint.input).name.startswith("js"))
-        )
-        box.addWidget(toggle)
+        self.add_live(l)
         self.add_console(l)
 
     def add_console(self, l):
@@ -680,43 +700,41 @@ class Window(QMainWindow):
         self.console.setPlainText("\n".join(self.lines))
         box.addWidget(self.console)
 
-    def toggle_input(self):
-        if self.monitor is not None:
+    def add_live(self, layout, interactive=False):
+        self.live_panel = LivePanel(interactive)
+        layout.addWidget(self.live_panel)
+        return self.live_panel.drawing
+
+    def sync_input(self):
+        endpoint = devices.input_endpoint(self.endpoints, self.endpoint)
+        if self.live_panel is None or endpoint is None:
             self.stop_input()
-        elif self.endpoint and self.endpoint.input:
+            if self.live_panel is not None:
+                self.live_panel.show_state(None)
+            return
+        if self.monitor is None:
             try:
-                self.monitor = os.open(self.endpoint.input, os.O_RDONLY | os.O_NONBLOCK)
-                self.live_values.clear()
-                self.live_timer.start()
+                self.monitor = GamepadInput(endpoint.input)
             except OSError as exc:
-                self.log(str(exc))
-        self.render()
+                self.live_panel.show_state(None, f"Gamepad input unavailable · {exc.strerror}")
+                return
+            self.live_timer.start()
+        self.live_panel.show_state(self.monitor)
 
     def poll_input(self):
-        try:
-            for _ in range(64):
-                item = os.read(self.monitor, 8)
-                if len(item) != 8:
-                    raise OSError("Controller input disconnected")
-                _, v, kind, n = struct.unpack("<IhBB", item)
-                group = "Button" if kind & 0x7F == 1 else "Axis"
-                self.live_values[(group, n)] = str(v)
-        except BlockingIOError:
-            pass
-        except OSError as exc:
-            self.stop_input()
-            self.log(str(exc))
-            self.render()
+        if self.monitor is None or self.live_panel is None:
             return
-        self.live_label.setText(
-            "   ".join(f"{k} {n} = {v}" for (k, n), v in sorted(self.live_values.items()))
-            or "Waiting for input…"
-        )
+        try:
+            self.monitor.poll()
+            self.live_panel.show_state(self.monitor)
+        except OSError:
+            self.stop_input()
+            self.live_panel.show_state(None, "Controller disconnected · waiting for input…")
 
     def stop_input(self):
+        self.live_timer.stop()
         if self.monitor is not None:
-            self.live_timer.stop()
-            os.close(self.monitor)
+            self.monitor.close()
             self.monitor = None
 
     def preferences(self, l):

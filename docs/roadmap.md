@@ -1,6 +1,6 @@
 # Compatibility and development order
 
-| Function | Stock USB / receiver | Pinned community firmware | Studio v0.1.0 |
+| Function | Stock USB / receiver | Pinned community firmware | Studio v0.1.1 |
 | --- | --- | --- | --- |
 | Three onboard stock profiles, gamepad mapping, triggers, sticks, vibration, gyro and ring colors | Config record on compatible HID interface | Uses stock-compatible behavior where the interface is present | Native draft editing, readback and explicit saves. Config-mode support is determined from the responding device. |
 | Receiver and controller status | Independent firmware queries. Receiver needs a responding pad to report its battery. | Same distinction | Passive USB enumeration and read-only status. Unknown values stay unavailable. |
@@ -18,3 +18,7 @@
 5. **Bluetooth and receiver research.** Test BLE keyboard/gamepad support and descriptor caching per host. Investigate the Wireless receiver only after identifying the hardware and recovery path. Windows, macOS, mobile devices and Apple TV need separate acceptance.
 
 Startup shortcut conflicts are already visible in upstream. Bluetooth Home+B/X/Y recalls modes, D-pad combinations manage slots, and Home+B/X/Y also selects a 2.4 GHz mode. Preserve those meanings until the firmware configuration interface and mode-selection design are tested.
+
+## Mapping diagnostics for the Studio firmware
+
+The 0.1.1 diagram displays gamepad outputs received by Linux. If L4 and the physical A button both send A, XInput supplies the same event for both. A future capability in the wired Studio protocol could report physical button state before applying the onboard mapping. That would let Studio show the physical source and resulting gamepad or keyboard output side by side. This capability needs a firmware implementation and hardware tests before it can appear as a live control.

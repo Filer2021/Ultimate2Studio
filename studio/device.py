@@ -10,7 +10,7 @@ from ultimate2.protocol import THEMES
 
 
 USB_NAMES = {
-    0x310B: "XInput USB endpoint",
+    0x310B: "XInput gamepad interface",
     0x6012: "DInput endpoint",
     0x6013: "2.4 GHz receiver",
     0x3208: "USB bootloader candidate",
@@ -28,12 +28,25 @@ class Endpoint:
     input: str
 
 
+def gamepad_input(usb_dir):
+    """A joystick input under this USB device, excluding keyboard and mouse interfaces."""
+    for node in sorted(Path("/sys/class/input").glob("event*")):
+        parent = (node / "device").resolve()
+        if not parent.is_relative_to(usb_dir):
+            continue
+        try:
+            bits = (parent / "capabilities/key").read_text().split()
+            mask = int("".join([bits[0], *(word.zfill(16) for word in bits[1:])]), 16)
+        except (OSError, ValueError, IndexError):
+            continue
+        # BTN_JOYSTICK and BTN_GAMEPAD ranges in the Linux input ABI.
+        if (mask >> 0x120) & 0xFFFFFFFF:
+            return "/dev/input/" + node.name
+    return ""
+
+
 def enumerate_usb():
-    channels = {
-        Path(d).resolve(): (path, discovery.find_input_node(d) or "")
-        for path, pid, d in discovery.find_devices()
-        if pid in USB_NAMES
-    }
+    channels = {Path(d).resolve(): path for path, pid, d in discovery.find_devices() if pid in USB_NAMES}
     result = []
     for d in sorted(Path("/sys/bus/usb/devices").glob("*")):
         try:
@@ -41,7 +54,9 @@ def enumerate_usb():
                 continue
             pid = int((d / "idProduct").read_text(), 16)
             if pid in USB_NAMES:
-                path, node = channels.get(d.resolve(), ("", ""))
+                usb_dir = d.resolve()
+                path = channels.get(usb_dir, "")
+                node = gamepad_input(usb_dir) if pid in (0x310B, 0x6012, 0x6013) else ""
                 result.append(Endpoint(pid, d.name, (d / "devnum").read_text().strip(), path, node))
         except (OSError, ValueError):
             continue
@@ -49,9 +64,9 @@ def enumerate_usb():
 
 
 def select_endpoint(endpoints):
-    # A wired controller is preferred when its idle receiver is still plugged in.
-    wired = [e for e in endpoints if e.path and e.pid in (0x310B, 0x6012)]
-    choices = wired or [e for e in endpoints if e.path and e.pid == 0x6013]
+    # Gamepad endpoints take priority over an idle receiver. Either transport can expose 310b.
+    gamepads = [e for e in endpoints if e.path and e.pid in (0x310B, 0x6012)]
+    choices = gamepads or [e for e in endpoints if e.path and e.pid == 0x6013]
     return choices[0] if len(choices) == 1 else None
 
 
@@ -77,22 +92,36 @@ def receiver_info(endpoint):
         return info if info and info["device_pid"] == 0x6013 else None
 
 
+def peer_status(dev, endpoint):
+    info = dev.info()
+    if not info:
+        raise IOError("No reply from the configuration interface.")
+    logical = info["device_pid"]
+    if logical == 0x6013:
+        return dev.pad_status(), info
+    if logical == 0x6012 and endpoint.pid in (0x310B, 0x6012):
+        return info, None
+    raise IOError(f"Unexpected logical product ID 0x{logical:04x} on the configuration interface.")
+
+
 def inspect(endpoint):
     with session(endpoint) as dev:
-        info = dev.info()
-        receiver = endpoint.pid == 0x6013
-        if not info or info["device_pid"] != (0x6013 if receiver else 0x6012):
-            raise IOError("The configuration interface did not confirm the expected product ID.")
-        pad = dev.pad_status() if receiver else info
+        pad, receiver = peer_status(dev, endpoint)
         slot = dev.current_slot() if pad else None
-        return dict(controller=pad, receiver=info if receiver else None, slot=slot)
+        return dict(controller=pad, receiver=receiver, wireless=receiver is not None, slot=slot)
 
 
 def check_peer(dev, endpoint):
-    info = dev.info()
-    expected = 0x6013 if endpoint.pid == 0x6013 else 0x6012
-    if not info or info["device_pid"] != expected or (endpoint.pid == 0x6013 and not dev.pad_status()):
-        raise IOError("The controller did not answer. Power it on or connect it by USB.")
+    pad, _ = peer_status(dev, endpoint)
+    if not pad:
+        raise IOError("The receiver is waiting for the controller. Wake it or connect its USB cable.")
+
+
+def input_endpoint(endpoints, selected):
+    if selected and selected.input:
+        return selected
+    candidates = [e for e in endpoints if e.input]
+    return candidates[0] if selected is None and len(candidates) == 1 else None
 
 
 def read_record(endpoint):

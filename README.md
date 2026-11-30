@@ -1,10 +1,16 @@
 # Ultimate 2 Studio
 
-A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.0 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
+A Linux desktop application for the Xbox-layout **8BitDo Ultimate 2 Wireless**. Version 0.1.1 brings stock onboard profile editing, controller backups and the upstream v1.10 community patches into one Qt 6 application. It runs on demand. The controller retains its saved profiles after Studio closes.
 
 ## Open Studio
 
 On this machine, open **Ultimate 2 Studio** from the KDE application menu or run `./run-studio` in this checkout. In Overview, power on the controller and select **Read configuration**. The editor uses a local draft. **Review changes** lists the edited fields and requests confirmation before saving. The selected editor slot and the controller's active slot are independent.
+
+## See and edit gamepad input
+
+Overview opens the live controller diagram automatically on a supported Linux gamepad interface. Green indicates held outputs, the stick markers follow movement, and LT/RT show proportional travel. The last button event stays visible after release. This works over the USB cable and the 2.4 GHz receiver in XInput mode.
+
+In **Button Mapping**, read the controller configuration, select an onboard profile and choose a physical button on the diagram or in the table. **Saved output** shows the profile read from the controller. **Draft output** shows the edit that **Review changes** will offer to write. For example, assigning L4 to A makes L4 send the gamepad's A input when that profile is active. An XInput report containing A cannot identify which physical button produced it. P1, P2, P3 and P4 are the stock codes corresponding to PR, PL, L4 and R4. Keyboard assignments for the proposed Hybrid Input mode require future firmware support.
 
 ## Set up another checkout
 

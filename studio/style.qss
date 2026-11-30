@@ -16,3 +16,8 @@ QPushButton#primary:enabled { background: #176b60; color: white; border: 1px sol
 QPushButton#primary:focus { border: 2px solid palette(highlight); }
 QPushButton#primary:hover { background: #21806f; }
 QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit { min-height: 25px; }
+QFrame#livePanel { background: #1a2f3a; border-radius: 9px; }
+QLabel#liveTitle { color: #9be3d4; font-size: 16px; font-weight: 650; }
+QLabel#liveText { color: #edf8f7; }
+QProgressBar#trigger { background: #243c46; border: 1px solid #647c86; border-radius: 3px; color: white; text-align: center; min-height: 20px; }
+QProgressBar#trigger::chunk { background: #237369; }

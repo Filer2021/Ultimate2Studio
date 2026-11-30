@@ -4,6 +4,10 @@ import copy
 from functools import partial
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHeaderView,
+    QTableWidget,
+    QTableWidgetItem,
     QCheckBox,
     QColorDialog,
     QComboBox,
@@ -17,7 +21,15 @@ from PySide6.QtWidgets import (
 from ultimate2 import config
 from ultimate2.gui.catalog import DISPLAY, KEY_NAMES, GYRO_KEYS
 from ultimate2.protocol import THEMES
-from .widgets import button, card, label, ControllerDrawing
+from .widgets import button, card, label
+
+
+def output_name(code):
+    if code == "None":
+        return "Unassigned"
+    if code in DISPLAY:
+        return f"{code} (extra button {DISPLAY[code]})"
+    return code.replace("_", " ")
 
 
 class Editor:
@@ -63,6 +75,8 @@ class Editor:
 
     def draw(self, ui, section, layout):
         if self.raw is None:
+            if section == "Button Mapping":
+                ui.add_live(layout)
             box = card(layout, "Onboard profiles")
             box.addWidget(
                 label(
@@ -80,6 +94,7 @@ class Editor:
             slots.addItem(f"{i + 1}   {s['name'] or 'Empty profile'}")
         slots.setCurrentIndex(self.slot)
         slots.currentIndexChanged.connect(lambda i: (setattr(self, "slot", i), ui.render()))
+        toolbar.addWidget(label("Editing profile"))
         toolbar.addWidget(slots)
         toolbar.addStretch()
         toolbar.addWidget(button("Reload", ui.read_config))
@@ -117,43 +132,102 @@ class Editor:
             row.addWidget(button("Import record…", ui.import_config))
             return
         if self.slot_data["flag"] != "enabled":
+            if section == "Button Mapping":
+                ui.add_live(layout)
             box = card(layout, "Empty profile")
             box.addWidget(label("Enable this slot in Profiles to edit its assignments."))
             box.addWidget(button("Open Profiles", lambda: ui.go("Profiles")))
             return
         if section == "Button Mapping":
-            box = card(layout, "Physical button assignment")
-            drawing = ControllerDrawing(True)
-            drawing.setMinimumHeight(225)
-            drawing.selected = self.selected
-            box.addWidget(drawing)
+            drawing = ui.add_live(layout, True)
+            box = card(layout, "Button assignment")
+            box.addWidget(
+                label(
+                    "Click a button on the diagram or select a row below. Amber marks the button you’re editing. Green shows the gamepad output Linux receives from the active onboard profile."
+                )
+            )
             form = QFormLayout()
             box.addLayout(form)
             keys = QComboBox()
             for k in config.BUTTONS:
                 keys.addItem(DISPLAY.get(k, k), k)
-            keys.setCurrentIndex(keys.findData(self.selected))
             targets = QComboBox()
+            targets.setObjectName("mappingOutput")
+            for target in KEY_NAMES:
+                targets.addItem(output_name(target), target)
             form.addRow("Physical button", keys)
-            form.addRow("Gamepad output", targets)
+            form.addRow("Send as", targets)
+            explanation = label("")
+            box.addWidget(explanation)
+            saved = config.decode(self.raw)["slots"][self.slot]
+            table = QTableWidget(len(config.BUTTONS), 3)
+            table.setHorizontalHeaderLabels(["Controller button", "Saved output", "Draft output"])
+            table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+            table.verticalHeader().hide()
+            table.setSelectionBehavior(QAbstractItemView.SelectRows)
+            table.setSelectionMode(QAbstractItemView.SingleSelection)
+            table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            table.setMinimumHeight(160)
+            table.setMaximumHeight(250)
+            table.setAccessibleName("Profile button assignments")
+            box.addWidget(table)
+            mapping = self.section("mapping")
+            for row, k in enumerate(config.BUTTONS):
+                stored = (
+                    "Empty slot"
+                    if saved["flag"] != "enabled"
+                    else "Profile default"
+                    if saved["mapping"]["flag"] != "enabled"
+                    else output_name(saved["mapping"][k])
+                )
+                for col, value in enumerate((DISPLAY.get(k, k), stored, output_name(mapping[k]))):
+                    table.setItem(row, col, QTableWidgetItem(value))
+
+            def describe():
+                name = DISPLAY.get(self.selected, self.selected)
+                target = targets.currentData()
+                if target == "None":
+                    text = f"{name} has no assigned gamepad output."
+                elif target in DISPLAY:
+                    text = f"{name} uses stock extra-button code {target}. XInput has no separate gamepad button for {DISPLAY[target]}."
+                else:
+                    text = (
+                        f"With profile {self.slot + 1} active, pressing {name} sends {output_name(target)}."
+                    )
+                explanation.setText(text + "  Review changes to save your draft to the controller.")
 
             def select(k):
                 self.selected = k
                 drawing.selected = k
                 drawing.update()
+                row = config.BUTTONS.index(k)
+                table.blockSignals(True)
+                table.selectRow(row)
+                table.blockSignals(False)
+                keys.blockSignals(True)
+                keys.setCurrentIndex(keys.findData(k))
+                keys.blockSignals(False)
                 targets.blockSignals(True)
-                targets.clear()
-                targets.addItems(KEY_NAMES)
-                value = self.section("mapping").get(k, "None")
-                if targets.findText(value) < 0:
-                    targets.addItem(value)
-                targets.setCurrentText(value)
+                value = self.section("mapping")[k]
+                if targets.findData(value) < 0:
+                    targets.addItem(output_name(value), value)
+                targets.setCurrentIndex(targets.findData(value))
                 targets.blockSignals(False)
+                describe()
+
+            def assign(_):
+                value = targets.currentData()
+                self.set_value("mapping", self.selected, value)
+                table.item(config.BUTTONS.index(self.selected), 2).setText(output_name(value))
+                describe()
 
             select(self.selected)
             keys.currentIndexChanged.connect(lambda _: select(keys.currentData()))
-            drawing.picked.connect(lambda k: keys.setCurrentIndex(keys.findData(k)))
-            targets.currentTextChanged.connect(lambda v: self.set_value("mapping", self.selected, v))
+            drawing.picked.connect(select)
+            table.currentCellChanged.connect(
+                lambda row, *_: select(config.BUTTONS[row]) if row >= 0 else None
+            )
+            targets.currentIndexChanged.connect(assign)
             return
         if section == "RGB Lighting":
             box = card(layout, "Ring animation")

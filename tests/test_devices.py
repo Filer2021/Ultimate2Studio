@@ -58,3 +58,26 @@ def test_unicode_length(connection):
     ed.slot_data["name"] = "😀" * 10
     with pytest.raises(ValueError, match="UTF-16"):
         ed.encoded()
+
+
+def test_wireless_xinput_uses_logical_receiver_identity(connection):
+    fake, endpoint = connection
+    fake.report_pid = 0x6013
+    fake.firmware = 106
+    fake.pad = {"battery": 83, "firmware": 110, "edition": 1}
+    info = d.inspect(endpoint)
+    assert info["wireless"] and info["receiver"]["firmware"] == 106
+    assert info["controller"] == fake.pad
+    assert len(d.read_record(endpoint)[0]) == config.CFG_SIZE
+    fake.pad = None
+    assert d.inspect(endpoint)["controller"] is None
+    with pytest.raises(OSError, match="waiting"):
+        d.read_record(endpoint)
+    assert all(cmd != 6 for cmd, *_ in fake.log)
+
+
+def test_gamepad_input_without_config_endpoint():
+    pad = d.Endpoint(0x6012, "1-3", "12", "", "/dev/input/event12")
+    assert d.select_endpoint([pad]) is None
+    assert d.input_endpoint([pad], None) == pad
+    assert d.input_endpoint([pad, pad], None) is None

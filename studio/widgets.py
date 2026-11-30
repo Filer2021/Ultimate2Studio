@@ -1,6 +1,15 @@
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+    QSizePolicy,
+)
 from ultimate2.gui import geometry as g
 
 
@@ -8,6 +17,7 @@ def label(text, role=None):
     w = QLabel(text)
     w.setTextFormat(Qt.PlainText)
     w.setWordWrap(True)
+    w.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Minimum)
     if role:
         w.setObjectName(role)
     return w
@@ -41,13 +51,16 @@ class ControllerDrawing(QWidget):
         self.interactive = interactive
         self.selected = ""
         self.shapes = {}
+        self.pressed = set()
+        self.axes = {}
+        self.flashes = set()
         self.setMinimumSize(170, 145)
         if interactive:
             self.setCursor(Qt.PointingHandCursor)
             self.setAccessibleName("Select a physical button on the controller")
 
     def transform_painter(self, p):
-        s = min((self.width() - 10) / 440, (self.height() - 10) / 330)
+        s = min((self.width() - 10) / 590, (self.height() - 10) / 330)
         p.translate((self.width() - 440 * s) / 2, (self.height() - 330 * s) / 2)
         p.scale(s, s)
         return p.transform()
@@ -63,12 +76,15 @@ class ControllerDrawing(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         trans = self.transform_painter(p)
-        p.setPen(QPen(QColor("#71828e"), 2))
+        p.setPen(QPen(QColor("#90a4ae"), 2))
         p.setBrush(QColor("#344754"))
         p.drawPath(self.poly(g.BODY))
         for x, y, r in g.RINGS:
             p.setPen(QPen(QColor("#5dd6be"), 3))
             p.drawEllipse(QPointF(x, y), r, r)
+        p.setPen(QPen(QColor("#586f7c"), 1.6))
+        for points in g.DETAILS:
+            p.drawPolyline(QPolygonF([QPointF(*pt) for pt in points]))
         self.shapes.clear()
         for name, (kind, coords, txt) in g.PARTS.items():
             path = QPainterPath()
@@ -81,13 +97,47 @@ class ControllerDrawing(QWidget):
                 x, y, xx, yy = coords
                 path.addRoundedRect(QRectF(x, y, xx - x, yy - y), 5, 5)
             self.shapes[name] = trans.map(path)
-            p.setPen(QPen(QColor("#899da7"), 1))
-            p.setBrush(QColor("#167565" if name == self.selected else "#1c2b35"))
+            active = name in self.pressed
+            selected = name == self.selected
+            border = "#ffbf61" if selected else "#53e2c1" if name in self.flashes else "#93acb7"
+            p.setPen(QPen(QColor(border), 4 if selected or name in self.flashes else 1))
+            p.setBrush(QColor("#53e2c1" if active else "#1c2b35"))
             p.drawPath(path)
+            if name in ("L3", "R3"):
+                side = name[0]
+                dx, dy = self.axes.get(side + "X", 0), self.axes.get(side + "Y", 0)
+                center = path.boundingRect().center() + QPointF(dx * 16, dy * 16)
+                p.setBrush(QColor("#53e2c1" if active or max(abs(dx), abs(dy)) > 0.08 else "#445b68"))
+                p.drawEllipse(center, 15, 15)
             if txt:
-                p.setPen(QColor("#edfaf8"))
-                p.setFont(QFont("Inter", 8 if kind == "poly" else 10, QFont.DemiBold))
+                p.setPen(QColor("#0e2824" if active else "#edf8f7"))
+                p.setFont(QFont("Inter", 9 if kind == "poly" else 12, QFont.DemiBold))
                 p.drawText(path.boundingRect(), Qt.AlignCenter, txt)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#7e949f"))
+        for x, y, x2, y2 in g.DECOR:
+            p.drawRoundedRect(QRectF(x, y, x2 - x, y2 - y), 3, 3)
+        # Small shoulders and rear buttons remain legible beside the drawing.
+        for title, side, y, (x, py), name in g.CALLOUTS:
+            if name not in {"LT", "RT", "LB", "RB", "P3", "P4", "P1"}:
+                continue
+            callouts = (
+                [("PL", "l", 176, "P2"), ("PR", "r", 264, "P1")] if name == "P1" else [(title, side, x, name)]
+            )
+            for title, side, end_x, name in callouts:
+                left = side == "l"
+                edge = -18 if left else 458
+                caption = QRectF(-70 if left else 461, y - 12, 48, 24)
+                color = (
+                    "#ffbf61" if self.selected == name else "#65e6c6" if name in self.pressed else "#8faab8"
+                )
+                p.setPen(QPen(QColor(color), 1))
+                p.drawLine(QPointF(edge, y), QPointF(end_x, py))
+                p.setFont(QFont("Inter", 12, QFont.DemiBold))
+                p.drawText(caption, Qt.AlignCenter, title)
+                hit = QPainterPath()
+                hit.addRect(caption)
+                self.shapes[name] = self.shapes[name].united(trans.map(hit))
         p.end()
 
     def mousePressEvent(self, e):
@@ -96,3 +146,65 @@ class ControllerDrawing(QWidget):
                 if shape.contains(e.position()):
                     self.picked.emit(name)
                     return
+
+
+class LivePanel(QFrame):
+    """A live output diagram; the optional amber selection belongs to the profile editor."""
+
+    def __init__(self, interactive=False):
+        super().__init__()
+        self.setObjectName("livePanel")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(5)
+        self.title = label("Live gamepad output", "liveTitle")
+        layout.addWidget(self.title)
+        self.drawing = ControllerDrawing(interactive)
+        self.drawing.setMinimumHeight(255)
+        self.drawing.setMaximumHeight(300)
+        layout.addWidget(self.drawing)
+        analog = QGridLayout()
+        layout.addLayout(analog)
+        self.sticks = {}
+        self.triggers = {}
+        for col, (side, trigger) in enumerate((("Left", "LT"), ("Right", "RT"))):
+            value = label(side + " stick", "liveText")
+            self.sticks[side[0]] = value
+            analog.addWidget(value, 0, col)
+            meter = QProgressBar()
+            meter.setRange(0, 100)
+            meter.setAccessibleName(side + " trigger")
+            meter.setTextVisible(True)
+            meter.setObjectName("trigger")
+            self.triggers[trigger] = meter
+            analog.addWidget(meter, 1, col)
+            analog.setColumnStretch(col, 1)
+        self.activity = label("", "liveText")
+        layout.addWidget(self.activity)
+        self.show_state(None)
+
+    def show_state(self, reader, message="Waiting for a gamepad input interface…"):
+        axes = dict(reader.axes) if reader else {}
+        down = reader.pressed if reader else set()
+        flashes = reader.flashes if reader else set()
+        if axes != self.drawing.axes or down != self.drawing.pressed or flashes != self.drawing.flashes:
+            self.drawing.flashes = flashes
+            self.drawing.axes, self.drawing.pressed = axes, down
+            self.drawing.update()
+        for side, widget in self.sticks.items():
+            x, y = axes.get(side + "X"), axes.get(side + "Y")
+            name = "Left stick" if side == "L" else "Right stick"
+            txt = f"{name}   X {x:+.0%}   Y {y:+.0%}" if x is not None and y is not None else name + "   —"
+            txt = txt.replace("-0%", "0%").replace("+0%", "0%")
+            if widget.text() != txt:
+                widget.setText(txt)
+        for key, meter in self.triggers.items():
+            level = axes.get(key)
+            meter.setFormat(key + "    " + ("%p%" if level is not None else "—"))
+            meter.setValue(round((level or 0) * 100))
+        if reader:
+            message = "Held   " + (", ".join(sorted(down)) or "None")
+            if reader.last:
+                message += "     ·     Last   " + reader.last
+        if message != self.activity.text():
+            self.activity.setText(message)

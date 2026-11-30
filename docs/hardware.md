@@ -4,7 +4,7 @@ The development unit is the Xbox-layout 8BitDo Ultimate 2 Wireless. It has L4, R
 
 | Identifier | Interpretation |
 | --- | --- |
-| USB 2dc8:310b | XInput endpoint. The connected controller reported logical PID 0x6012 over this wired endpoint. |
+| USB 2dc8:310b | Shared XInput endpoint. The directly wired controller replied as logical 0x6012. The active 2.4 GHz receiver on this unit also enumerated as USB 2dc8:310b, replied as logical 0x6013, and supplied downstream controller status in the pad query. |
 | USB 2dc8:6013 | Receiver configuration and status endpoint. It can remain present with its controller off. The controller-behind-receiver query supplies separate pad firmware and battery values when answered. |
 | USB 2dc8:6012 | DInput identity can occur across transports. Confirm a compatible config descriptor before offering stock configuration. |
 | USB 2dc8:3208 | Bootloader candidate. Studio requires identify response 0x6012 and the pinned bootloader hash. |
