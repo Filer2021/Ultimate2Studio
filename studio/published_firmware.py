@@ -33,8 +33,13 @@ class PublishedBuild:
     @property
     def label(self):
         status = self.issue or (
-            ("Recommended beta · Linux tested" if "-beta." in self.version else "Owner-tested on Linux")
-            if self.tested else "Hardware test pending"
+            (
+                "Recommended beta · Linux tested"
+                if "-beta." in self.version
+                else "Owner-tested on Linux"
+            )
+            if self.tested
+            else "Hardware test pending"
         )
         return f"{self.version} · Hybrid BLE · {status}" + (
             ""
@@ -96,7 +101,9 @@ def _catalog(raw):
             or entry.get("community_revision") != fw.PIN
             or entry.get("base_image_sha256") != fw.boot.STOCK_IMAGE_SHA256
             or entry.get("build_id") != entry.get("source_sha256", "")[:16]
-            or not re.fullmatch(r"\d+\.\d+\.\d+-(?:alpha|beta)\.\d+", entry.get("version", ""))
+            or not re.fullmatch(
+                r"\d+\.\d+\.\d+-(?:alpha|beta)\.\d+", entry.get("version", "")
+            )
             or not re.fullmatch(r"[0-9a-f]{40}", entry.get("artifact_revision", ""))
             or not re.fullmatch(
                 r"firmware/releases/[a-z0-9.-]+/[a-z0-9.-]+\.patch\.json",
@@ -174,6 +181,20 @@ def builds():
     if not manifest.is_file():
         return []
     entries = _catalog(manifest.read_bytes())
+    # Updating the app must not hide its tested bundled recommendation behind
+    # an older cached catalog. Keep newer remote revisions too.
+    bundled_catalog = ROOT / "firmware/catalog-v1.json"
+    if manifest != bundled_catalog and bundled_catalog.is_file():
+        by_hash = {entry["patch_sha256"]: entry for entry in entries}
+        for entry in _catalog(bundled_catalog.read_bytes()):
+            previous = by_hash.get(entry["patch_sha256"])
+            if (
+                previous is None
+                or entry["owner_tested_linux"]
+                and not previous["owner_tested_linux"]
+            ):
+                by_hash[entry["patch_sha256"]] = entry
+        entries = list(by_hash.values())
     result = []
     for entry in entries:
         path = folder / (entry["patch_sha256"] + ".patch.json")
@@ -210,8 +231,10 @@ def builds():
         )
     return sorted(
         result,
-        key=lambda b: (*tuple(int(v) for v in re.findall(r"\d+", b.version))[:3],
-                       1 if "-beta." in b.version else 0,
-                       int(re.findall(r"\d+", b.version)[-1])),
+        key=lambda b: (
+            *tuple(int(v) for v in re.findall(r"\d+", b.version))[:3],
+            1 if "-beta." in b.version else 0,
+            int(re.findall(r"\d+", b.version)[-1]),
+        ),
         reverse=True,
     )

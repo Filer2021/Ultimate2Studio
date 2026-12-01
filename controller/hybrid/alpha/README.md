@@ -1,5 +1,16 @@
 # Hybrid 0.1.0-beta.1 — preserved modes and feature-first Studio
 
+## Beta.3 preview: vertical scroll wheel
+
+Requires Studio **0.4.2**. Either stick can use mode 4, vertical wheel output. In a PL-held Quick Layer, set left stick to pointer and right stick to vertical scroll. Up scrolls up, down scrolls down, and X is ignored. Rate is 1–255 wheel steps/s at full tilt (start at 10–12); deadzone remains configurable. Normal restores gamepad sticks when PL is released. Mouse buttons remain available while scrolling.
+
+The existing four-byte mouse report already declared Wheel; its last byte now carries queued vertical motion. GATT descriptors, exposed RAM addresses and identities remain byte-identical to alpha.9/beta.2. No re-pairing is required solely for beta.3. API/export format 6 advertises the new behavior, while journal layout 5 and 128-byte mappings remain unchanged. Existing configurations load without an automatic migration write. Older firmware rejects a saved wheel behavior; keep the full pre-beta.3 backup for downgrade/recovery.
+
+Runtime is 424/448 bytes, confirmed with both host and TC32 layouts. Static offset guards and independent GATT parity checks preserve host-visible fields despite the additional wheel state. Main cave use is 12,204/12,224 bytes and secondary use 768/768. A bounded profile-cycle expression avoids pulling in an unused modulo helper; compact defaults are checked against every original byte. All connection/input modes, Quick Layers, RGB and vibration paths remain.
+
+Tests exercise pointer + wheel together, Y-only behavior, deadzone, both directions, 1/128/255 steps/s, fractional accumulation, simultaneous clicks, bounded reports, failed-notify retry, new subscriptions, release and profile reset. Two independently built images match SHA-256 `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a` (build `e8115fd1de6d8b68`). Protected-region checks and byte-identical stock restoration simulation pass. The C suite passes 261,351 checks with ASan/UBSan. This is offline evidence; physical scroll/motion/rumble acceptance is pending. Beta.2 remains the recommended tested beta until beta.3 is physically accepted.
+
+
 ## Beta.2: shared hardware tuning
 
 Studio **0.3.8 or later** and firmware **0.1.0-beta.2** reuse the existing USB / receiver onboard tuning for the matching Hybrid Profile 1, 2 or 3. There is no extra tuning record in the Hybrid journal. **Customize and Hybrid Settings both edit these same saved values**:

@@ -92,6 +92,8 @@ def stick_description(profile, side):
         return "Use normal stick behavior"
     if mode == 0:
         return "Normal gamepad stick"
+    if mode == 4:
+        return f"Vertical scroll wheel · {speed} steps/s · {dead}% deadzone · X ignored"
     use = "Always a mouse pointer"
     if mode == 2:
         use = "Mouse while holding " + hybrid.BUTTONS[(activation & 0x7F) - 1]
@@ -233,6 +235,13 @@ class ProfileEditor(QWidget):
                     "Hold-to-mouse and higher speeds require Hybrid alpha.4 or later."
                 )
             )
+        if schema < 6:
+            layout.addWidget(
+                label(
+                    "Vertical scroll-wheel mapping requires Hybrid beta.3 or later. Existing pointer settings remain available.",
+                    "muted",
+                )
+            )
         for side, name in enumerate(("Left stick", "Right stick")):
             box = QGroupBox(name)
             layout.addWidget(box)
@@ -246,9 +255,13 @@ class ProfileEditor(QWidget):
                     "Mouse while holding a button",
                 )
             )
+            for index in range(3):
+                mode.setItemData(index, index)
             if quick:
-                mode.addItem("Use normal stick behavior")
+                mode.addItem("Use normal stick behavior", 3)
                 mode.model().item(2).setEnabled(False)
+            if schema >= 6:
+                mode.addItem("Vertical scroll wheel (Y axis)", 4)
             mode.setObjectName(f"hybridStick{side}Mode")
             if schema < 3:
                 mode.model().item(2).setEnabled(False)
@@ -271,7 +284,8 @@ class ProfileEditor(QWidget):
             speed.setSingleStep(20)
             speed.setKeyboardTracking(False)
             speed.setSuffix(" counts/s")
-            form.addRow("Pointer speed at full tilt", speed)
+            speed_label = QLabel("Pointer speed at full tilt")
+            form.addRow(speed_label, speed)
             dead = QSpinBox()
             dead.setRange(0, 90)
             dead.setKeyboardTracking(False)
@@ -288,6 +302,7 @@ class ProfileEditor(QWidget):
                 "hold_label": hold_label,
                 "passthrough": passthrough,
                 "speed": speed,
+                "speed_label": speed_label,
                 "dead": dead,
                 "summary": summary,
             }
@@ -303,8 +318,11 @@ class ProfileEditor(QWidget):
             label(
                 "Speed is relative mouse counts per second at full tilt, not guaranteed screen pixels. "
                 "Your desktop pointer speed and acceleration also affect movement. A smaller tilt moves "
-                "more slowly. Deadzone affects mouse motion only. Stick-direction key assignments are "
-                "paused while their stick is driving the mouse."
+                "more slowly. This deadzone applies to pointer and scroll behavior. Stick-direction key assignments are "
+                "paused while their stick is driving the mouse. Vertical scroll uses only Y: "
+                "up scrolls up, down scrolls down; X is ignored. Use Normal gamepad sticks in Normal "
+                "and pointer/scroll behaviors in While holding PL (or another Quick Layer button) "
+                "to switch both sticks together."
             )
         )
         layout.addStretch()
@@ -339,16 +357,22 @@ class ProfileEditor(QWidget):
             self.update_item(row)
         for side, fields in enumerate(self.stick_fields):
             mode, speed, dead, activation = profile[120 + side * 4 : 124 + side * 4]
-            fields["mode"].setCurrentIndex(mode)
+            fields["mode"].setCurrentIndex(fields["mode"].findData(mode))
             fields["hold"].setCurrentIndex((activation & 0x7F) - 1 if mode == 2 else 20)
             fields["passthrough"].setChecked(bool(activation & 0x80))
+            effective_mode = (
+                self.base[120 + side * 4]
+                if mode == 3 and self.base is not None
+                else mode
+            )
+            self.speed_units(fields, effective_mode)
             fields["speed"].setValue(
                 (
                     self.base[121 + side * 4]
                     if mode == 3 and self.base is not None
                     else speed
                 )
-                * 20
+                * (1 if effective_mode == 4 else 20)
             )
             fields["dead"].setValue(
                 self.base[122 + side * 4]
@@ -371,7 +395,9 @@ class ProfileEditor(QWidget):
     def filter(self, query):
         for row in range(30):
             item = self.controls.item(row)
-            item.setHidden(not self.includes(row) or query.casefold() not in item.text().casefold())
+            item.setHidden(
+                not self.includes(row) or query.casefold() not in item.text().casefold()
+            )
 
     def pick(self, name):
         if self.section == "sticks" and name in ("L3", "R3"):
@@ -480,22 +506,46 @@ class ProfileEditor(QWidget):
 
     def stick_visibility(self, side):
         fields = self.stick_fields[side]
-        mode = fields["mode"].currentIndex()
+        mode = fields["mode"].currentData()
         fields["hold"].setVisible(mode == 2)
         fields["hold_label"].setVisible(mode == 2)
         fields["passthrough"].setVisible(mode == 2)
-        fields["speed"].setEnabled(mode in (1, 2))
-        fields["dead"].setEnabled(mode in (1, 2))
+        fields["speed"].setEnabled(mode in (1, 2, 4))
+        fields["dead"].setEnabled(mode in (1, 2, 4))
         fields["summary"].setText(stick_description(self.profile, side))
+
+    def speed_units(self, fields, mode):
+        wheel = mode == 4
+        fields["speed"].setRange(
+            1 if wheel else 20, 255 if wheel else 5100 if self.schema >= 3 else 1200
+        )
+        fields["speed"].setSingleStep(1 if wheel else 20)
+        fields["speed"].setSuffix(" steps/s" if wheel else " counts/s")
+        fields["speed_label"].setText(
+            "Scroll rate at full tilt" if wheel else "Pointer speed at full tilt"
+        )
 
     def stick_changed(self, side):
         if self.loading or self.profile is None:
             return
         fields = self.stick_fields[side]
-        mode = fields["mode"].currentIndex()
-        speed = max(1, min(255, (fields["speed"].value() + 10) // 20))
+        mode = fields["mode"].currentData()
+        before = self.profile[120 + side * 4]
+        speed = (
+            (10 if mode == 4 else 20)
+            if before != mode and (mode == 4 or before == 4)
+            else max(
+                1,
+                min(
+                    255,
+                    (fields["speed"].value() + (0 if mode == 4 else 10))
+                    // (1 if mode == 4 else 20),
+                ),
+            )
+        )
         self.loading = True
-        fields["speed"].setValue(speed * 20)
+        self.speed_units(fields, mode)
+        fields["speed"].setValue(speed * (1 if mode == 4 else 20))
         self.loading = False
         activation = (
             (fields["hold"].currentIndex() + 1)

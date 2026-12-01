@@ -2,7 +2,7 @@
 
 Configure your **8BitDo Ultimate 2 Wireless** on Linux: lighting, button mappings, stick/trigger ranges, vibration, live input tests and guided firmware backup/install/restore.
 
-**Studio 0.4.1** adds simple Arch installation and one-button app updates. **Hybrid 0.1.0-beta.2** is the recommended beta, accepted by the owner after Linux testing. Stock and ClosetPie107 community firmware are supported too. This project targets the Xbox-layout **Ultimate 2 Wireless**, not the similarly named Ultimate 2 Bluetooth.
+**Studio 0.4.2** adds simple Arch installation and one-button app updates. **Hybrid 0.1.0-beta.2** is the recommended beta, accepted by the owner after Linux testing. Stock and ClosetPie107 community firmware are supported too. This project targets the Xbox-layout **Ultimate 2 Wireless**, not the similarly named Ultimate 2 Bluetooth.
 
 ## Install on CachyOS, Arch or EndeavourOS
 
@@ -17,7 +17,7 @@ Configure your **8BitDo Ultimate 2 Wireless** on Linux: lighting, button mapping
 
 The installer includes system dependencies, device permissions and the launcher. It performs the normal full Arch update and asks for your administrator password where needed. Studio runs as your normal user. No Git/submodule setup or firmware compiler is required. Installation never flashes a controller.
 
-[Detailed installation, repair and removal](docs/install-arch.md) · [Release notes](docs/releases/v0.4.1.md)
+[Detailed installation, repair and removal](docs/install-arch.md) · [Release notes](docs/releases/v0.4.2.md)
 
 ## Updates
 
@@ -39,6 +39,8 @@ Studio checks for new app releases at startup. In **Settings**, use **Update and
 For ordinary configuration use normal USB or receiver XInput. Hybrid settings are edited over normal direct USB and used over Bluetooth. Live input detection also works in supported DInput and Bluetooth modes, even where configuration access is unavailable.
 
 Choose a profile to edit, make draft changes, then **Save to controller…** to review and apply them. Choosing a color alone does not save it. The physical profile button selects the active profile. Custom lighting has two rings of twelve individually editable LEDs, with fill-both/fill-left/fill-right shortcuts. Unneeded onboard profiles can be deleted from the draft and their slots reused.
+
+An optional **Hybrid beta.3 preview** adds vertical stick scrolling. In a PL-held Quick Layer, use the left stick as the pointer and right-stick Y as the scroll wheel. It requires Studio 0.4.2 and a deliberate firmware update; beta.2 remains the tested default recommendation. [Setup instructions](docs/releases/v0.4.2.md#optional-vertical-scrolling-hybrid-beta3-preview).
 
 ## Recommended Hybrid beta
 

@@ -197,3 +197,14 @@ def test_recommended_beta_sorts_above_earlier_alpha_with_larger_suffix(release, 
     result = feed.refresh(lambda _: None)
     assert [b.version for b in result] == ['0.1.0-beta.2', '0.1.0-alpha.99']
     assert 'Recommended beta' in result[0].label
+
+
+def test_old_cached_catalog_cannot_hide_bundled_tested_recommendation(release,monkeypatch):
+    catalog,patch=release
+    catalog['releases'][0]['version']='0.1.0-beta.2'
+    monkeypatch.setattr(feed,'_read',lambda url,_:json.dumps(catalog).encode() if url==feed.CATALOG_URL else patch)
+    assert not feed.refresh(lambda _:None)[0].tested
+    bundled=copy.deepcopy(catalog);bundled['releases'][0]['owner_tested_linux']=True
+    path=feed.ROOT/'firmware/catalog-v1.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
+    result=feed.builds()
+    assert result[0].tested and result[0].version=='0.1.0-beta.2'

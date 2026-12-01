@@ -42,7 +42,7 @@ void ha_reload(void) {
   HA->quick_dirty = 0;
   ha_zero(&HA->mapper, sizeof(HA->mapper));
   ha_zero(&HA->tx, sizeof(HA->tx));
-  HA->motion[0] = HA->motion[1] = 0;
+  ha_zero(HA->motion, sizeof(HA->motion));
   HA->tick = TICK;
   HA->light_bank = HA->active;
   HA->light_applied = 255;
@@ -68,7 +68,7 @@ int ha_active(void) {
 }
 void ha_profile_cycle(void) {
   if (ha_active()) {
-    HA->active = (HA->active + 1) % 3;
+    HA->active = HA->active < 2 ? HA->active + 1 : 0;
     ha_reload();
   } else
     stock_profile_cycle();
@@ -115,8 +115,8 @@ int ha_capture(const uint8_t *stock, unsigned n) {
   if (quick)
     HA->mapper.blocked &= ~trigger;
   if (out.motion_reset || out.release) {
-    HA->motion[0] = HA->motion[1] = 0;
-    HA->tx.pending_x = HA->tx.pending_y = 0;
+    ha_zero(HA->motion, sizeof(HA->motion));
+    ha_zero(HA->tx.pending, sizeof(HA->tx.pending));
   }
   uint32_t now = TICK;
   uint32_t elapsed = (now - HA->tick) / 16000u;

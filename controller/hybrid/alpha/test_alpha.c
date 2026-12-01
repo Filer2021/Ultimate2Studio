@@ -1040,6 +1040,92 @@ static void shared_tuning_tests(void) {
   ha_host_latch = ha_host_uart_busy = 0;
   ha_init();
 }
+static void wheel_tests(void) {
+  /* The compact default expression must preserve every legacy profile byte. */
+  for (unsigned bank = 0; bank < 9; bank++)
+    for (unsigned off = 0; off < 128; off++) {
+      unsigned expected = bank >= 6 ? 0 : bank >= 3
+        ? ((off < 120 ? off % 4 == 0 : off == 120 || off == 124)
+          ? (off < 120 ? HA_INHERIT : 3) : 0)
+        : off == 121 || off == 125 ? 20 : off == 122 || off == 126 ? 15
+        : !bank && off == 80 ? HA_KEY : !bank && off == 81 ? 0x29 : 0;
+      CHECK(ha_default_byte(bank, off) == expected);
+    }
+  ha_profile base, quick, effective;
+  ha_get_profile(0, &base);
+  for (unsigned i = 0; i < 30; i++) base.button[i] = (ha_binding){0};
+  base.stick[0] = base.stick[1] = (ha_stick){0, 20, 15, 0};
+  memset(&quick, 0, sizeof(quick));
+  for (unsigned i = 0; i < 30; i++) quick.button[i].kind = HA_INHERIT;
+  quick.stick[0] = (ha_stick){1, 20, 15, 0};
+  quick.stick[1] = (ha_stick){4, 20, 15, 0};
+  CHECK(ha_quick_valid(&quick));
+  ha_effective(&effective, &base, &quick, 20, 1); /* PL held, normal output muted. */
+  ha_state state = {0}; ha_output out;
+  ha_step(&state, &effective, 3, 0, 1, &out);
+  CHECK(out.mouse_mask == 3 && out.axes_off == 15);
+  ha_zero(HA, sizeof(*HA));
+  uint8_t axes[4] = {255, 128, 128, 0};
+  int pointer = 0, wheel = 0;
+  for (unsigned i = 0; i < 40; i++) {
+    ha_motion(HA, &effective, axes, 25, 3);
+    pointer += HA->tx.pending_x;
+    wheel += HA->tx.pending_wheel;
+    CHECK(!HA->tx.pending_y);
+    ha_zero(HA->tx.pending, sizeof(HA->tx.pending));
+  }
+  CHECK(pointer == 400 && wheel == 20);
+  /* Right-stick X alone cannot move pointer, wheel or gamepad axes. */
+  ha_zero(HA, sizeof(*HA));
+  axes[0] = 128; axes[2] = 255; axes[3] = 128;
+  for (unsigned i = 0; i < 40; i++) ha_motion(HA, &effective, axes, 25, 3);
+  CHECK(!HA->tx.pending_x && !HA->tx.pending_y && !HA->tx.pending_wheel);
+  axes[3] = 129; /* Inside the configured Y deadzone. */
+  for (unsigned i = 0; i < 40; i++) ha_motion(HA, &effective, axes, 25, 2);
+  CHECK(!HA->tx.pending_wheel && !HA->motion[2]);
+  /* Center deadzone, both signs, fractional slow rates and maximum rate. */
+  for (unsigned rate = 1; rate <= 255; rate += 127)
+    for (unsigned direction = 0; direction < 2; direction++) {
+      ha_zero(HA, sizeof(*HA));
+      effective.stick[1].speed = rate;
+      axes[3] = direction ? 255 : 0;
+      int total = 0;
+      for (unsigned i = 0; i < 40; i++) {
+        ha_motion(HA, &effective, axes, 25, 2);
+        total += HA->tx.pending_wheel;
+        HA->tx.pending_wheel = 0;
+      }
+      CHECK(total == (direction ? -(int)rate : (int)rate));
+    }
+  ha_tx tx = {0}; ha_zero(&out, sizeof(out));
+  tx.available = tx.valid = 3; tx.pending_wheel = 4; out.buttons = 3;
+  fail_report = 1;
+  ha_transmit(&tx, &out, 3, queue, 0);
+  CHECK(tx.pending_wheel == 4);
+  ha_transmit(&tx, &out, 3, queue, 0);
+  CHECK(!tx.pending_wheel && last_body[3] == 4 && last_body[0] == 3);
+  tx.pending_wheel = -200;
+  ha_transmit(&tx, &out, 3, queue, 0);
+  CHECK(tx.pending_wheel == -73 && (int8_t)last_body[3] == -127);
+  out.release = 1;
+  ha_transmit(&tx, &out, 3, queue, 0);
+  CHECK(!tx.pending_x && !tx.pending_y && !tx.pending_wheel && !last_body[3]);
+  out.release = out.buttons = 0;
+  unsigned sent = notifies;
+  ha_transmit(&tx, &out, 3, queue, 0);
+  CHECK(notifies == sent);
+  /* A newly subscribed mouse must not replay scroll accumulated without it. */
+  tx.available = 0; tx.pending_wheel = 25;
+  ha_transmit(&tx, &out, 3, queue, 0);
+  CHECK(!tx.pending_wheel && !last_body[3]);
+  HA->motion[2] = 999; HA->tx.pending_wheel = 20;
+  ha_reload();
+  CHECK(!HA->motion[2] && !HA->tx.pending_wheel);
+  ha_effective(&effective, &base, &quick, 20, 0);
+  ha_zero(&state, sizeof(state));
+  ha_step(&state, &effective, 0, 0, 1, &out);
+  CHECK(!out.mouse_mask && !out.axes_off);
+}
 int main(void) {
   writes = erases = fail_report = 0;
   usb_busy = 0;
@@ -1066,6 +1152,7 @@ int main(void) {
   usb_profile_tests();
   lighting_tests();
   shared_tuning_tests();
+  wheel_tests();
   printf("Hybrid firmware: %u checks passed; runtime RAM %zu/%u bytes; no "
          "hardware IO\n",
          checks, sizeof(ha_runtime), HA_RAM_RESERVE);

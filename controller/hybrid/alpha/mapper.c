@@ -58,7 +58,7 @@ static int ha_validate(const ha_profile *p, unsigned quick) {
         return 0;
       continue;
     }
-    if ((quick && s->mode == 2) || s->mode > 2 || s->deadzone > 90 ||
+    if ((quick && s->mode == 2) || (s->mode > 2 && s->mode != 4) || s->deadzone > 90 ||
         !s->speed ||
         (s->mode == 2 ? (!source || source > 22) : s->activation != 0))
       return 0;
@@ -155,7 +155,7 @@ void ha_step(ha_state *s, const ha_profile *p, uint8_t profile, uint32_t held,
   uint32_t consumed = 0, passthrough = 0;
   for (unsigned side = 0; side < 2; side++) {
     const ha_stick *m = &p->stick[side];
-    if (enabled && m->mode == 1)
+    if (enabled && (m->mode == 1 || m->mode == 4))
       o->mouse_mask |= 1u << side;
     else if (m->mode == 2 && (m->activation & 0x7fu)) {
       uint32_t source = 1u << ((m->activation & 0x7fu) - 1);
@@ -226,10 +226,11 @@ void ha_transmit(ha_tx *t, const ha_output *o, uint8_t available,
   t->releasing = (t->releasing | added) & available;
   t->valid &= (uint8_t)~added;
   t->available = available;
+  if ((added & 2) || o->release)
+    ha_zero(t->pending, sizeof(t->pending));
   if (o->release) {
     t->releasing = available;
     t->valid = 0;
-    t->pending_x = t->pending_y = 0;
   }
   uint8_t zero[8] = {0};
   if (t->releasing) {
@@ -251,15 +252,17 @@ void ha_transmit(ha_tx *t, const ha_output *o, uint8_t available,
     ha_copy(t->keyboard, o->keyboard, 8);
     t->valid |= 1;
   }
-  int8_t dx = clamp(t->pending_x), dy = clamp(t->pending_y);
-  uint8_t m[4] = {o->buttons, (uint8_t)dx, (uint8_t)dy, 0};
+  uint8_t m[4];
+  m[0] = o->buttons;
+  for (unsigned i = 0; i < 3; i++)
+    m[i + 1] = (uint8_t)clamp(t->pending[i]);
   if ((available & 2) &&
-      (!(t->valid & 2) || t->buttons != o->buttons || dx || dy) &&
+      (!(t->valid & 2) || t->buttons != o->buttons || m[1] || m[2] || m[3]) &&
       !notify(ctx, 7, m, 4)) {
     t->buttons = o->buttons;
     t->valid |= 2;
-    t->pending_x -= dx;
-    t->pending_y -= dy;
+    for (unsigned i = 0; i < 3; i++)
+      t->pending[i] -= (int8_t)m[i + 1];
   }
   if (!(available & 2))
     t->pending_x = t->pending_y = 0;
@@ -327,24 +330,23 @@ void ha_motion(ha_runtime *r, const ha_profile *profile, const uint8_t axes[4],
   for (unsigned s = 0; s < 2; s++)
     if (mask & (1u << s)) {
       const ha_stick *m = &profile->stick[s];
+      unsigned wheel = m->mode == 4;
+      int32_t scale = (int32_t)m->speed * (wheel ? -1 : 20) * ms;
       int dead = m->deadzone * 127 / 100;
-      for (unsigned a = 0; a < 2; a++) {
-        int v = (int)axes[s * 2 + a] - 128, sign = v < 0 ? -1 : 1;
-        if (v < 0)
-          v = -v;
-        if (v > 127)
-          v = 127;
-        if (v <= dead)
-          continue;
-        r->motion[a] +=
-            sign * (v - dead) * (int32_t)m->speed * 20 * ms / (127 - dead);
+      for (unsigned a = wheel; a < 2; a++) {
+        int v = (int)axes[s * 2 + a] - 128;
+        int sign = v < 0 ? -1 : 1;
+        if (v < 0) v = -v;
+        if (v > 127) v = 127;
+        if (v <= dead) continue;
+        r->motion[wheel ? 2 : a] +=
+            sign * (v - dead) * scale / (127 - dead);
       }
     }
-  int dx = r->motion[0] / 1000, dy = r->motion[1] / 1000;
-  r->motion[0] -= dx * 1000;
-  r->motion[1] -= dy * 1000;
-  int32_t px = (int32_t)r->tx.pending_x + dx,
-          py = (int32_t)r->tx.pending_y + dy;
-  r->tx.pending_x = px > 2048 ? 2048 : px < -2048 ? -2048 : (int16_t)px;
-  r->tx.pending_y = py > 2048 ? 2048 : py < -2048 ? -2048 : (int16_t)py;
+  for (unsigned a = 0; a < 3; a++) {
+    int delta = r->motion[a] / 1000;
+    r->motion[a] -= delta * 1000;
+    int32_t pending = (int32_t)r->tx.pending[a] + delta;
+    r->tx.pending[a] = pending > 2048 ? 2048 : pending < -2048 ? -2048 : (int16_t)pending;
+  }
 }

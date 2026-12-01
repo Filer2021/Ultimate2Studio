@@ -23,12 +23,11 @@ static uint8_t ha_default_byte(unsigned bank, unsigned off) {
   if (bank >= 6)
     return 0;
   if (bank >= 3)
-    return (off < 120 ? off % 4 == 0 : off == 120 || off == 124)
-               ? (off < 120 ? HA_INHERIT : 3)
-               : 0;
-  if (off == 121 || off == 125)
+    return off % 4 ? 0 : off < 120 ? HA_INHERIT : 3;
+  unsigned stick_off = off & ~4u;
+  if (stick_off == 121)
     return 20;
-  if (off == 122 || off == 126)
+  if (stick_off == 122)
     return 15;
   if (!bank && off == 80)
     return HA_KEY;

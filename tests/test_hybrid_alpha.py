@@ -114,8 +114,8 @@ def test_all_buttons_profiles_and_stick_mouse_save_through_real_c(channel, tmp_p
     saved = hybrid.read(channel)
     assert (
         saved.identity.variant == "Hybrid BLE"
-        and saved.identity.version == "0.1.0-beta.2"
-        and saved.schema == 5
+        and saved.identity.version == "0.1.0-beta.3"
+        and saved.schema == 6
     )
     profiles = [bytearray(p) for p in saved.profiles]
     profiles[0][:4] = bytes((2, 0x28, 0, 0))
@@ -227,7 +227,7 @@ def test_hold_mouse_round_trip_and_legacy_firmware_guard(channel):
     result = hybrid.write(channel, saved, profiles, saved.initial)
     assert result.profiles[0][120:124] == bytes((2, 255, 12, 21))
     exported = hybrid.export(result)
-    assert exported["schema"] == 5
+    assert exported["schema"] == 6
     assert hybrid.imported(exported) == (result.profiles, result.initial)
     bad = bytearray(profiles[0])
     for activation in (0, 23, 127, 128, 255):
@@ -240,7 +240,7 @@ def test_three_lighting_profiles_save_without_changing_mappings(channel):
     import struct
 
     saved = hybrid.read(channel)
-    assert saved.schema == 5 and saved.lighting == (bytes(128),) * 3
+    assert saved.schema == 6 and saved.lighting == (bytes(128),) * 3
     lights = [bytearray(hybrid.factory_lighting()) for _ in range(3)]
     struct.pack_into("<I", lights[0], 4, 0x123456)
     lights[1][25] = 4
@@ -418,3 +418,19 @@ def test_native_report_layout_matches_sdl_and_preserves_battery_gyro(channel):
     out.pad = 0
     channel.lib.ha_pack(report, ctypes.byref(out), stock, profile)
     assert report[0] == 8
+
+
+def test_pointer_and_vertical_wheel_share_one_quick_layer_through_real_firmware(channel):
+    saved = hybrid.read(channel)
+    assert saved.schema == 6
+    quick = [bytearray(p) for p in saved.quick_profiles]
+    quick[0][120:128] = bytes((1, 20, 15, 0, 4, 12, 15, 0))
+    result = hybrid.write(channel, saved, saved.profiles, saved.initial,
+                          quick, (20, 0, 0), saved.lighting)
+    assert result.quick_profiles[0][120:128] == quick[0][120:128]
+    assert result.profiles == saved.profiles and result.lighting == saved.lighting
+    exported = hybrid.export(result)
+    assert exported['schema'] == 6
+    assert hybrid.imported_layers(exported)[2] == result.quick_profiles
+    with pytest.raises(ValueError):
+        hybrid.validate_profile(result.quick_profiles[0], 5, quick=True)

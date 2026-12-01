@@ -1,5 +1,14 @@
 # Test plan and validation record
 
+## Studio 0.4.2 / Hybrid beta.3 preview
+
+**207 application tests** pass. New checks cover a tested Hybrid default selection that does not prefer a newer untested preview, retained stock selection, stale cached metadata, independent pointer/scroll speed units, Quick Layer round-tripping, old-firmware gating, and saving/exporting/importing wheel mappings through the real C protocol. The startup regression is covered by opening every page from a complete release bundle without Git history or hardware access.
+
+The C suite passes **261,351 checks** under ASan/UBSan. Wheel tests cover simultaneous pointer/scroll, X ignored, deadzone, both signs and fractional rates, clicks, retry without motion loss, cancellation at layer/profile boundaries and cleared stale motion when subscribing. Every compacted default byte is compared with the original expression. Actual TC32 RAM is 424/448 and host-visible GATT offsets are compile-time guarded. Independent images match `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`; main cave is 12,204/12,224, secondary 768/768. Existing descriptor parity, stack, protected flash and stock-restore simulation checks pass.
+
+Beta.3 is unflashed and hardware untested. Beta.2 stays recommended based on the owner's Linux acceptance. The app default selects that tested build; firmware programming still needs backup, validation and explicit confirmation. The user's 0.4.0 startup failure was restored with a reversible catalog hotfix; the corrected public 0.4.1 bundle was subsequently installed without closing their running window or writing the controller.
+
+
 ## Studio 0.4.0 release and app updates
 
 Hybrid beta.2 is promoted to recommended beta following the owner's successful Linux report on 2026-12-01. Its compiled image/hash remains unchanged; the owner acceptance is recorded separately from the original offline provenance. No Windows/Apple qualification is implied.

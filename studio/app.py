@@ -108,9 +108,10 @@ class Window(QMainWindow):
         self.endpoints = ()
         self.endpoint = None
         self.info = {}
-        self.target = "switch2"
-        self.firmware_source = "community"
-        self.firmware_choice = "switch2"
+        recommended = self.recommended_hybrid()
+        self.target = recommended.key if recommended else "switch2"
+        self.firmware_source = "studio" if recommended else "community"
+        self.firmware_choice = self.target
         self.official_versions = official.cached_versions()
         self.editor_section = "RGB Lighting"
         self.firmware_panel = "Install / update"
@@ -120,7 +121,7 @@ class Window(QMainWindow):
             else "community-switch2"
         )
         if any(
-            b.key == self.settings.value("lastInstalled", "") for b in self.alpha_builds
+            b.key == self.settings.value("lastInstalled", "") for b in (*self.alpha_builds, *self.studio_builds)
         ):
             self.guide_firmware = "hybrid-alpha"
         self.guide_connection = "2.4 GHz"
@@ -444,6 +445,9 @@ class Window(QMainWindow):
             form.addWidget(key, row, 0, Qt.AlignTop)
             form.addWidget(label(str(v)), row, 1)
         return box
+
+    def recommended_hybrid(self):
+        return next((b for b in self.studio_builds if b.tested and b.compatible and not b.issue), None)
 
     def overview(self, l):
         connection = self.connection_status()
@@ -964,6 +968,10 @@ class Window(QMainWindow):
         box.addWidget(verify)
 
         box = card(l, "1 · Choose controller firmware")
+        recommended = self.recommended_hybrid()
+        if recommended:
+            box.addWidget(label(f"Recommended: Studio Hybrid {recommended.version} · tested on Linux.", "section"))
+            box.addWidget(label("Adds Bluetooth gamepad + keyboard/mouse, Quick Layers and per-profile RGB while keeping the existing USB and receiver modes. Choose another source below if you prefer stock or community firmware.", "muted"))
         sources = QComboBox()
         for name, key in (
             ("Community · ClosetPie107", "community"),
@@ -1037,7 +1045,7 @@ class Window(QMainWindow):
                     combo.model().item(combo.count() - 1).setEnabled(False)
             box.addWidget(
                 label(
-                    "Experimental Bluetooth gamepad + keyboard/mouse firmware. Versions are newest first and show their testing status. Configure Hybrid mappings over direct USB. Refreshing checks GitHub without installing firmware."
+                    "Studio Hybrid adds Bluetooth gamepad + keyboard/mouse. The tested beta is the default recommendation; newer previews remain optional and show their testing status. Configure Hybrid mappings over direct USB. Refreshing checks GitHub without installing firmware."
                 )
             )
             box.addWidget(

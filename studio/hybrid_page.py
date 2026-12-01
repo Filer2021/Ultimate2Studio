@@ -452,7 +452,9 @@ class HybridPage(QWidget):
             source = choices.index(choice)
             self.quick_profiles[self.slot] = bytearray(
                 hybrid.quick_from_profile(
-                    self.profiles[self.slot], self.profiles[source]
+                    self.profiles[self.slot],
+                    self.profiles[source],
+                    schema=self.snapshot.schema,
                 )
             )
             self.quick_enabled.setChecked(True)
@@ -615,7 +617,8 @@ class HybridPage(QWidget):
                 hybrid.validate_profile(p, self.snapshot.schema) for p in self.profiles
             )
             quick = tuple(
-                hybrid.validate_profile(p, 4, quick=True) for p in self.quick_profiles
+                hybrid.validate_profile(p, max(4, self.snapshot.schema), quick=True)
+                for p in self.quick_profiles
             )
         except (ValueError, TypeError, KeyError, OverflowError) as exc:
             QMessageBox.warning(self, "Invalid Hybrid profile", str(exc))

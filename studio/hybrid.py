@@ -159,7 +159,7 @@ def validate_lighting(raw):
 
 
 def validate_profile(raw, schema=4, *, quick=False):
-    if schema not in (2, 3, 4, 5):
+    if schema not in (2, 3, 4, 5, 6):
         raise ValueError("Unsupported Hybrid mapping format.")
     if len(raw) != 128:
         raise ValueError("A Hybrid profile must be exactly 128 bytes.")
@@ -189,7 +189,11 @@ def validate_profile(raw, schema=4, *, quick=False):
         if quick and mode == 2:
             raise ValueError("Choose the hold button once for the whole Quick Layer.")
         source = activation & 0x7F
-        valid = mode <= 2 and 1 <= speed <= 255 and dead <= 90
+        valid = (
+            (mode <= 2 or mode == 4 and schema >= 6)
+            and 1 <= speed <= 255
+            and dead <= 90
+        )
         valid &= 1 <= source <= 22 if mode == 2 else activation == 0
         if not valid:
             raise ValueError("Invalid stick-to-mouse settings.")
@@ -202,8 +206,10 @@ def validate_profile(raw, schema=4, *, quick=False):
 
 def _state(channel):
     raw = channel.query(10)
-    if len(raw) != 5 or raw[2] >= 3 or raw[3] >= 3 or raw[4] not in (2, 3, 4, 5):
-        raise ValueError("Unsupported Hybrid alpha state.")
+    if len(raw) != 5 or raw[2] >= 3 or raw[3] >= 3 or raw[4] not in (2, 3, 4, 5, 6):
+        raise ValueError(
+            "This Hybrid firmware needs a newer Studio profile format. Update Studio first."
+        )
     return int.from_bytes(raw[:2], "little"), raw[2], raw[3], raw[4]
 
 
@@ -283,7 +289,7 @@ def export(
     }
     if snapshot.schema >= 4:
         document["quick_profiles"] = [
-            validate_profile(p, 4, quick=True).hex()
+            validate_profile(p, snapshot.schema, quick=True).hex()
             for p in (
                 quick_profiles
                 if quick_profiles is not None
@@ -310,7 +316,7 @@ def imported(document):
     if (
         not isinstance(document, dict)
         or document.get("format") != "ultimate2-hybrid"
-        or document.get("schema") not in (2, 3, 4, 5)
+        or document.get("schema") not in (2, 3, 4, 5, 6)
         or type(document.get("initial")) is not int
         or not 0 <= document["initial"] < 3
         or len(document.get("profiles", ())) != 3
@@ -336,8 +342,14 @@ def same_settings(current, saved):
     return all(
         getattr(current, field) == getattr(saved, field)
         for field in (
-            "identity", "crc", "profiles", "initial", "schema", "quick_profiles",
-            "quick_activation", "lighting",
+            "identity",
+            "crc",
+            "profiles",
+            "initial",
+            "schema",
+            "quick_profiles",
+            "quick_activation",
+            "lighting",
         )
     )
 
@@ -377,7 +389,7 @@ def write(
         if len(quick_profiles) != 3 or len(quick_activation) != 3:
             raise ValueError("Each profile needs one Quick Layer.")
         quick_profiles = tuple(
-            validate_profile(p, 4, quick=True) for p in quick_profiles
+            validate_profile(p, saved.schema, quick=True) for p in quick_profiles
         )
         quick_activation = tuple(validate_activation(v) for v in quick_activation)
     current = read(channel)
@@ -479,13 +491,16 @@ def imported_layers(document):
         return (
             profiles,
             initial,
-            tuple(validate_profile(bytes.fromhex(p), 4, quick=True) for p in quick),
+            tuple(
+                validate_profile(bytes.fromhex(p), document["schema"], quick=True)
+                for p in quick
+            ),
             tuple(validate_activation(v) for v in triggers),
         )
     return profiles, initial, tuple(inherited_profile() for _ in range(3)), (0, 0, 0)
 
 
-def quick_from_profile(base, other):
+def quick_from_profile(base, other, schema=4):
     raw = bytearray(inherited_profile())
     for i in range(30):
         part = slice(i * 4, i * 4 + 4)
@@ -498,4 +513,4 @@ def quick_from_profile(base, other):
             if raw[120 + side * 4] == 2:
                 raw[120 + side * 4] = 1
                 raw[123 + side * 4] = 0
-    return validate_profile(raw, 4, quick=True)
+    return validate_profile(raw, schema, quick=True)

@@ -20,7 +20,7 @@ int ha_command(uint8_t cmd, const uint8_t *p, unsigned n, uint8_t *r,
     if (cmd == 10) {
       r[2] = ha_initial();
       r[3] = HA->active;
-      r[4] = 5;
+      r[4] = 6; /* API format: vertical wheel; journal layout remains schema 5. */
     } else
       for (unsigned i = 0; i < 3; i++)
         r[2 + i] = ha_get_quick(i);

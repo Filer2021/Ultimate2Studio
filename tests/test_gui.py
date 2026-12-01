@@ -971,3 +971,52 @@ def test_app_update_passes_verified_release_then_restarts_only_after_success(win
     monkeypatch.setattr(win,'busy',lambda title,fn,done,**kw:done(fn(lambda _:None)))
     win.install_app_update()
     assert calls==[release,'/test/new-version']
+
+
+def test_default_recommendation_uses_tested_hybrid_not_newest_preview(win,monkeypatch):
+    from studio.published_firmware import PublishedBuild
+    from PySide6.QtWidgets import QLabel
+    preview=PublishedBuild('preview','0.1.0-beta.3','a'*16,'b'*64,False,True,'0.4.2')
+    recommended=PublishedBuild('recommended','0.1.0-beta.2','c'*16,'d'*64,True,True,'0.3.8')
+    win.studio_builds=[preview,recommended]
+    assert win.recommended_hybrid()==recommended
+    win.firmware_source='studio';win.firmware_choice=recommended.key
+    win.go('Firmware')
+    assert win.target==recommended.key
+    assert any('Recommended: Studio Hybrid 0.1.0-beta.2' in w.text() for w in win.scroll.widget().findChildren(QLabel))
+    assert not win.manager.plan
+    win.firmware_source='official';win.firmware_choice='';win.go('Firmware')
+    assert win.firmware_source=='official'
+
+
+def test_vertical_scroll_units_quick_layer_and_older_firmware_gate(win):
+    from dataclasses import replace
+    from studio.hybrid_page import HybridPage
+    from studio import hybrid
+    saved=replace(hybrid_snapshot(),schema=6,lighting=(bytes(128),)*3)
+    page=HybridPage(None,None,saved)
+    page.features.setCurrentIndex(3);page.layers.setCurrentIndex(1)
+    page.quick_enabled.setChecked(True);page.quick_hold.setCurrentIndex(19)
+    left,right=page.quick_editor.stick_fields
+    left['mode'].setCurrentIndex(left['mode'].findData(1))
+    right['mode'].setCurrentIndex(right['mode'].findData(4))
+    assert right['speed'].suffix()==' steps/s' and right['speed'].value()==10
+    right['speed'].setValue(12)
+    assert page.quick_profiles[0][124:128]==bytes((4,12,15,0))
+    assert page.quick_profiles[0][120]==1 and page.quick_activation[0]==20
+    assert page.profiles==list(saved.profiles) and page.dirty()
+    page.selector.setCurrentIndex(1);page.selector.setCurrentIndex(0)
+    assert right['mode'].currentData()==4 and right['speed'].value()==12
+    before=bytes(page.quick_profiles[0]);page.draw()
+    assert bytes(page.quick_profiles[0])==before
+    older=HybridPage(None,None,replace(saved,schema=5))
+    assert older.editor.stick_fields[1]['mode'].findData(4)==-1
+    page.deleteLater();older.deleteLater()
+
+
+def test_startup_defaults_to_compatible_tested_hybrid(win):
+    recommended=win.recommended_hybrid()
+    assert recommended and recommended.tested and recommended.compatible
+    assert win.firmware_source=='studio' and win.firmware_choice==recommended.key
+    win.go('Firmware')
+    assert win.target==recommended.key and not win.manager.plan

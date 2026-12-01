@@ -24,6 +24,7 @@ typedef struct {
 } ha_binding;
 typedef struct {
   /* mode: 0 pad, 1 always mouse, 2 mouse while a physical button is held.
+   * 3 inherits Normal (Quick Layer only), 4 vertical scroll wheel.
    * activation: source index + 1; high bit keeps its assigned host output. */
   uint8_t mode, speed, deadzone, activation;
 } ha_stick;
@@ -44,7 +45,10 @@ typedef struct {
 } ha_output;
 typedef struct {
   uint8_t keyboard[8], buttons, valid, releasing, available;
-  int16_t pending_x, pending_y;
+  union {
+    struct { int16_t pending_x, pending_y, pending_wheel; };
+    int16_t pending[3];
+  };
 } ha_tx;
 /* Read-only Bluetooth diagnostics; no keyboard data or bonds. */
 typedef struct {
@@ -55,7 +59,7 @@ typedef struct {
 typedef struct {
   ha_state mapper;
   ha_tx tx;
-  int32_t motion[2];
+  uint8_t legacy_motion_space[4]; /* Plus ABI padding: preserve GATT addresses. */
   uint32_t tick, rumble_tick, magic;
   uint16_t staging_crc;
   uint8_t cccd_pad[2], cccd_key[2], cccd_mouse[2], cccd_bat[2], cccd_service[2];
@@ -75,7 +79,10 @@ typedef struct {
     ha_profile staging;
     ha_profile quick;
   };
+  int32_t motion[3]; /* Pointer X/Y and fractional vertical wheel motion. */
 } ha_runtime;
+typedef char ha_gatt_offsets[(offsetof(ha_runtime, cccd_pad) == 46 &&
+                             offsetof(ha_runtime, control) == 56) ? 1 : -1];
 typedef char ha_ram_fits[sizeof(ha_runtime) <= HA_RAM_RESERVE ? 1 : -1];
 #ifdef HOST_TEST
 extern ha_runtime ha_host_runtime;
