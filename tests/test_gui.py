@@ -309,6 +309,30 @@ def test_mapping_table_edits_draft_and_shows_saved_output(win):
     assert win.editor.raw == record
 
 
+def test_stock_led_fill_is_a_draft_and_preserves_other_settings(win, monkeypatch):
+    from copy import deepcopy
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog
+    from studio.widgets import LedRings
+
+    raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    doc = config.default_slot(config.decode(raw), 0, "Fill")
+    record, _ = config.encode(doc, raw)
+    win.editor.load((record, 4))
+    win.info = {"controller": {"firmware": 110}}
+    win.go("RGB Lighting")
+    original = deepcopy(win.editor.doc)
+    assert not win.save_configuration.isEnabled()
+    rings = win.scroll.widget().findChild(LedRings)
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *args: QColor("#25abff"))
+    rings.choose_fill(0, 24, "both rings")
+    assert win.editor.section("led_single")["colors"] == ["#25abff"] * 24
+    assert win.save_configuration.isEnabled() and win.editor.raw == record
+    after = deepcopy(win.editor.doc)
+    after["slots"][0]["led_single"] = original["slots"][0]["led_single"]
+    assert after == original
+
+
 def test_dinput_extra_buttons_light_the_physical_parts(win, monkeypatch):
     from evdev import InputEvent, ecodes as ev
     from studio.live_input import GamepadInput
@@ -608,6 +632,14 @@ def test_hybrid_page_is_embedded_and_navigation_retains_draft(win, monkeypatch):
     assert (
         not page.isWindow() and page.window() == win and not isinstance(page, QDialog)
     )
+    assert page.profile_card.isAncestorOf(page.selector)
+    assert set(page.file_actions) == {"Reload settings", "Import…", "Export…"}
+    assert all(page.profile_card.isAncestorOf(b) for b in page.file_actions.values())
+    assert win.save_bar.findChildren(QPushButton) == [win.save_configuration]
+    assert not page.quick_enabled.isVisible()
+    page.views.setCurrentIndex(1)
+    assert page.quick_enabled.isVisible() and page.copy_quick_button.isVisible()
+    page.views.setCurrentIndex(0)
     assert not page.dirty() and not win.save_configuration.isEnabled()
     page.start.setCurrentIndex(2)
     assert page.dirty() and win.save_configuration.isEnabled()
@@ -631,13 +663,79 @@ def test_hybrid_page_is_embedded_and_navigation_retains_draft(win, monkeypatch):
         0x310B, "usb", "4", "/test/config", "/test/input"
     )
     win.render()
-    assert (
-        not win.save_configuration.isEnabled()
-    )  # Reconnection requires a deliberate reload.
+    assert win.save_configuration.isEnabled()
+    assert win.save_configuration.text() == "Reconnect and review…"
     called = []
-    monkeypatch.setattr(page, "ask", lambda *args: called.append(args) or True)
+    monkeypatch.setattr(page, "work", lambda *args, **kw: called.append(kw))
     page.apply()
-    assert not called and "reload" in page.feedback.text().lower()
+    assert called == [{"read_only": True}]  # Verify the baseline before review/write.
+
+
+def test_hybrid_reconnect_verifies_baseline_and_keeps_button_and_rgb_draft(win, monkeypatch):
+    from contextlib import nullcontext
+    from dataclasses import replace
+    from studio import hybrid, management
+
+    old = device.Endpoint(0x310B, "usb", "3", "/test/old", "/test/input")
+    new = replace(old, number="4", path="/test/new")
+    target = {"endpoint": old}
+    snapshot = replace(hybrid_snapshot(), schema=5, lighting=(bytes(128),) * 3)
+    monkeypatch.setattr(win, "hybrid_target", lambda: target["endpoint"])
+    monkeypatch.setattr(win, "busy", lambda title, fn, done, **kw: done(snapshot))
+    win.open_hybrid()
+    page = win.hybrid_editor
+    page.editor.controls.setCurrentRow(20)
+    page.editor.set_kind(2)
+    page.normal_lighting.set_rgb(4, "#ff0088")
+    wanted = bytes(page.profiles[0]), bytes(page.lighting[0])
+    target["endpoint"] = new
+    win.update_draft()
+    assert win.save_configuration.isEnabled()
+    monkeypatch.setattr(management, "session", lambda endpoint: nullcontext(None))
+    monkeypatch.setattr(hybrid, "read", lambda _: replace(snapshot, active=2))
+    monkeypatch.setattr(page, "work", lambda fn, done, **kw: done(fn()))
+    reviews = []
+    monkeypatch.setattr(page, "ask", lambda *args: reviews.append(args) or False)
+    page.apply()
+    assert page.endpoint == new and page.snapshot.active == 2 and page.dirty()
+    assert wanted == (bytes(page.profiles[0]), bytes(page.lighting[0]))
+    assert len(reviews) == 1 and "lighting" in reviews[0][1]
+    # Another connection with changed saved settings must never reach review/write.
+    target["endpoint"] = replace(new, number="5")
+    monkeypatch.setattr(hybrid, "read", lambda _: replace(snapshot, initial=1))
+    with pytest.raises(ValueError, match="saved settings changed"):
+        page.apply()
+    assert len(reviews) == 1 and page.endpoint == new and page.dirty()
+
+
+def test_led_fill_keeps_other_ring_and_individual_edits_and_cancel(win, monkeypatch):
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog
+    from studio.widgets import LedRings
+    from studio.hybrid_lighting import LightingEditor
+    from studio import hybrid
+
+    editor = LightingEditor()
+    raw = bytearray(hybrid.factory_lighting())
+    raw[25] = 4
+    editor.load(raw)
+    rings = editor.findChild(LedRings)
+    changed = []
+    editor.changed.connect(lambda: changed.append(bytes(raw)))
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *args: QColor("#123456"))
+    rings.choose_fill(0, 24, "both rings")
+    assert len(changed) == 1
+    assert all(editor.rgb(32 + 4 * i) == "#123456" for i in range(24))
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *args: QColor("#ff0000"))
+    rings.choose_fill(12, 12, "right ring")
+    assert editor.rgb(32) == "#123456" and editor.rgb(80) == "#ff0000"
+    rings.rings[0].colorChanged.emit(2, "#abcdef")
+    assert editor.rgb(40) == "#abcdef" and editor.rgb(44) == "#123456"
+    before = bytes(raw)
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *args: QColor())
+    rings.choose_fill(0, 24, "both rings")
+    assert bytes(raw) == before and len(changed) == 3
+    editor.deleteLater()
 
 
 def test_hybrid_reload_confirmation_and_persistent_save_dispatch(win, monkeypatch):
@@ -653,7 +751,7 @@ def test_hybrid_reload_confirmation_and_persistent_save_dispatch(win, monkeypatc
     page = win.hybrid_editor
     page.start.setCurrentIndex(1)
     monkeypatch.setattr(win, "confirm", lambda *_: False)
-    page.reload()
+    page.file_actions["Reload settings"].click()
     assert len(reads) == 1 and win.hybrid_editor is page and page.dirty()
     saved = []
     monkeypatch.setattr(page, "apply", lambda: saved.append(True))

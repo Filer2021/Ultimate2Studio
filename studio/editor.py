@@ -22,7 +22,7 @@ from ultimate2.protocol import THEMES
 
 from .widgets import ComboBox as QComboBox
 from .widgets import DoubleSpinBox as QDoubleSpinBox
-from .widgets import LedRing, button, card, color_icon, label
+from .widgets import LedRings, button, card, color_icon, label
 from .widgets import SpinBox as QSpinBox
 
 
@@ -443,20 +443,11 @@ class Editor:
                             "Click a square to set that LED’s color. The rings show the controller from the front."
                         )
                     )
-                    rings = QHBoxLayout()
-                    box.addLayout(rings)
-                    for start, side in ((0, "Left"), (12, "Right")):
-                        ring = LedRing(
-                            self.section(group)["colors"][start : start + 12], side
-                        )
-
-                        def change(index, color, offset=start):
-                            colors = list(self.section("led_single")["colors"])
-                            colors[offset + index] = color
-                            self.set_value("led_single", "colors", colors)
-
-                        ring.colorChanged.connect(change)
-                        rings.addWidget(ring)
+                    rings = LedRings(self.section(group)["colors"])
+                    rings.colorsChanged.connect(
+                        lambda colors: self.set_value("led_single", "colors", colors)
+                    )
+                    box.addWidget(rings)
                 else:
                     form = QFormLayout()
                     box.addLayout(form)

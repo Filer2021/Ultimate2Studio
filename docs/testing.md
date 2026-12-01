@@ -1,5 +1,13 @@
 # Test plan and validation record
 
+## Studio 0.3.6 / Hybrid alpha.9
+
+Owner evidence: alpha.8 operates successfully on their setup, including Steam/Studio plus and minus, with a browser tester missing minus. They reported disabled Save after connection-mode changes and a stale wired profile after Hybrid-to-USB hot-plug. These are the triggers for the changes below; alpha.9 physical acceptance remains pending.
+
+GUI tests verify reconnect with unchanged settings retains simultaneous mapping/RGB drafts, ignores a changed live profile, reaches normal review, and rejects a changed saved baseline before review/write. File actions are in the profile card, the footer contains only Save, and Quick controls stay inside Quick Layer. LED fills cover both rings, either ring, subsequent individual edits, cancellation, exact raw RGB bytes, preserved unrelated stock settings, and draft/save availability. The app's default 980x720 layout was rendered and inspected offscreen; owner desktop appearance remains to be checked.
+
+C tests exercise the configured-USB / not-yet-active boundary and verify no Hybrid RGB overlay reaches the wired packet, while unplugging restores Hybrid eligibility. Raw minus/plus presses and releases are checked through the actual mapper and Elite packer. Existing native/Elite rumble, watchdog, journal interruption and protected-region checks remain. The final application suite passes **139 tests**, and the firmware passes **259,356 C checks** under ASan/UBSan; independent images match SHA-256 `c1c3f9fedcc4ebafc61c474ccf7ba006f639f2aec1d4e5d29756ad19cbe68659`. No hardware flash, pairing reset, profile write or motor actuation was performed by the agent.
+
 ## Studio 0.3.5 / Hybrid alpha.8
 
 The owner confirms alpha.7's unified USB profiles work with either rear-switch position. They report intermittent stale blue/pink colors on Default. Alpha.8 has not been installed by the agent; its physical input, RGB, Steam, Windows and Apple behavior remain pending.

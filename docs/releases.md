@@ -1,5 +1,11 @@
 # Project and firmware distribution
 
+## Local Studio 0.3.6 / Hybrid alpha.9
+
+Hybrid Settings now uses Customize's profile-card/tab arrangement, with Reload/Import/Export at the top and draft status/Save at the bottom. Reconnect and review reads and compares the saved baseline before offering to save a retained draft. Both RGB editors support filling either or both rings, followed by individual LED edits. These application changes also work with alpha.8.
+
+Alpha.9 fixes the USB handoff eligibility check so Hybrid RGB cannot overwrite a wired profile while enumeration is complete but the stock active flag is still catching up. Bluetooth maps/identity, rumble and schema 5 remain intact; upgrading from alpha.8 does not intentionally invalidate pairing. The compiled patch and sanitized provenance are prepared locally after matching independent builds. Physical USB handoff acceptance and authenticated GitHub publication remain pending.
+
 ## Local Studio 0.3.5 / Hybrid alpha.8
 
 This experimental release adds per-profile Hybrid lighting and replaces Home+Y's native gamepad identity with a two-service Elite-compatible Hybrid. Keyboard/mouse and the gamepad use separate report maps; Report 3 provides the Elite rumble payload and Studio sends an explicit stop. Native Home+B, community Home+X, receiver operation and alpha.7's unified USB bank are retained. The Default profile packet now initializes previously stale gyro/RGB fields and sends explicit factory teal/pink Dynamic colors, bypassing the LED peer's saved palette fallback. The old Android settings bank is preserved because it remains data used by Bluetooth.

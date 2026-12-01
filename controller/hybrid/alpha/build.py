@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 UPSTREAM = ROOT / "controller/upstream"
 PIN = "981188b7044a1e8a1315e0fee195683ee29588ee"
-VERSION = "0.1.0-alpha.8"
+VERSION = "0.1.0-alpha.9"
 
 
 def prepare(output):

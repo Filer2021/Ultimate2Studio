@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QProgressBar,
     QPushButton,
@@ -359,3 +360,56 @@ class LedRing(QWidget):
             angle = (i + 6) * pi / 6
             w.move(round(cx + 85 * sin(angle) - 14), round(cy - 85 * cos(angle) - 14))
         super().resizeEvent(event)
+
+
+class LedRings(QWidget):
+    """Individual LEDs and draft-only fill actions shared by both RGB editors."""
+
+    colorsChanged = Signal(list)
+
+    def __init__(self, colors):
+        super().__init__()
+        self.colors = list(colors)
+        self.rings = []
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        both = QPushButton("Fill both rings…")
+        both.clicked.connect(lambda: self.choose_fill(0, 24, "both rings"))
+        layout.addWidget(both)
+        row = QHBoxLayout()
+        layout.addLayout(row)
+        for start, side in ((0, "Left"), (12, "Right")):
+            column = QVBoxLayout()
+            row.addLayout(column)
+            ring = LedRing(self.colors[start : start + 12], side)
+            self.rings.append(ring)
+            ring.colorChanged.connect(
+                lambda index, color, start=start: self.change(start + index, color)
+            )
+            column.addWidget(ring)
+            fill = QPushButton(f"Fill {side.lower()} ring…")
+            fill.clicked.connect(
+                lambda checked=False, start=start, side=side:
+                    self.choose_fill(start, 12, side.lower() + " ring")
+            )
+            column.addWidget(fill)
+
+    def change(self, index, color):
+        self.colors[index] = color
+        self.colorsChanged.emit(list(self.colors))
+
+    def choose_fill(self, start, count, title):
+        from PySide6.QtWidgets import QColorDialog
+
+        color = QColorDialog.getColor(
+            QColor(self.colors[start]), self, "Fill " + title
+        )
+        if not color.isValid():
+            return
+        value = color.name()
+        if all(c == value for c in self.colors[start : start + count]):
+            return
+        for index in range(start, start + count):
+            self.colors[index] = value
+            self.rings[index // 12].paint_color(index % 12, value)
+        self.colorsChanged.emit(list(self.colors))

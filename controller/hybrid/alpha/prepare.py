@@ -125,7 +125,7 @@ def integrate(source, build_id):
     management = replace(
         management,
         "1u, 0u, 1u, 0u, 1u, /* Wireless model, 0.1.0 development build 1 */",
-        "1u, 0u, 1u, 0u, 8u, /* Wireless model, 0.1.0 alpha build 8 */",
+        "1u, 0u, 1u, 0u, 9u, /* Wireless model, 0.1.0 alpha build 9 */",
     )
     management = replace(
         management,

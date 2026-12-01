@@ -329,6 +329,17 @@ def imported_lighting(document):
     return tuple(validate_lighting(bytes.fromhex(v)) for v in values)
 
 
+def same_settings(current, saved):
+    """Compare the saved baseline; the live selected profile may change freely."""
+    return all(
+        getattr(current, field) == getattr(saved, field)
+        for field in (
+            "identity", "crc", "profiles", "initial", "schema", "quick_profiles",
+            "quick_activation", "lighting",
+        )
+    )
+
+
 def write(
     channel,
     saved,
@@ -368,16 +379,7 @@ def write(
         )
         quick_activation = tuple(validate_activation(v) for v in quick_activation)
     current = read(channel)
-    if (
-        current.identity != saved.identity
-        or current.crc != saved.crc
-        or current.profiles != saved.profiles
-        or current.initial != saved.initial
-        or current.schema != saved.schema
-        or current.quick_profiles != saved.quick_profiles
-        or current.quick_activation != saved.quick_activation
-        or current.lighting != saved.lighting
-    ):
+    if not same_settings(current, saved):
         raise ValueError("Hybrid firmware or settings changed. Reload before saving.")
     wanted = profiles + (quick_profiles if saved.schema >= 4 else ()) + lighting
     before = (

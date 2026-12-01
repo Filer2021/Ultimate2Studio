@@ -166,21 +166,6 @@ class Window(QMainWindow):
         self.save_bar.setObjectName("saveBar")
         save_layout = QHBoxLayout(self.save_bar)
         save_layout.setContentsMargins(22, 9, 22, 9)
-        self.hybrid_actions = []
-        for title, method in (
-            ("Reload", "reload"),
-            ("Import…", "import_file"),
-            ("Export…", "export_file"),
-        ):
-            action = button(
-                title,
-                lambda m=method: (
-                    getattr(self.hybrid_editor, m)() if self.hybrid_editor else None
-                ),
-            )
-            self.hybrid_actions.append(action)
-            save_layout.addWidget(action)
-            action.hide()
         self.draft_hint = label("")
         save_layout.addWidget(self.draft_hint, 1)
         save = button("Save to controller…", self.save_customization, True)
@@ -567,25 +552,22 @@ class Window(QMainWindow):
         )
 
     def hybrid_settings(self, layout):
-        box = card(layout, "Bluetooth Hybrid profiles")
-        box.addWidget(
-            label(
-                "Configure the three Home + Y profiles and their held Quick Layers here. Stock lighting and gamepad profiles remain in Customize. Hybrid mappings work after Studio closes."
-            )
-        )
         target = self.hybrid_target()
         state = (
-            "Normal USB is ready for Hybrid settings."
+            "Loaded settings: Bluetooth Hybrid · three profiles for Home + Y. Configure over USB; use them over Bluetooth."
+            if self.hybrid_editor and target
+            else "Normal USB is ready for Hybrid settings."
             if target
             else "Connect normally by USB to read or save Hybrid settings. Bluetooth and the receiver provide input testing; they do not provide Hybrid configuration."
         )
         if self.hybrid_editor and not self.hybrid_connected():
-            state += " Your current draft is retained. Reload after reconnecting before saving."
-        box.addWidget(label(state))
+            state += " Your draft is retained. Reconnect and review checks the saved settings before offering to save your draft."
+        layout.addWidget(label(state))
         if self.hybrid_editor:
             layout.addWidget(self.hybrid_editor, 1)
             self.hybrid_editor.show()
         else:
+            box = card(layout, "Bluetooth Hybrid profiles")
             load = button("Load Hybrid settings", self.open_hybrid, True)
             load.setEnabled(target is not None)
             box.addWidget(load)
@@ -647,27 +629,33 @@ class Window(QMainWindow):
         self.review(theme=theme)
 
     def update_draft(self):
-        for action in self.hybrid_actions:
-            action.setVisible(
-                self.current == "Hybrid Settings" and self.hybrid_editor is not None
-            )
         if self.current == "Hybrid Settings":
             page = self.hybrid_editor
+            connected = self.hybrid_connected()
+            target = self.hybrid_target()
             self.save_bar.setVisible(page is not None)
+            self.save_configuration.setText(
+                "Save to controller…" if connected else "Reconnect and review…"
+            )
             self.save_configuration.setEnabled(
                 bool(
                     page
                     and not page.worker
-                    and self.hybrid_connected()
+                    and target is not None
                     and page.dirty()
                 )
             )
             self.draft_hint.setText(
-                "Unsaved Hybrid changes"
+                (
+                    "Unsaved Hybrid changes" if connected
+                    else "Draft kept · reconnect USB to review and save" if target is None
+                    else "Draft kept · verify the new USB connection before saving"
+                )
                 if page and page.dirty()
                 else "No pending Hybrid changes"
             )
             return
+        self.save_configuration.setText("Save to controller…")
         visible = self.current == "Customize" and self.editor.raw is not None
         self.save_bar.setVisible(visible)
         self.save_configuration.setEnabled(self.has_pad() and self.editor.has_draft())

@@ -6,14 +6,11 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QGroupBox,
-    QScrollArea,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QMessageBox,
-    QPushButton,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -23,6 +20,7 @@ from . import hybrid, management
 from .hybrid_controls import ProfileEditor, assignment, stick_description
 from .hybrid_lighting import LightingEditor, THEMES
 from .widgets import ComboBox as QComboBox
+from .widgets import button, card, label
 
 
 class Work(QThread):
@@ -66,61 +64,98 @@ class HybridPage(QWidget):
         ]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        profile_box = card(layout, "Edit a Hybrid profile")
+        self.profile_card = profile_box.parentWidget()
         toolbar = QHBoxLayout()
-        layout.addLayout(toolbar)
-        toolbar.addWidget(QLabel("Editing"))
+        profile_box.addLayout(toolbar)
         self.selector = QComboBox()
+        self.selector.setObjectName("hybridEditingProfile")
         self.selector.addItems([f"Profile {i + 1}" for i in range(3)])
-        toolbar.addWidget(self.selector)
-        toolbar.addStretch()
-        toolbar.addWidget(QLabel("Start with"))
+        toolbar.addWidget(self.selector, 1)
+        self.file_actions = {}
+        for title, method in (
+            ("Reload settings", self.reload),
+            ("Import…", self.import_file),
+            ("Export…", self.export_file),
+        ):
+            action = button(title, method)
+            self.file_actions[title] = action
+            toolbar.addWidget(action)
+        self.file_actions["Reload settings"].setToolTip(
+            "Read all three saved Hybrid profiles. Unsaved drafts require confirmation before discarding."
+        )
+        self.file_actions["Import…"].setToolTip(
+            "Load three profiles from a JSON file into the draft; review and save to apply them."
+        )
+        self.file_actions["Export…"].setToolTip(
+            "Save all three Hybrid profiles, including draft edits, to a JSON file."
+        )
+        profile_box.addWidget(label(
+            "Selecting a profile here only chooses what you edit. Use the profile button on the controller to activate it.",
+            "muted",
+        ))
+        startup = QHBoxLayout()
+        profile_box.addLayout(startup)
+        startup.addWidget(QLabel("Start Hybrid with"))
         self.start = QComboBox()
         self.start.addItems([f"Profile {i + 1}" for i in range(3)])
         self.start.setCurrentIndex(self.initial)
-        toolbar.addWidget(self.start)
+        startup.addWidget(self.start)
+        startup.addWidget(label("Used next time Bluetooth Hybrid connects.", "muted"), 1)
         self.start.setToolTip(
             "Initial Hybrid profile after connecting or restarting Bluetooth. This does not change the active profile immediately."
         )
         self.start.currentIndexChanged.connect(self.initial_changed)
-        quick_bar = QHBoxLayout()
-        layout.addLayout(quick_bar)
+        self.views = QTabWidget()
+        self.views.setDocumentMode(True)
+        self.views.tabBar().setExpanding(False)
+        layout.addWidget(self.views, 1)
+        normal_body = QWidget()
+        normal_layout = QVBoxLayout(normal_body)
+        normal_layout.setContentsMargins(0, 10, 0, 0)
+        normal_box = card(normal_layout, "Normal assignments")
+        normal_box.addWidget(label("Everyday gamepad, keyboard and mouse controls for this profile.", "muted"))
+        self.editor = ProfileEditor(snapshot.schema)
+        normal_box.addWidget(self.editor)
+        self.views.addTab(normal_body, "Normal")
+        quick_body = QWidget()
+        quick_layout = QVBoxLayout(quick_body)
+        quick_layout.setContentsMargins(0, 10, 0, 0)
+        quick_box = card(quick_layout, "Quick Layer")
         self.quick_enabled = QCheckBox("Enable Quick Layer")
+        quick_box.addWidget(self.quick_enabled)
+        quick_bar = QHBoxLayout()
+        quick_box.addLayout(quick_bar)
         self.quick_hold = QComboBox()
         self.quick_hold.addItems(hybrid.BUTTONS[:22])
         self.quick_report = QCheckBox("Also send this button’s normal output")
-        quick_bar.addWidget(self.quick_enabled)
-        quick_bar.addWidget(QLabel("Hold"))
+        quick_bar.addWidget(QLabel("Hold to activate"))
         quick_bar.addWidget(self.quick_hold)
-        quick_bar.addWidget(self.quick_report)
+        quick_bar.addStretch()
+        quick_box.addWidget(self.quick_report)
         self.layer_note = QLabel(
-            "Every profile has Normal assignments and one Quick Layer. Unchanged controls inherit Normal."
+            "Hold the chosen button for these assignments; release it to return to Normal. Unchanged controls inherit Normal."
         )
         self.layer_note.setWordWrap(True)
-        layout.addWidget(self.layer_note)
-        self.views = QTabWidget()
-        layout.addWidget(self.views, 1)
-        self.editor = ProfileEditor(snapshot.schema)
+        quick_box.addWidget(self.layer_note)
+        copy = button("Use another profile for Quick Layer…", self.copy_quick)
+        quick_box.addWidget(copy)
         self.quick_editor = ProfileEditor(snapshot.schema, quick=True)
-        self.views.addTab(self.editor, "Normal")
-        self.views.addTab(self.quick_editor, "Quick Layer")
-        lighting_scroll = QScrollArea()
-        lighting_scroll.setWidgetResizable(True)
+        quick_box.addWidget(self.quick_editor)
+        self.views.addTab(quick_body, "Quick Layer")
         lighting_body = QWidget()
         lighting_layout = QVBoxLayout(lighting_body)
+        lighting_layout.setContentsMargins(0, 10, 0, 0)
+        lighting_box = card(lighting_layout, "Profile lighting")
         self.normal_lighting = LightingEditor()
-        for title, editor in (("Profile lighting", self.normal_lighting),):
-            group = QGroupBox(title)
-            box = QVBoxLayout(group)
-            box.addWidget(editor)
-            lighting_layout.addWidget(group)
-        lighting_layout.addWidget(QLabel("Quick Layers keep their profile’s lighting."))
+        lighting_box.addWidget(self.normal_lighting)
+        lighting_box.addWidget(label("Quick Layers keep their profile’s lighting.", "muted"))
         lighting_layout.addStretch()
-        lighting_scroll.setWidget(lighting_body)
-        self.views.addTab(lighting_scroll, "Lighting")
+        self.views.addTab(lighting_body, "Lighting")
         self.normal_lighting.changed.connect(self.lighting_changed)
         if snapshot.schema < 5:
             self.normal_lighting.setEnabled(False)
-            lighting_layout.insertWidget(
+            lighting_box.insertWidget(
                 0,
                 QLabel(
                     "Hybrid lighting requires alpha.8 or later. Install it, then reload Hybrid Settings."
@@ -131,9 +166,6 @@ class HybridPage(QWidget):
         self.quick_enabled.toggled.connect(self.quick_changed)
         self.quick_hold.currentIndexChanged.connect(self.quick_changed)
         self.quick_report.toggled.connect(self.quick_changed)
-        copy = QPushButton("Use another profile for Quick Layer…")
-        copy.clicked.connect(self.copy_quick)
-        self.views.setCornerWidget(copy)
         self.copy_quick_button = copy
         if snapshot.schema < 4:
             self.views.setTabEnabled(1, False)
@@ -278,7 +310,7 @@ class HybridPage(QWidget):
             == QMessageBox.Yes
         )
 
-    def work(self, fn, done):
+    def work(self, fn, done, *, read_only=False):
         if self.worker:
             return
         if self.host:
@@ -296,7 +328,9 @@ class HybridPage(QWidget):
                 self.worker = None
                 if error:
                     self.feedback.setText(
-                        "Operation failed. Reload before another save; an interrupted save may be partial."
+                        "Connection check failed. Your draft is retained; no settings were written."
+                        if read_only
+                        else "Operation failed. Reload before another save; an interrupted save may be partial."
                     )
                     QMessageBox.warning(self, "Hybrid settings", error)
                 else:
@@ -314,7 +348,9 @@ class HybridPage(QWidget):
             self.setEnabled(True)
             if worker.error:
                 self.feedback.setText(
-                    "Operation failed. Reload before another save; an interrupted multi-profile save may be partial."
+                    "Connection check failed. Your draft is retained; no settings were written."
+                    if read_only
+                    else "Operation failed. Reload before another save; an interrupted multi-profile save may be partial."
                 )
                 QMessageBox.warning(self, "Hybrid settings", worker.error)
             else:
@@ -362,9 +398,30 @@ class HybridPage(QWidget):
 
     def apply(self):
         if self.host and not self.host.hybrid_connected():
-            self.feedback.setText(
-                "Connect by normal USB and reload Hybrid settings before saving. Your draft is retained."
-            )
+            endpoint = self.host.hybrid_target()
+            if endpoint is None:
+                self.feedback.setText(
+                    "Connect by normal USB, then use Reconnect and review. Your draft is retained."
+                )
+                return
+
+            def check_connection():
+                with management.session(endpoint) as channel:
+                    current = hybrid.read(channel)
+                if not hybrid.same_settings(current, self.snapshot):
+                    raise ValueError(
+                        "The controller's firmware or saved settings changed. Your draft is kept. "
+                        "Export it before reloading to reconcile the changes. Nothing was written."
+                    )
+                return current
+
+            def reconnected(current):
+                self.endpoint = endpoint
+                self.snapshot = current
+                self.changed.emit()
+                self.apply()
+
+            self.work(check_connection, reconnected, read_only=True)
             return
         if not self.dirty():
             self.feedback.setText("No pending changes.")

@@ -429,6 +429,7 @@ static void conditional_mouse_tests(void) {
   CHECK(!HA->tx.pending_x);
 }
 static void runtime_tests(void) {
+  ha_host_cabled = 0;
   ha_host_usb = 0;
   ha_host_latch = 0;
   ha_host_ll_state = ha_host_encryption = 0;
@@ -451,6 +452,17 @@ static void runtime_tests(void) {
   ha_capture(stock, 33);
   CHECK(HA->battery == 81);
   CHECK(notifies >= 3 && first_handle == HA_PAD_HANDLE);
+  ha_host_raw = 1u << 3; /* Raw Minus / View -> HID Button 11, not Start. */
+  ha_capture(stock, 33);
+  CHECK((pad_body[14] & 12) == 4);
+  ha_host_raw = 0;
+  ha_capture(stock, 33);
+  ha_host_raw = 1u << 0; /* Raw Plus / Menu -> HID Button 12. */
+  ha_capture(stock, 33);
+  CHECK((pad_body[14] & 12) == 8);
+  ha_host_raw = 0;
+  ha_capture(stock, 33);
+  CHECK(!(pad_body[14] & 12));
   fail_report = 1;
   unsigned before_notifies = notifies;
   ha_capture(stock, 33);
@@ -565,6 +577,7 @@ static void packet(uint8_t *q, uint8_t cmd, const uint8_t *data, unsigned n) {
   q[63] = (uint8_t)(crc >> 8);
 }
 static void management_tests(void) {
+  ha_host_cabled = 1;
   uint8_t q[64], r[64], p[49] = {0};
   packet(q, 1, p, 0);
   CHECK(studio_management(q, 64, r) == 64 && r[14] == 3 && r[8] == 0);
@@ -646,6 +659,7 @@ static void management_tests(void) {
   ha_host_cabled = 1;
 }
 static void quick_layer_tests(void) {
+  ha_host_cabled = 0;
   ha_host_ll_state = 8;
   ha_host_encryption = 5;
   ha_host_usb = 0;
@@ -888,8 +902,21 @@ static void usb_profile_tests(void) {
     CHECK(ha_host_stock_bank == (rear ? 3 : 1));
     CHECK(profile_loads == before + 2 * !rear);
   }
-  ha_host_usb = 0;
+  /* During hot-plug the host is configured before stock's active flag catches
+   * up. The newly loaded wired RGB packet must not get a Hybrid overlay. */
+  ha_host_usb = ha_host_latch = 0;
   ha_host_cabled = 1;
+  ha_host_usb_state = 2;
+  ha_host_stock_slot = 0;
+  ha_init();
+  CHECK(!ha_active());
+  stock_profile_apply();
+  for (unsigned i = 0; i < sizeof(lighting_packet); i++)
+    CHECK(lighting_packet[i] == 0xa5);
+  ha_host_cabled = 0;
+  CHECK(ha_active());
+  ha_host_stock_slot = 3;
+  ha_host_uart_busy = 0;
 }
 int main(void) {
   writes = erases = fail_report = 0;

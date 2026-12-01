@@ -6,7 +6,6 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QColorDialog,
     QFormLayout,
-    QHBoxLayout,
     QLabel,
     QPushButton,
     QVBoxLayout,
@@ -15,7 +14,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QColor
 
 from . import hybrid
-from .widgets import ComboBox, SpinBox, LedRing, color_icon
+from .widgets import ComboBox, SpinBox, LedRings, color_icon
 
 THEMES = {2: "Dynamic", 3: "Hotwheel", 4: "Custom LED rings", 5: "Off"}
 
@@ -89,19 +88,9 @@ class LightingEditor(QWidget):
             )
             note.setWordWrap(True)
             layout.addWidget(note)
-            rings = QWidget()
-            row = QHBoxLayout(rings)
+            rings = LedRings([self.rgb(32 + 4 * i) for i in range(24)])
             layout.addWidget(rings)
-            for start, side in ((0, "Left"), (12, "Right")):
-                ring = LedRing(
-                    [self.rgb(32 + 4 * (start + i)) for i in range(12)], side
-                )
-                ring.colorChanged.connect(
-                    lambda index, color, start=start: self.set_rgb(
-                        32 + 4 * (start + index), color
-                    )
-                )
-                row.addWidget(ring)
+            rings.colorsChanged.connect(self.set_ring_colors)
         else:
             fields = QWidget()
             form = QFormLayout(fields)
@@ -133,4 +122,9 @@ class LightingEditor(QWidget):
 
     def speed_changed(self, value):
         self.raw[24] = value
+        self.changed.emit()
+
+    def set_ring_colors(self, colors):
+        for index, color in enumerate(colors):
+            struct.pack_into("<I", self.raw, 32 + index * 4, int(color[1:], 16))
         self.changed.emit()

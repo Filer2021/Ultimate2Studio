@@ -26,3 +26,4 @@ QLabel#liveText { color: #edf8f7; }
 QProgressBar#trigger { background: #243c46; border: 1px solid #647c86; border-radius: 3px; color: white; text-align: center; min-height: 20px; }
 QProgressBar#trigger::chunk { background: #237369; }
 QFrame#joystickCenter { border-radius: 48px; background: #283d49; border: 3px solid #536976; }
+QFrame#joystickCenter QLabel { color: #edf8f7; }
