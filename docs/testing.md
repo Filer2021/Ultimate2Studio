@@ -1,5 +1,9 @@
 # Test plan and validation record
 
+## Compatibility correction — 2026-12-02
+
+Subsequent owner testing withdraws the previous Windows acceptance. Hybrid beta.3 works on their Manjaro setup. On Windows Bluetooth it exposes wrong/overlapping gamepad controls and keyboard/mouse stop after a power cycle; Windows USB worked. iPhone gamepad input and reconnect worked in the tested game/browser; no JellyCar Worlds vibration was observed and keyboard/mouse were not established. See [the investigation record](windows-bluetooth.md). Earlier entries below are historical evidence, superseded by this report for current compatibility. Firmware bytes/provenance are unchanged.
+
 ## Studio 0.4.3 / Hybrid beta.3 stable-beta promotion
 
 On **2026-12-01**, the owner reported that their testing on **Linux and Windows** showed everything working as intended. Beta.3 is therefore promoted to the recommended stable beta. This is owner-reported physical acceptance, separate from the automated checks below; no exhaustive per-host/game or Apple qualification is implied. The compiled image, patch and source hashes are unchanged. Application SHA-256 remains `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`. Original offline provenance is retained; the catalog records acceptance separately.

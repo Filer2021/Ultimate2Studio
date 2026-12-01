@@ -4,7 +4,9 @@
 
 Configure your controller, see live input, edit RGB lighting and profiles, test vibration, and back up, install or restore firmware from one graphical interface.
 
-**Current app: Studio 0.4.3 · Recommended firmware: Hybrid 0.1.0-beta.3, stable beta.** The owner reports the Hybrid firmware working as intended on **Linux and Windows**. Studio itself currently runs on Linux, with an installer for Arch-based desktops.
+**Current app: Studio 0.4.3 · Hybrid firmware: 0.1.0-beta.3, tested on one Manjaro setup.** Studio currently runs on Linux, with an installer for Arch-based desktops.
+
+> **Compatibility correction — 2026-12-02:** Windows Bluetooth Hybrid is **not working correctly**: the gamepad is reported as a generic `045e:0b05` device with mixed/overlapping controls, and keyboard/mouse stopped after reconnecting. Windows USB gamepad operation worked. On iPhone, Hybrid gamepad input and reconnect worked in the tested game/browser; keyboard/mouse and vibration are not qualified. The earlier Linux + Windows stable-beta claim is withdrawn.
 
 [Install Studio](#install-on-linux) · [How Hybrid works](#what-is-hybrid-mode) · [Profiles and Quick Layers](#profiles-and-quick-layers) · [Recovery guide](docs/recovery.md)
 
@@ -135,7 +137,7 @@ Settings are **drafts** until you choose **Save to controller…** and confirm t
 
 ## Install firmware and keep a recovery path
 
-Studio recommends **Hybrid beta.3** as the current stable beta, based on the owner’s Linux and Windows testing. It remains a beta, with the reported test scope recorded separately from automated checks.
+**Hybrid beta.3 is a Linux-tested beta**, currently confirmed on the owner’s Manjaro setup. Windows Bluetooth Hybrid has known reported failures and is not recommended for Windows use. Test scope is recorded separately from automated checks.
 
 1. Select the correct **Wireless-controller** firmware build.
 2. Power off. Hold **LB + RB** while plugging a USB data cable directly into the PC, then release.
@@ -145,7 +147,7 @@ Studio recommends **Hybrid beta.3** as the current stable beta, based on the own
 
 Stock restoration and private backups use the same reviewed workflow. Firmware is distributed as verified **patch JSON**, not a full proprietary 8BitDo image. Stock images, calibration and pairing data stay in your private data directory.
 
-Already using beta.3 successfully? Its promotion to stable beta changes its testing/recommendation status; **the firmware bytes are unchanged and no reflash is needed**.
+Already using beta.3 successfully on Linux? This compatibility correction changes status only; **the firmware bytes are unchanged and no reflash is needed**. It does not contain a Windows fix.
 
 [Recovery guide](docs/recovery.md) · [Firmware details and limitations](controller/hybrid/alpha/README.md)
 
@@ -156,8 +158,11 @@ Studio checks for app releases at startup and offers **Settings → Update and r
 | Component | Current status |
 | --- | --- |
 | Studio desktop application | Linux; Arch-based installer available |
-| Hybrid beta.3 controller firmware | Owner-tested on **Linux and Windows** |
-| iPhone / Apple TV Hybrid use | Not yet qualified |
+| Hybrid beta.3 on Linux | Input, desktop controls and reconnect owner-tested on one Manjaro setup |
+| Hybrid beta.3 on Windows Bluetooth | **Known reported failure:** wrong/overlapping gamepad input; desktop controls fail after reconnect |
+| Windows USB gamepad use | Owner reports working |
+| iPhone Hybrid use | Gamepad input and reconnect reported working in the tested game/browser; keyboard/mouse and rumble unqualified |
+| Apple TV Hybrid use | Not yet qualified |
 | Hybrid output over USB / 2.4 GHz | Not implemented; existing gamepad modes remain |
 | Gyro-to-mouse / gyro routing in Hybrid | Not included |
 | Debian / Ubuntu packaging | Planned |

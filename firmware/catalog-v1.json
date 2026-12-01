@@ -41,16 +41,17 @@
       "patch": "firmware/releases/0.1.0-beta.3/hybrid-0.1.0-beta.3.patch.json",
       "minimum_studio": "0.4.2",
       "owner_tested_linux": true,
-      "owner_tested_windows": true,
-      "recommendation": "recommended-stable-beta",
+      "owner_tested_windows": false,
+      "recommendation": "linux-tested-beta",
       "owner_acceptance": {
-        "date": "2026-12-01",
+        "date": "2026-12-02",
         "platforms": [
-          "Linux",
-          "Windows"
+          "Linux"
         ],
-        "scope": "Owner reports Hybrid beta.3 working as intended on Linux and Windows. Recommendation promotion preserves the tested firmware image; this is owner-reported hardware acceptance."
-      }
+        "scope": "Correction to the initial acceptance: Linux Hybrid works on the owner\u2019s Manjaro setup. Windows USB works, but Bluetooth Hybrid has incorrect/overlapping gamepad inputs and keyboard/mouse stop after reconnect. iPhone Hybrid gamepad input and reconnect work in the tested game and browser; no vibration observed in JellyCar Worlds. This does not qualify iPhone keyboard/mouse or rumble."
+      },
+      "status_revision": 2,
+      "compatibility_note": "Linux: owner-tested on one Manjaro setup. Windows Bluetooth Hybrid: incorrect gamepad inputs and reconnect failures reported. iPhone: gamepad input/reconnect reported working; keyboard/mouse and rumble unqualified."
     },
     {
       "version": "0.1.0-beta.2",
