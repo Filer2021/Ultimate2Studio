@@ -539,3 +539,45 @@ def test_deleting_unsaved_new_profile_cancels_creation(connection):
     assert editor.has_draft()
     editor.delete(ui)
     assert not editor.has_draft() and editor.encoded()[1] == []
+
+
+@pytest.mark.parametrize('available', [False, True])
+def test_denied_raw_motor_access_uses_ff_only_before_any_report(monkeypatch, available):
+    import os
+    endpoint = d.Endpoint(0x0B05, 'bt', 'bt', '', '/test/gamepad', 'bluetooth', '8BitDo Hybrid', 0x045E)
+    monkeypatch.setattr(d, 'enumerate_usb', lambda: (endpoint,))
+    monkeypatch.setattr(d, 'dinput_rumble_path', lambda _: None)
+    monkeypatch.setattr(d, 'hybrid_rumble_path', lambda _: '/test/hidraw')
+    monkeypatch.setattr(os, 'open', lambda *a: (_ for _ in ()).throw(PermissionError('denied')))
+    monkeypatch.setattr(os, 'write', lambda *a: pytest.fail('raw output sent'))
+    monkeypatch.setattr(d, '_force_feedback_supported', lambda _: available)
+    called = []
+    monkeypatch.setattr(d, '_test_force_feedback', lambda *a: called.append(a))
+    if available:
+        d.test_rumble(endpoint, 'both')
+        assert called == [(endpoint, 'both')]
+    else:
+        with pytest.raises(d.RumbleAccessDenied, match='install-device-rules'):
+            d.test_rumble(endpoint, 'both')
+        assert not called
+
+
+def test_partial_raw_motor_write_never_starts_another_backend(monkeypatch):
+    import os
+    endpoint = d.Endpoint(0x0B05, 'bt', 'bt', '', '/test/gamepad', 'bluetooth', '8BitDo Hybrid', 0x045E)
+    monkeypatch.setattr(d, 'enumerate_usb', lambda: (endpoint,))
+    monkeypatch.setattr(d, 'dinput_rumble_path', lambda _: None)
+    monkeypatch.setattr(d, 'hybrid_rumble_path', lambda _: '/test/hidraw')
+    monkeypatch.setattr(os, 'open', lambda *a: 777)
+    monkeypatch.setattr(os, 'close', lambda *a: None)
+    monkeypatch.setattr(d, '_force_feedback_supported', lambda _: pytest.fail('FF attempted after raw output'))
+    packets = []
+    def write(fd, data):
+        packets.append(data)
+        if len(packets) == 1:
+            raise PermissionError('write denied after opening')
+        return len(data)
+    monkeypatch.setattr(os, 'write', write)
+    with pytest.raises(PermissionError):
+        d.test_rumble(endpoint, 'both')
+    assert len(packets) == 2 and packets[-1][4:6] == bytes(2)

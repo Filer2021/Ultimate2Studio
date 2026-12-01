@@ -42,7 +42,6 @@ from . import (
     guide,
     local_firmware,
     management,
-    hybrid,
     published_firmware,
 )
 from .editor import Editor
@@ -524,6 +523,8 @@ class Window(QMainWindow):
         )
 
     def customize(self, l):
+        from .shared_tuning import NOTICE
+        l.addWidget(label(NOTICE, "muted"))
         self.editor.controls(self, l)
         tabs = QTabBar()
         tabs.setObjectName("customizeTabs")
@@ -595,8 +596,8 @@ class Window(QMainWindow):
             return
 
         def read(log):
-            with management.session(endpoint) as channel:
-                return hybrid.read(channel)
+            from .shared_tuning import read
+            return read(endpoint)
 
         def loaded(snapshot):
             from .hybrid_page import HybridPage
@@ -741,6 +742,12 @@ class Window(QMainWindow):
             def saved(result):
                 record, actual_theme, warning = result
                 self.editor.load((record, actual_theme))
+                page = self.hybrid_editor
+                if page and page.snapshot.onboard == raw and not page.tuning.has_draft():
+                    from dataclasses import replace
+                    page.snapshot = replace(page.snapshot, onboard=record, onboard_theme=actual_theme)
+                    page.tuning.load((record, actual_theme))
+                    page.draw_tuning()
                 self.log(
                     warning
                     or (

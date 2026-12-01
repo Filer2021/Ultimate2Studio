@@ -323,7 +323,7 @@ class ProfileEditor(QWidget):
 
     def includes(self, row):
         if self.section == "buttons":
-            return row < 22 and row not in (6, 7)
+            return row < 22
         if self.section == "sticks":
             return row >= 22
         if self.section == "triggers":

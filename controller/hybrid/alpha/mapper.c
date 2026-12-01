@@ -1,6 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 #include "alpha.h"
 #ifdef HOST_TEST
+int ha_compare(const void *p, const void *q, unsigned n) {
+  const uint8_t *a = p, *b = q;
+  for (unsigned i = 0; i < n; i++)
+    if (a[i] != b[i]) return (int)a[i] - b[i];
+  return 0;
+}
 void ha_zero(void *p, unsigned n) {
   for (unsigned i = 0; i < n; i++)
     ((uint8_t *)p)[i] = 0;
@@ -210,12 +216,6 @@ void ha_step(ha_state *s, const ha_profile *p, uint8_t profile, uint32_t held,
     for (unsigned i = 2; i < 8; i++)
       o->keyboard[i] = 1; /* Defined HID ErrorRollOver, no overrun. */
 }
-static int diff(const uint8_t *a, const uint8_t *b, unsigned n) {
-  for (unsigned i = 0; i < n; i++)
-    if (a[i] != b[i])
-      return 1;
-  return 0;
-}
 static int8_t clamp(int16_t v) {
   return v > 127 ? 127 : v < -127 ? -127 : (int8_t)v;
 }
@@ -246,7 +246,7 @@ void ha_transmit(ha_tx *t, const ha_output *o, uint8_t available,
     return;
   }
   if ((available & 1) &&
-      (!(t->valid & 1) || diff(t->keyboard, o->keyboard, 8)) &&
+      (!(t->valid & 1) || ha_compare(t->keyboard, o->keyboard, 8)) &&
       !notify(ctx, 6, o->keyboard, 8)) {
     ha_copy(t->keyboard, o->keyboard, 8);
     t->valid |= 1;
@@ -269,8 +269,7 @@ uint32_t ha_physical(uint32_t raw, const uint8_t axes[4], const uint8_t tr[2]) {
                                   0,  27, 17, 9, 8,  7,  6,  25, 26, 21, 30};
   uint32_t held = 0;
   for (unsigned i = 0; i < 22; i++)
-    if (raw & (1u << bit[i]))
-      held |= 1u << i;
+    held |= ((raw >> bit[i]) & 1u) << i;
   if (tr[0] > 127)
     held |= 1u << 6;
   if (tr[1] > 127)

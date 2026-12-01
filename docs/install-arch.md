@@ -19,20 +19,18 @@ mkdir -p ~/Applications
 cd ~/Applications
 git clone --recurse-submodules https://github.com/Filer2021/Ultimate2Studio.git
 cd Ultimate2Studio
-./scripts/setup --arch
+./scripts/install --arch
 ```
 
-The clone includes the exact upstream controller/configurator dependencies. Setup creates `.venv`; it does not flash or reconfigure your controller. An Internet connection is needed for initial setup. You do not need a firmware compiler to use published builds.
+The clone includes the exact upstream controller/configurator dependencies. The installer creates `.venv`, installs the current device rules using sudo, and adds the application launcher. It does not flash or reconfigure your controller. An Internet connection is needed for initial setup. You do not need a firmware compiler to use published builds.
 
-## 3. Allow device access and add the launcher
+## 3. Reconnect and launch
 
 ```sh
-sudo ./scripts/install-device-rules
-./scripts/install-launcher
 ./run-studio
 ```
 
-The only privileged step installs scoped udev rules for this controller/receiver and reloads the rules. **Unplug and reconnect both the controller and receiver afterwards.** Run Studio as your normal logged-in desktop user. Do not add yourself to the broad `input` group, change all `/dev/input` permissions, or run the app as root.
+The installer’s only privileged step installs scoped udev rules for this controller/receiver and the Hybrid Bluetooth gamepad identity, then reloads the rules. Re-running the installer during an app update also updates these rules; there is no separate permission setup step for new installations. **Unplug and reconnect both the controller and receiver afterwards.** Run Studio as your normal logged-in desktop user. Do not add yourself to the broad `input` group, change all `/dev/input` permissions, or run the app as root.
 
 The app appears as **Ultimate 2 Studio** in KDE's application menu. The launcher points to this directory, so keep it in place or rerun the launcher script after moving it. The generic gamepad icon is intentional. Bluetooth input also depends on the desktop's normal Bluetooth pairing setup.
 
@@ -64,7 +62,7 @@ Close Studio, then:
 ```sh
 cd ~/Applications/Ultimate2Studio
 git pull --ff-only
-./scripts/setup --arch
+./scripts/install --arch
 ./run-studio
 ```
 
@@ -72,16 +70,19 @@ New firmware versions use the GitHub refresh button; they do not require an app 
 
 Data defaults to `~/.local/share/ultimate2-studio` (or `$XDG_DATA_HOME/ultimate2-studio`): private full-flash backups, Hybrid JSON backups, downloaded official files and firmware caches. Appearance is stored in the normal Qt user configuration. Never post controller dumps, pairing data or private backups on GitHub. Deleting/updating the checkout does not delete these private files.
 
+Hybrid keyboard, mouse, gamepad mappings, saved tuning and lighting run on the controller. They do not require Studio, a background service or these Linux permissions on the host. Host HID support and game / browser mappings still determine compatibility; Windows and Apple qualification is pending. The device rule enables Studio’s raw-device configuration and motor tests on Linux. It does not change the firmware or install a gamepad driver.
+
 ## Troubleshooting
 
 - **No settings access:** use normal USB or receiver XInput, install the rules and reconnect the hardware. Close another configurator if it holds the device. USB DInput and Bluetooth may provide live inputs without stock settings access.
 - **No Hybrid gamepad input:** start Bluetooth with Home + Y, check pairing, then inspect the Controller page. Old alpha.1/.2 pairings may need to be forgotten and paired again; current alpha.3/.4/.5 share the fixed identity. Do not erase unrelated Bluetooth slots.
+- **Vibration reports permission denied:** update the checkout and rerun `./scripts/install --arch`, then disconnect/reconnect Bluetooth (or unplug/replug USB). This installs the rule for the Elite-compatible Hybrid identity as well. An existing checkout can also use `sudo ./scripts/install-device-rules` directly. Studio falls back to Linux force feedback when it is available and raw access is denied before any motor output.
 - **Qt cannot load a platform plugin:** run from the desktop session, not a root shell; check that the full system update finished. Avoid setting custom `QT_PLUGIN_PATH` from another app. The terminal error helps identify a missing system dependency.
 - **After an Arch Python version upgrade:** recreate the environment, not your controller data:
 
   ```sh
   mv .venv .venv.before-python-update
-  ./scripts/setup --arch
+  ./scripts/install --arch
   ```
 
   Confirm the app works, then remove the old environment if desired. User backups live elsewhere.

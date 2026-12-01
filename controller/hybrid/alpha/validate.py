@@ -1,6 +1,7 @@
 """Independent checks using Studio's installation validator. Offline only."""
 
 import re
+import hashlib
 import struct
 import subprocess
 import sys
@@ -95,6 +96,15 @@ def validate(root, source, stock_path, patch_path, compiler):
     from studio import firmware as fw
 
     stock = fw.boot.load_stock_image(stock_path)
+    # Independently pin each reused routine, rather than trusting an imported
+    # symbol's name: Windows read -> 0x7a000, byte memcmp, SDK motor gain lookup.
+    for start, end, digest in (
+        (0xE838, 0xE858, "980b821a36c02817f44ad9e935e1100735e876c192998209ef71637acb7acfa3"),
+        (0x13578, 0x135A8, "ba8ca28f4b2ff04afc430508ff0355b23360a02bc5bb0bf515d48183b42e4299"),
+        (0x14488, 0x144B0, "a068e0df8b2cb1cc71a57fd1835a8bd84de6b8bf19bd146bf8a2f401bac89c7a"),
+    ):
+        if hashlib.sha256(stock[start - 0x5000:end - 0x5000]).hexdigest() != digest:
+            raise ValueError("Shared-tuning stock ABI does not match the reviewed body.")
     # The real stock link-state accessor, not the unrelated flags byte used
     # in alpha.1. Bind the direct read to this exact baseline implementation.
     if stock[0x15744 - 0x5000 : 0x1574A - 0x5000] != bytes.fromhex(
@@ -147,6 +157,7 @@ def validate(root, source, stock_path, patch_path, compiler):
         "usb_profile_gates_resolved": True,
         "physical_transport_accessor_preserved": True,
         "lighting_packet_gate_resolved": True,
+        "shared_tuning_stock_abi_verified": True,
         "supervisor_stack_bytes": 1568,
         "single_frame_limit": 600,
         "hardware_tested": False,

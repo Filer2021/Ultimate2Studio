@@ -17,11 +17,27 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import hybrid, management
+from . import hybrid, management, shared_tuning
 from .hybrid_controls import ProfileEditor, assignment, stick_description
 from .hybrid_lighting import LightingEditor, THEMES
 from .widgets import ComboBox as QComboBox
 from .widgets import button, card, label
+
+
+class FeatureStack(QStackedWidget):
+    """Hidden mapping forms must not force wider hardware-tuning pages."""
+
+    def __init__(self):
+        super().__init__()
+        self.currentChanged.connect(lambda _: self.updateGeometry())
+
+    def minimumSizeHint(self):
+        current = self.currentWidget()
+        return current.minimumSizeHint() if current else super().minimumSizeHint()
+
+    def sizeHint(self):
+        current = self.currentWidget()
+        return current.sizeHint() if current else super().sizeHint()
 
 
 class Work(QThread):
@@ -50,6 +66,10 @@ class HybridPage(QWidget):
         self.worker = None
         self.slot = 0
         self.snapshot = snapshot
+        self.tuning = shared_tuning.SharedEditor()
+        if snapshot.onboard is not None:
+            self.tuning.load((snapshot.onboard, snapshot.onboard_theme))
+        self.tuning.draft_feedback = self.draft_changed
         self.profiles = [bytearray(p) for p in snapshot.profiles]
         self.initial = snapshot.initial
         self.quick_profiles = [
@@ -91,14 +111,23 @@ class HybridPage(QWidget):
         self.file_actions["Export…"].setToolTip(
             "Save all three Hybrid profiles, including draft edits, to a JSON file."
         )
-        profile_box.addWidget(label(
-            "Selecting a profile here only chooses what you edit. Use the profile button on the controller to activate it.",
-            "muted",
-        ))
+        profile_box.addWidget(
+            label(
+                "Selecting a profile here only chooses what you edit. Use the profile button on the controller to activate it.",
+                "muted",
+            )
+        )
         self.features = QTabBar()
         self.features.setObjectName("hybridFeatures")
         self.features.setExpanding(False)
-        for title in ("Lighting", "Buttons && keys", "Sticks", "Mouse", "Triggers", "Motion / vibration", "Profiles"):
+        for title in (
+            "Lighting",
+            "Buttons && keys",
+            "Sticks / triggers",
+            "Mouse",
+            "Motion / vibration",
+            "Profiles",
+        ):
             self.features.addTab(title)
         layout.addWidget(self.features)
         self.layers = QTabBar()
@@ -107,7 +136,7 @@ class HybridPage(QWidget):
         self.layers.addTab("Normal")
         self.layers.addTab("While holding…")
         layout.addWidget(self.layers)
-        self.bodies = QStackedWidget()
+        self.bodies = FeatureStack()
         layout.addWidget(self.bodies, 1)
 
         lighting_body = QWidget()
@@ -116,13 +145,20 @@ class HybridPage(QWidget):
         lighting_box = card(lighting_layout, "Profile lighting")
         self.normal_lighting = LightingEditor()
         lighting_box.addWidget(self.normal_lighting)
-        lighting_box.addWidget(label("Lighting is shared by Normal and the held layer.", "muted"))
+        lighting_box.addWidget(
+            label("Lighting is shared by Normal and the held layer.", "muted")
+        )
         lighting_layout.addStretch()
         self.bodies.addWidget(lighting_body)
         self.normal_lighting.changed.connect(self.lighting_changed)
         if snapshot.schema < 5:
             self.normal_lighting.setEnabled(False)
-            lighting_box.insertWidget(0, label("Hybrid lighting requires alpha.8 or later. Install it, then reload Hybrid Settings."))
+            lighting_box.insertWidget(
+                0,
+                label(
+                    "Hybrid lighting requires alpha.8 or later. Install it, then reload Hybrid Settings."
+                ),
+            )
 
         mapping_body = QWidget()
         mapping_layout = QVBoxLayout(mapping_body)
@@ -180,18 +216,31 @@ class HybridPage(QWidget):
         motion_layout = QVBoxLayout(motion_body)
         motion_layout.setContentsMargins(0, 0, 0, 0)
         motion_box = card(motion_layout, "Hybrid motion and vibration")
-        motion_box.addWidget(label(
-            "Game vibration works in Hybrid. Use Controller to test the left motor, right motor or both."
-        ))
+        motion_box.addWidget(
+            label(
+                "Game vibration works in Hybrid. Use Controller to test the left motor, right motor or both."
+            )
+        )
         if self.host:
-            motion_box.addWidget(button("Open Controller motor tests", lambda: self.host.go("Controller")))
-        motion_box.addWidget(label(
-            "The installed Hybrid firmware does not yet store independent motor strengths, "
-            "trigger vibration ranges or gyro-to-stick/mouse settings. Customize edits the "
-            "separate USB / receiver profiles. Those settings are not Hybrid settings.", "muted"
-        ))
+            motion_box.addWidget(
+                button(
+                    "Open Controller motor tests", lambda: self.host.go("Controller")
+                )
+            )
+        self.motion_tuning = QVBoxLayout()
+        motion_layout.addLayout(self.motion_tuning)
         motion_layout.addStretch()
         self.bodies.addWidget(motion_body)
+        tuning_body = QWidget()
+        tuning_layout = QVBoxLayout(tuning_body)
+        tuning_layout.setContentsMargins(0, 0, 0, 0)
+        self.stick_tuning = QVBoxLayout()
+        tuning_layout.addLayout(self.stick_tuning)
+        tuning_layout.addWidget(
+            button("Edit stick direction key assignments…", self.stick_assignments)
+        )
+        tuning_layout.addStretch()
+        self.bodies.addWidget(tuning_body)
         profiles_body = QWidget()
         profiles_layout = QVBoxLayout(profiles_body)
         profiles_layout.setContentsMargins(0, 0, 0, 0)
@@ -204,10 +253,22 @@ class HybridPage(QWidget):
         self.start.setCurrentIndex(self.initial)
         startup.addWidget(self.start)
         startup.addStretch()
-        self.start.setToolTip("Initial Hybrid profile after connecting or restarting Bluetooth; does not change the active profile immediately.")
+        self.start.setToolTip(
+            "Initial Hybrid profile after connecting or restarting Bluetooth; does not change the active profile immediately."
+        )
         self.start.currentIndexChanged.connect(self.initial_changed)
-        profiles_box.addWidget(label("Used next time Bluetooth Hybrid connects. Cycle profiles with the controller's profile button.", "muted"))
-        profiles_box.addWidget(label("Each profile has Normal assignments and one held Quick Layer. Import and Export at the top include all three profiles and draft edits.", "muted"))
+        profiles_box.addWidget(
+            label(
+                "Used next time Bluetooth Hybrid connects. Cycle profiles with the controller's profile button.",
+                "muted",
+            )
+        )
+        profiles_box.addWidget(
+            label(
+                "Each profile has Normal assignments and one held Quick Layer. Import and Export at the top include all three profiles and draft edits.",
+                "muted",
+            )
+        )
         profiles_box.addWidget(copy)
         profiles_layout.addStretch()
         self.bodies.addWidget(profiles_body)
@@ -224,29 +285,83 @@ class HybridPage(QWidget):
         self.feature_changed(0)
 
     def feature_changed(self, index):
-        sections = {1: "buttons", 2: "sticks", 3: "mouse", 4: "triggers"}
+        sections = {1: "buttons", 3: "mouse"}
         mapping = index in sections
         self.layers.setVisible(mapping)
-        self.bodies.setCurrentIndex(1 if mapping else {0: 0, 5: 2, 6: 3}[index])
+        self.bodies.setCurrentIndex(1 if mapping else {0: 0, 2: 3, 4: 2, 5: 4}[index])
         if mapping:
             self.editor.set_section(sections[index])
             self.quick_editor.set_section(sections[index])
-            self.mapping_title.setText(("Held layer · " if self.views.currentIndex() else "Normal · ") + self.features.tabText(index).replace("&&", "&"))
-            self.mapping_note.setText({
-                1: "Choose a button, then assign a gamepad output, keyboard key or mouse button.",
-                2: "Map stick directions to digital outputs. The existing firmware passes analog stick values through; independent Hybrid input ranges are not available yet.",
-                3: "Choose gamepad or mouse behavior, pointer speed and mouse deadzone for each stick.",
-                4: "Remap LT and RT. Digital assignments use half-travel activation; independent Hybrid analog trigger ranges are not available yet.",
-            }[index])
+            self.mapping_title.setText(
+                ("Held layer · " if self.views.currentIndex() else "Normal · ")
+                + self.features.tabText(index).replace("&&", "&")
+            )
+            self.mapping_note.setText(
+                {
+                    1: "Choose a button, then assign a gamepad output, keyboard key or mouse button.",
+                    3: "Choose gamepad or mouse behavior, pointer speed and mouse deadzone for each stick.",
+                }[index]
+            )
         self.quick_panel.setVisible(mapping and self.views.currentIndex() == 1)
+
+    def stick_assignments(self):
+        self.layers.show()
+        self.bodies.setCurrentIndex(1)
+        for editor in (self.editor, self.quick_editor):
+            editor.set_section("sticks")
+        self.mapping_title.setText("Stick direction assignments")
+        self.mapping_note.setText(
+            "Optional digital outputs for stick directions. Hardware ranges are shared; these assignments belong only to Hybrid."
+        )
+        self.quick_panel.setVisible(self.views.currentIndex() == 1)
+
+    def render(self):
+        """Editor adapter: rebuild tuning cards after creating/enabling a slot."""
+        self.draw_tuning()
+        self.draft_changed()
+
+    def draw_tuning(self):
+        self.tuning.slot = self.slot
+        for layout, section in (
+            (self.stick_tuning, "Joysticks and Triggers"),
+            (self.motion_tuning, "Motion and Vibration"),
+        ):
+            while layout.count():
+                item = layout.takeAt(0)
+                if item.widget():
+                    item.widget().deleteLater()
+                elif item.layout():
+                    self.clear_layout(item.layout())
+            layout.addWidget(label(shared_tuning.NOTICE, "muted"))
+            if self.tuning.raw is None:
+                layout.addWidget(
+                    label(
+                        "Shared tuning requires Hybrid beta.2 or later. Install it and reload settings to edit here. Gyro routing is not included."
+                    )
+                )
+            else:
+                self.tuning.draw(self, section, layout)
+
+    @staticmethod
+    def clear_layout(layout):
+        while layout.count():
+            item = layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+            elif item.layout():
+                HybridPage.clear_layout(item.layout())
 
     def layer_changed(self, index):
         self.layers.setCurrentIndex(index)
-        self.feature_changed(self.features.currentIndex())
+        if self.features.currentIndex() == 2 and self.bodies.currentIndex() == 1:
+            self.stick_assignments()
+        else:
+            self.feature_changed(self.features.currentIndex())
 
     def dirty(self):
         return (
-            tuple(bytes(p) for p in self.profiles) != self.snapshot.profiles
+            self.tuning.has_draft()
+            or tuple(bytes(p) for p in self.profiles) != self.snapshot.profiles
             or self.initial != self.snapshot.initial
             or tuple(bytes(p) for p in self.quick_profiles)
             != (
@@ -270,6 +385,7 @@ class HybridPage(QWidget):
         self.draw()
 
     def draw(self):
+        self.draw_tuning()
         self.normal_lighting.load(self.lighting[self.slot])
         self.editor.load(self.profiles[self.slot])
         self.quick_editor.load(
@@ -421,6 +537,10 @@ class HybridPage(QWidget):
 
     def loaded(self, snapshot):
         self.snapshot = snapshot
+        self.tuning = shared_tuning.SharedEditor()
+        self.tuning.draft_feedback = self.draft_changed
+        if snapshot.onboard is not None:
+            self.tuning.load((snapshot.onboard, snapshot.onboard_theme))
         self.profiles = [bytearray(p) for p in snapshot.profiles]
         self.initial = snapshot.initial
         self.quick_profiles = [
@@ -450,8 +570,7 @@ class HybridPage(QWidget):
             return
 
         def read():
-            with management.session(self.endpoint) as channel:
-                return hybrid.read(channel)
+            return shared_tuning.read(self.endpoint)
 
         self.work(read, self.loaded)
 
@@ -465,9 +584,10 @@ class HybridPage(QWidget):
                 return
 
             def check_connection():
-                with management.session(endpoint) as channel:
-                    current = hybrid.read(channel)
-                if not hybrid.same_settings(current, self.snapshot):
+                current = shared_tuning.read(endpoint)
+                if not hybrid.same_settings(
+                    current, self.snapshot
+                ) or not shared_tuning.same_onboard(current, self.snapshot):
                     raise ValueError(
                         "The controller's firmware or saved settings changed. Your draft is kept. "
                         "Export it before reloading to reconcile the changes. Nothing was written."
@@ -486,13 +606,18 @@ class HybridPage(QWidget):
             self.feedback.setText("No pending changes.")
             return
         try:
+            wanted, tuning_changes = (
+                self.tuning.encoded() if self.tuning.raw else (None, [])
+            )
+            if not tuning_changes:
+                wanted = None
             profiles = tuple(
                 hybrid.validate_profile(p, self.snapshot.schema) for p in self.profiles
             )
             quick = tuple(
                 hybrid.validate_profile(p, 4, quick=True) for p in self.quick_profiles
             )
-        except ValueError as exc:
+        except (ValueError, TypeError, KeyError, OverflowError) as exc:
             QMessageBox.warning(self, "Invalid Hybrid profile", str(exc))
             return
         changed = [
@@ -512,6 +637,11 @@ class HybridPage(QWidget):
             )
         ]
         details = []
+        if tuning_changes:
+            details.append(
+                "SHARED TUNING: affects matching onboard / Hybrid profiles, Normal and Quick Layer."
+            )
+            details.extend(self.tuning.review_changes(tuning_changes).splitlines())
         if self.snapshot.schema >= 5:
             for index, raw in enumerate(self.lighting):
                 if bytes(raw) != self.snapshot.lighting[index]:
@@ -570,25 +700,30 @@ class HybridPage(QWidget):
             return
 
         def save():
-            with management.session(self.endpoint) as channel:
-                return hybrid.write(
-                    channel,
-                    self.snapshot,
-                    profiles,
-                    self.initial,
-                    quick,
-                    self.quick_activation,
-                    self.lighting if self.snapshot.schema >= 5 else None,
-                )
+            return shared_tuning.save(
+                self.endpoint,
+                self.snapshot,
+                profiles,
+                self.initial,
+                quick,
+                self.quick_activation,
+                self.lighting if self.snapshot.schema >= 5 else None,
+                wanted,
+            )
+
+        def saved(result):
+            if self.host and result.onboard is not None:
+                native = self.host.editor
+                if native.raw == self.snapshot.onboard and not native.has_draft():
+                    native.load((result.onboard, result.onboard_theme))
+            self.loaded(result)
+            self.feedback.setText(
+                "Hybrid settings saved and read back. Shared tuning also applies to the matching onboard profiles. Reconnect with Bluetooth Home + Y to test."
+            )
 
         self.work(
             save,
-            lambda result: (
-                self.loaded(result),
-                self.feedback.setText(
-                    "Hybrid settings saved and read back. Reconnect with Bluetooth Home + Y to test."
-                ),
-            ),
+            saved,
         )
 
     def export_file(self):
@@ -597,16 +732,19 @@ class HybridPage(QWidget):
         )
         if path:
             try:
+                document = hybrid.export(
+                    self.snapshot,
+                    self.profiles,
+                    self.initial,
+                    self.quick_profiles,
+                    self.quick_activation,
+                    self.lighting if self.snapshot.schema >= 5 else None,
+                )
+                if self.tuning.raw is not None:
+                    document["shared_onboard_tuning"] = self.tuning.export_tuning()
                 Path(path).write_text(
                     json.dumps(
-                        hybrid.export(
-                            self.snapshot,
-                            self.profiles,
-                            self.initial,
-                            self.quick_profiles,
-                            self.quick_activation,
-                            self.lighting if self.snapshot.schema >= 5 else None,
-                        ),
+                        document,
                         indent=2,
                     )
                     + "\n"
@@ -632,6 +770,8 @@ class HybridPage(QWidget):
                     or any(p != hybrid.inherited_profile() for p in quick)
                 ):
                     raise ValueError("Quick Layers require Hybrid alpha.5 or later.")
+                if "shared_onboard_tuning" in document:
+                    self.tuning.import_tuning(document["shared_onboard_tuning"])
                 self.profiles = [bytearray(p) for p in profiles]
                 self.quick_profiles = [bytearray(p) for p in quick]
                 self.quick_activation = list(activation)

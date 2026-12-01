@@ -68,6 +68,7 @@ typedef struct {
   uint8_t quick_activation, quick_blocked, quick_dirty;
   uint8_t rumble_left, rumble_right;
   uint8_t light_bank, light_applied, light_theme, light_current;
+  uint8_t shared_loaded;
   ha_profile profile;
   /* USB staging and Bluetooth Quick Layer are mutually exclusive. */
   union {
@@ -92,6 +93,9 @@ int ha_quick_valid(const ha_profile *);
 int ha_light_valid(const ha_profile *);
 void ha_lighting_loop(void);
 int ha_active(void);
+uint8_t ha_native_transport(void);
+int ha_compare(const void *, const void *, unsigned);
+void ha_apply_shared(void);
 void ha_profile_packet(uint8_t, uint8_t *, uint16_t, void *, uint16_t);
 void ha_effective(ha_profile *, const ha_profile *, const ha_profile *, uint8_t,
                   uint8_t);

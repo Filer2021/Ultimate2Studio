@@ -7,6 +7,27 @@ extern void stock_uart_command(uint8_t, const uint8_t *, uint16_t, void *,
                                uint16_t);
 extern void stock_noop(void);
 extern uint8_t stock_profile_led_slot(void);
+extern void stock_windows_read(void *, unsigned);
+#ifdef HOST_TEST
+extern uint8_t ha_host_shared_record[1592], ha_host_shared_runtime[344];
+#define SHARED_RECORD ha_host_shared_record
+#define SHARED_RUNTIME ha_host_shared_runtime
+#else
+#define SHARED_RECORD ((uint8_t *)0x008466ccu)
+#define SHARED_RUNTIME ((uint32_t *)0x0084722cu)
+#endif
+void ha_apply_shared(void) {
+  stock_windows_read(SHARED_RECORD, 1592);
+  /* Select the matching native profile in RAM only. Never commit this slot.
+   * The original stock routine loads its ranges, flags and motor settings. */
+  ((uint32_t *)SHARED_RECORD)[4] = 3u | ((uint32_t)HA->active << 16);
+  HA->shared_loaded = 1;
+  stock_profile_apply();
+  /* Hybrid uses RAW buttons and its own mapper; native maps/macros must not
+   * contribute extra gamepad inputs. Both flags are restored by USB reload. */
+  ((uint32_t *)SHARED_RUNTIME)[0] = 0;
+  ((uint32_t *)SHARED_RUNTIME)[32] = 0;
+}
 #ifdef HOST_TEST
 extern uint8_t ha_host_uart_busy;
 #define UART_BUSY ha_host_uart_busy
@@ -34,14 +55,15 @@ int ha_light_valid(const ha_profile *profile) {
       words[0] != FLAG || words[3] != FLAG || words[7] != FLAG)
     return 0;
   for (unsigned i = 0; i < 32; i++)
-    if (i != 0 && i != 3 && i != 6 && i != 7 && p[i * 4 + 3])
+    if (((0xffffff36u >> i) & 1u) && p[i * 4 + 3])
       return 0;
   return 1;
 }
 static void factory_dynamic(uint8_t *rgb) {
   /* The peer's disabled-flag fallback uses its persistent user palette, which
    * can differ from factory teal/pink. Always provide explicit factory RGB. */
-  static const uint32_t colors[] = {FLAG, 0x260032, 0x084e50};
+  static const uint32_t colors[] __attribute__((section(".cave_elite.shared_data"))) =
+      {FLAG, 0x260032, 0x084e50};
   ha_copy(rgb, colors, sizeof(colors));
 }
 static void overlay(uint8_t *rgb) {
@@ -69,6 +91,7 @@ void ha_profile_packet(uint8_t cmd, uint8_t *p, uint16_t n, void *callback,
     factory_dynamic(p + 36);
   }
   if (HA->magic == HA_INIT_MAGIC && ha_active()) {
+    *(light_word *)(p + 24) = 0; /* Do not inherit native gyro-to-stick routing. */
     overlay(p + 36);
     HA->light_applied = 128 + HA->light_bank;
   }
@@ -89,7 +112,7 @@ void ha_lighting_loop(void) {
     return;
   }
   if (HA->light_applied != 128 + HA->light_bank)
-    stock_profile_apply();
+    ha_apply_shared();
   else {
     uint8_t theme = HA->light_theme;
     if (!theme)

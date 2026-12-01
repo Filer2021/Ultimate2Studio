@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Install/update Studio, including the controller permissions, as a normal user.
+set -eu
+cd "$(dirname "$0")/.."
+case "${1:-}" in
+  --help|-h) echo 'Usage: ./scripts/install [--arch]'; exit 0 ;;
+  ''|--arch) ;;
+  *) echo "Unknown option: $1" >&2; exit 2 ;;
+esac
+if [[ $# -gt 1 ]]; then echo 'Too many arguments' >&2; exit 2; fi
+if [[ $EUID -eq 0 ]]; then echo 'Run this installer as your normal desktop user; only the device rule uses sudo.' >&2; exit 1; fi
+./scripts/setup "$@"
+sudo ./scripts/install-device-rules
+./scripts/install-launcher
+echo 'Studio is installed. Reconnect your controller / receiver, then launch Ultimate 2 Studio from your application menu.'

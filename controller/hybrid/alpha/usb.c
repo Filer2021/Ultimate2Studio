@@ -31,8 +31,13 @@ extern uint16_t ha_host_stock_bank;
  * the real transport accessor intact for BLE startup, pairing and USB detach.
  * This fits the unused tail of the existing Elite code cave, without new RAM.
  */
-__attribute__((section(".cave_elite.usb"))) uint8_t ha_profile_transport(void) {
+__attribute__((section(".cave_elite.usb"))) uint8_t ha_native_transport(void) {
   return CONNECTED && USB_STATE == 2u ? 1u : stock_is_non_ble();
+}
+uint8_t ha_profile_transport(void) {
+  if (HA->magic == HA_INIT_MAGIC && HA->shared_loaded && ha_active())
+    return 1;
+  return ha_native_transport();
 }
 int studio_usb_out(const uint8_t *p, uint32_t n) {
   if (n < 4 || p[0] != 0x81 || p[1] != 'U' || p[2] != '2' || p[3] != 'S')
@@ -79,8 +84,12 @@ void ha_usb_detached(void) {
    * The real transport accessor still governs wireless/charging-only use.
    * This runs in the main loop, not IRQ, and never commits either record.
    */
-  if (PROFILE_BANK != (ha_profile_transport() ? 3u : 1u))
+  if (!ha_active() && (HA->shared_loaded ||
+      PROFILE_BANK != (1u + 2u * ha_native_transport()))) {
+    HA->shared_loaded = 0;
+    HA->light_applied = HA->light_current = 255;
     stock_profile_load();
+  }
   if (!CONNECTED && HA->magic == HA_INIT_MAGIC) {
     HA->usb_pending = 0;
     HA->staging_valid = 0;

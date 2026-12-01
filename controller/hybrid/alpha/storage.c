@@ -119,8 +119,8 @@ static int ha_flash_valid(uint32_t addr, uint8_t header[108]) {
     return 1;
   uint8_t h[8], tail[3];
   ha_profile p;
-  if (!s2_flash_read_bytes(addr + 108, 8, h) || h[0] != 'U' || h[1] != '2' ||
-      h[2] != 'H' || h[3] != 'Y' || (h[4] < 2 || h[4] > 5) || h[5] >= 3 ||
+  if (!s2_flash_read_bytes(addr + 108, 8, h) || ha_compare(h, "U2HY", 4) ||
+      (h[4] < 2 || h[4] > 5) || h[5] >= 3 ||
       h[6] != 128 || h[7])
     return 0;
   uint16_t crc = ha_crc(h, 8);
@@ -183,9 +183,8 @@ static int ha_commit(uint32_t latest, uint8_t header[108],
     return 0; /* Commit point last. */
   if (!s2_flash_read_bytes(dest, 108, verify))
     return 0;
-  for (unsigned i = 0; i < 108; i++)
-    if (verify[i] != header[i])
-      return 0;
+  if (ha_compare(verify, header, 108))
+    return 0;
   for (unsigned off = 0; off < len - 2;) {
     unsigned n = len - 2 - off;
     if (n > 128)
@@ -193,9 +192,8 @@ static int ha_commit(uint32_t latest, uint8_t header[108],
     if (!ha_chunk(&source, schema, edit, off, n, buf) ||
         !s2_flash_read_bytes(dest + 108 + off, n, verify))
       return 0;
-    for (unsigned i = 0; i < n; i++)
-      if (buf[i] != verify[i])
-        return 0;
+    if (ha_compare(buf, verify, n))
+      return 0;
     off += n;
   }
   return ha_flash_valid(dest, verify);
@@ -247,10 +245,7 @@ static int ha_update(uint16_t expected, const ha_edit *edit) {
     uint8_t current[128];
     const ha_edit copy = {0, HA_COPY, 0, 0};
     ha_chunk(&source, 5, &copy, 8 + edit->index * 128, 128, current);
-    unsigned changed = 0;
-    for (unsigned i = 0; i < 128; i++)
-      changed |= current[i] ^ ((const uint8_t *)edit->profile)[i];
-    if (!changed)
+    if (!ha_compare(current, edit->profile, 128))
       return 1;
   } else if (edit->kind == HA_INITIAL_EDIT && source.initial == edit->value)
     return 1;

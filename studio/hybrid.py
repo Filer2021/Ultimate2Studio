@@ -121,6 +121,8 @@ class Snapshot:
     quick_profiles: tuple[bytes, ...] = ()
     quick_activation: tuple[int, ...] = (0, 0, 0)
     lighting: tuple[bytes, ...] = ()
+    onboard: bytes | None = None
+    onboard_theme: int | None = None
 
 
 def default_lighting():

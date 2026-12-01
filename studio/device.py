@@ -374,6 +374,10 @@ def hybrid_rumble_path(endpoint):
     return candidates[0] if len(candidates) == 1 else None
 
 
+class RumbleAccessDenied(PermissionError):
+    """Only opening the raw node failed; no motor report has been sent."""
+
+
 def test_dinput_rumble(path, motor, *, elite=False):
     import os
     import time
@@ -385,7 +389,14 @@ def test_dinput_rumble(path, motor, *, elite=False):
         if elite
         else bytes((5, left, right, 0, 0))
     )
-    fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    except PermissionError as exc:
+        raise RumbleAccessDenied(
+            f"Studio cannot open {path} for vibration. Install the updated device rules "
+            "with sudo ./scripts/install-device-rules, then reconnect the controller. "
+            "Run Studio as your normal user."
+        ) from exc
     try:
         if os.write(fd, report) != len(report):
             raise IOError("The DInput vibration report was not completely sent.")
@@ -421,19 +432,42 @@ def rumble_supported(endpoint):
 
 
 def test_rumble(endpoint, motor):
-    from evdev import InputDevice, ecodes as ev, ff
-    import time
-
     if motor not in ("left", "right", "both"):
         raise ValueError("Unknown vibration motor")
     if endpoint not in enumerate_usb():
         raise ValueError("The gamepad connection changed. Refresh and try again.")
     hid_path = dinput_rumble_path(endpoint) or hybrid_rumble_path(endpoint)
     if hid_path:
-        test_dinput_rumble(
-            hid_path, motor, elite=(endpoint.vid, endpoint.pid) == (0x045E, 0x0B05)
-        )
-        return
+        try:
+            test_dinput_rumble(
+                hid_path, motor, elite=(endpoint.vid, endpoint.pid) == (0x045E, 0x0B05)
+            )
+            return
+        except RumbleAccessDenied:
+            if not endpoint.input or not _force_feedback_supported(endpoint):
+                raise
+            # A denied raw-node open sent no output. The kernel gamepad's
+            # existing FF path can still be accessible, as it is to Steam.
+    _test_force_feedback(endpoint, motor)
+
+
+def _force_feedback_supported(endpoint):
+    from evdev import InputDevice, ecodes as ev
+
+    try:
+        pad = InputDevice(endpoint.input)
+        try:
+            return ev.FF_RUMBLE in pad.capabilities().get(ev.EV_FF, [])
+        finally:
+            pad.close()
+    except OSError:
+        return False
+
+
+def _test_force_feedback(endpoint, motor):
+    from evdev import InputDevice, ecodes as ev, ff
+    import time
+
     pad = InputDevice(endpoint.input)
     effect_id = None
     try:

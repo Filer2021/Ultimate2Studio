@@ -7,7 +7,6 @@ extern void stock_set_rumble(uint8_t, uint8_t, uint8_t);
 extern int elite_decode_rumble(const uint8_t *, uint8_t *);
 extern uint8_t stock_get_battery_pct(void), stock_profile_led_slot(void);
 extern void stock_profile_cycle(void);
-extern uint8_t ha_profile_transport(void);
 #ifdef HOST_TEST
 extern uint32_t ha_host_raw, ha_host_tick;
 extern uint8_t ha_host_ll_state, ha_host_encryption, ha_host_usb;
@@ -65,7 +64,7 @@ void ha_ensure(void) {
 int ha_active(void) {
   /* Enumeration can finish before stock sets USB_ACTIVE. Do not overlay
    * Hybrid RGB on the wired profile that is being loaded at that boundary. */
-  return !S2_STOCK_BT && !ha_profile_transport() && !USB_ACTIVE;
+  return !(S2_STOCK_BT | ha_native_transport() | USB_ACTIVE);
 }
 void ha_profile_cycle(void) {
   if (ha_active()) {

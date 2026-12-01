@@ -624,13 +624,13 @@ def test_hybrid_feature_first_tabs_keep_normal_and_held_edits(win, monkeypatch):
     page = HybridPage(None, None, saved)
     page.show()
     QApplication.processEvents()
-    assert [page.features.tabText(i).replace("&&", "&") for i in range(7)] == [
-        "Lighting", "Buttons & keys", "Sticks", "Mouse", "Triggers", "Motion / vibration", "Profiles"
+    assert [page.features.tabText(i).replace("&&", "&") for i in range(6)] == [
+        "Lighting", "Buttons & keys", "Sticks / triggers", "Mouse", "Motion / vibration", "Profiles"
     ]
     assert not page.layers.isVisible() and not page.dirty()
     page.features.setCurrentIndex(1)
     assert page.layers.isVisible() and not page.editor.tabs.tabBar().isVisible()
-    assert page.editor.controls.item(6).isHidden()
+    assert not page.editor.controls.item(6).isHidden()
     page.editor.controls.setCurrentRow(20)
     page.editor.set_kind(2)
     normal = bytes(page.profiles[0])
@@ -645,18 +645,21 @@ def test_hybrid_feature_first_tabs_keep_normal_and_held_edits(win, monkeypatch):
     page.features.setCurrentIndex(3)
     page.quick_editor.stick_fields[0]["mode"].setCurrentIndex(1)
     assert page.quick_profiles[0][120] == 1 and page.profiles[0][120] == 0
-    page.features.setCurrentIndex(4)
+    page.features.setCurrentIndex(1)
     assert not page.quick_editor.controls.item(6).isHidden()
-    assert page.quick_editor.controls.item(20).isHidden()
+    assert not page.quick_editor.controls.item(20).isHidden()
     page.layers.setCurrentIndex(0)
     page.editor.controls.setCurrentRow(6)
     page.editor.set_kind(2)
     assert page.profiles[0][24] == 2
     page.features.setCurrentIndex(2)
+    page.stick_assignments()
     assert page.editor.controls.currentRow() >= 22
-    page.features.setCurrentIndex(5)
+    page.layers.setCurrentIndex(1)
+    assert page.quick_editor.section == "sticks"
+    page.features.setCurrentIndex(4)
     assert not page.layers.isVisible()
-    assert "does not yet store" in " ".join(
+    assert "beta.2 or later" in " ".join(
         w.text() for w in page.bodies.currentWidget().findChildren(QLabel)
     )
     page.features.setCurrentIndex(0)
@@ -664,7 +667,7 @@ def test_hybrid_feature_first_tabs_keep_normal_and_held_edits(win, monkeypatch):
     page.selector.setCurrentIndex(1)
     page.selector.setCurrentIndex(0)
     assert page.profiles[0][80] == 2 and page.quick_profiles[0][80] == 3
-    page.features.setCurrentIndex(6)
+    page.features.setCurrentIndex(5)
     assert page.start.isVisible()
     page.deleteLater()
 
@@ -695,7 +698,7 @@ def test_hybrid_page_is_embedded_and_navigation_retains_draft(win, monkeypatch):
     page.views.setCurrentIndex(1)
     assert page.quick_enabled.isVisible()
     assert not page.copy_quick_button.isVisible()
-    page.features.setCurrentIndex(6)
+    page.features.setCurrentIndex(5)
     assert page.copy_quick_button.isVisible()
     page.features.setCurrentIndex(1)
     page.views.setCurrentIndex(0)
@@ -894,3 +897,39 @@ def test_delete_control_and_disabled_profile_have_distinct_behaviour(win, monkey
         b.text() == "Create profile in draft"
         for b in win.scroll.widget().findChildren(QPushButton)
     )
+
+
+def test_shared_hardware_tuning_is_editable_and_disclosed_in_both_tabs(win):
+    from dataclasses import replace
+    from PySide6.QtWidgets import QLabel, QSpinBox, QDoubleSpinBox
+    from studio import shared_tuning
+    from studio.hybrid_page import HybridPage
+    from test_shared_tuning import snapshot
+
+    saved = snapshot()
+    page = HybridPage(win, None, saved)
+    page.show()
+    QApplication.processEvents()
+    assert not page.dirty()
+    page.features.setCurrentIndex(2)
+    assert not page.layers.isVisible()
+    text = ' '.join(w.text() for w in page.bodies.currentWidget().findChildren(QLabel))
+    assert 'affects the matching profile in both modes' in text
+    ranges = page.bodies.currentWidget().findChildren(QSpinBox)
+    assert len(ranges) == 8
+    ranges[0].setValue(10)
+    assert page.dirty() and page.tuning.doc['slots'][0]['sticks']['left_start'] == 10
+    page.features.setCurrentIndex(4)
+    motors = page.bodies.currentWidget().findChildren(QDoubleSpinBox)
+    assert len(motors) == 2
+    motors[0].setValue(40)
+    assert page.tuning.doc['slots'][0]['rumble']['left'] == .4
+    text = ' '.join(w.text() for w in page.bodies.currentWidget().findChildren(QLabel))
+    assert 'Gyroscope to stick' not in text
+    page.selector.setCurrentIndex(2)
+    assert page.tuning.slot == 2 and page.tuning.doc['slots'][0]['rumble']['left'] == .4
+    assert page.profiles == list(saved.profiles) and page.lighting == list(saved.lighting)
+    win.editor.load((saved.onboard, 2))
+    win.go('Customize')
+    assert any(w.text() == shared_tuning.NOTICE for w in win.scroll.widget().findChildren(QLabel))
+    page.deleteLater()

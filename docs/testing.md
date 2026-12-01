@@ -1,5 +1,16 @@
 # Test plan and validation record
 
+## Studio 0.3.8 / Hybrid beta.2
+
+The application suite passes **161 tests**. New coverage verifies allowlisted tuning exports/imports, preserved native bindings/RGB/gyro and unrelated fields, both stale baselines rejected before either write, a private onboard backup, explicit partial-commit reporting, Hybrid-only saves without native writes, feature-first hardware cards and shared notices in both tabs. Installer tests verify setup -> current system device rule -> user launcher, with no privileged step after failed setup. Motor tests verify denied raw-open fallback and that an output failure never starts a second backend.
+
+The actual firmware host suite passes **260,017 checks** under ASan/UBSan. Shared-tuning tests model the audited stock ABI and exercise the real adapter and UART hook for all three profiles, exact range/option/gain bytes, native map/macro suppression in RAM, excluded gyro, unchanged persistent records and matching-bank USB handoff. Tests do not simulate the physical LED/analog peer or prove physical tuning responses.
+
+Two independent builds match application SHA-256 `c8087f3d87d447ddb916d44b8cd12855b606113cac601a53f9bdde643f70f714`; main cave is 12,218/12,224 bytes, secondary 768/768, runtime 412/448. Validation pins the stock Windows-read, byte-compare and motor-gain ABI bodies; retains GATT parity, callback linkage, IRQ queuing, stack limits and protected-region checks; and simulates a byte-identical restoration to stock. Offscreen 980x720 screenshots of the shared tuning cards were inspected, with no horizontal scrolling on those pages. Physical desktop appearance and firmware acceptance remain pending.
+
+The owner installed the updated udev rule and reconnected Hybrid. Read-only inspection confirmed the resulting gamepad hidraw node was writable by the normal user. No motor pulse, firmware flash or saved-profile change was performed by the agent for this release. The rule now covers the Bluetooth 045e:0b05 identity; the new Arch/CachyOS installer deploys it automatically on installation/update. Ordinary Hybrid HID operation remains firmware-side and does not require Studio.
+
+
 ## Studio 0.3.7 / Hybrid beta.1
 
 The owner reports alpha.9 working as expected and requests feature-first navigation plus optional gyro with no sacrificed modes. UI tests cover feature order, scoped button/stick/trigger lists, retained Normal/held drafts, dynamic hold labels, shared lighting, global profile startup and old schema compatibility. Default-window screenshots are inspected offscreen; owner visual acceptance is still needed.

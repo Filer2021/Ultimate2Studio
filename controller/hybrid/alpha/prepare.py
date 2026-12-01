@@ -23,6 +23,15 @@ def persistence(upstream):
     if upstream.count(marker) != 1:
         raise ValueError("Shared journal boundary changed")
     text = upstream[upstream.index(marker) :]
+    text = replace(text,
+        "rec[0] != 'S' || rec[1] != '2' || rec[2] != 'B' || rec[3] != 'D'",
+        'ha_compare(rec, "S2BD", 4)')
+    text = replace(text,
+        "for (unsigned i = 0u; i < 22u; i++) rec[off + i] = cur[off + i];",
+        "ha_copy(rec + off, cur + off, 22);")
+    text = replace(text,
+        "for (unsigned i = 0; i < sizeof(rec); i++) rec[i] = 0u;",
+        "ha_zero(rec, sizeof(rec));")
     text = function(
         text,
         "static uint32_t s2_bond_latest(",
@@ -129,7 +138,7 @@ def integrate(source, build_id):
     management = replace(
         management,
         "1u, 0u, 1u, 0u, 1u, /* Wireless model, 0.1.0 development build 1 */",
-        "1u, 0u, 1u, 0u, 129u, /* Wireless model, 0.1.0 beta build 1 (high bit) */",
+        "1u, 0u, 1u, 0u, 130u, /* Wireless model, 0.1.0 beta build 2 (high bit) */",
     )
     management = replace(
         management,
@@ -179,6 +188,18 @@ def integrate(source, build_id):
     )
     (p / "csa2.c").write_text(c)
     elite = (p / "elite.c").read_text()
+    elite = replace(elite, '#include <stdint.h>',
+        '#include <stdint.h>\nextern void ha_copy(void *, const void *, unsigned);\nextern void ha_zero(void *, unsigned);')
+    elite = replace(elite,
+        'for (unsigned i = 15u; i < ELITE_REPORT_SIZE; ++i) out[i] = 0u;',
+        'ha_zero(out + 15, ELITE_REPORT_SIZE - 15);')
+    elite = replace(elite,
+        'for (unsigned i = 0; i < 12u; ++i) out[22u + i] = stock[14u + i];',
+        'ha_copy(out + 22, stock + 14, 12);')
+    for name in ("map", "pnp", "name"):
+        elite = replace(elite,
+            f"for (unsigned i = 0; i < sizeof(elite_{name}_ram); ++i) elite_{name}_ram[i] = {name}[i];",
+            f"ha_copy(elite_{name}_ram, {name}, sizeof(elite_{name}_ram));")
     elite = replace(
         elite,
         "static const uint8_t elite_hid_map[113]",
@@ -236,7 +257,7 @@ s2_phy_update_dispatch:
     ld = replace(
         ld,
         "        *elite.o(.text .text.*)",
-        "        *(.cave_elite.usb)\n        *elite.o(.text .text.*)",
+        "        *(.cave_elite.usb)\n        *(.cave_elite.shared_data)\n        *elite.o(.text .text.*)",
     )
     profile_hooks = (("bank", 0xDA3E), ("apply", 0xDABE), ("save", 0xDCEE))
     ld = replace(
@@ -284,12 +305,12 @@ s2_phy_update_dispatch:
     b = replace(
         b,
         '    "stock_profile_load": 0x0DA3C,',
-        '    "stock_profile_load": 0x0DA3C,\n    "stock_profile_apply": 0x0DAB4,\n    "stock_uart_command": 0x1045C,',
+        '    "stock_profile_load": 0x0DA3C,\n    "stock_profile_apply": 0x0DAB4,\n    "stock_windows_read": 0x0E838,\n    "stock_uart_command": 0x1045C,',
     )
     b = replace(
         b,
         '    "stock_profile_apply": 0x0DAB4,',
-        '    "stock_profile_apply": 0x0DAB4,\n    "ha_copy": 0x135F0,\n    "stock_memset": 0x135DC,',
+        '    "stock_profile_apply": 0x0DAB4,\n    "ha_copy": 0x135F0,\n    "ha_compare": 0x13578,\n    "stock_memset": 0x135DC,',
     )
     b = replace(
         b,

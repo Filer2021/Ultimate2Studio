@@ -1,5 +1,27 @@
 # Hybrid 0.1.0-beta.1 — preserved modes and feature-first Studio
 
+## Beta.2: shared hardware tuning
+
+Studio **0.3.8** and firmware **0.1.0-beta.2** reuse the existing USB / receiver onboard tuning for the matching Hybrid Profile 1, 2 or 3. There is no extra tuning record in the Hybrid journal. **Customize and Hybrid Settings both edit these same saved values**:
+
+- left/right stick inner dead zones and outer limits;
+- left/right trigger ranges;
+- axis inversions, stick/trigger swaps, left-stick/D-pad swap and trigger-rumble option;
+- left/right motor strength and trigger vibration ranges.
+
+The matching onboard slot must be enabled; an empty/disabled slot uses stock defaults until you explicitly create/enable and save it. Normal and the held Quick Layer share hardware tuning. Hybrid button/key/mouse assignments and RGB remain independent from regular mappings/RGB. Gyro routing is excluded and native gyro-to-stick settings are not inherited into Hybrid. LT/RT assignments are back under Buttons & keys; Sticks / triggers contains hardware tuning, with optional digital direction assignments accessible there.
+
+Configure over normal direct USB. Load Hybrid settings, select a profile, edit Sticks / triggers or Motion / vibration, review the shared-settings notice and save. The same saved tuning then applies to the matching USB/2.4 GHz profile. Saving in Customize refreshes an unchanged Hybrid tuning draft, and vice versa; a separate unsaved draft is retained. If either saved baseline changed, saving refuses to overwrite it and asks for reload/reconciliation. Hybrid exports include an optional allowlisted shared-tuning section; older mapping-only exports remain accepted. Importing tuning requires the matching onboard profiles to exist first.
+
+A combined save uses two persistent records. Studio checks both baselines before either write, makes a private onboard backup and retains the existing Hybrid backup/readback checks. A disconnect between commits can leave a partial save; Studio reports that explicitly and requires reloading before retrying.
+
+Firmware selects the matching Windows profile **in RAM**, applies the stock tuning routine, disables native button-map/macro flags in the live runtime, and overlays only Hybrid RGB. The saved regular profile selection/maps/macros stay unchanged. Entering configured USB restores the complete saved wired profile even when both paths use bank 3; unplugging reapplies the Hybrid profile. The old Android record remains intact for native/Elite Bluetooth. No receiver, peer, bootloader, calibration or settings region becomes executable code.
+
+The final build uses **12,218 / 12,224** main-cave bytes, **768 / 768** secondary-cave bytes, and **412 / 448** runtime bytes. Space comes from reusing audited stock compare/copy/fill routines, compact equivalent gates and placing constants inside the existing secondary cave. All modes remain. Two independent application images match SHA-256 `c8087f3d87d447ddb916d44b8cd12855b606113cac601a53f9bdde643f70f714` (build `9b79a235a7780193`). Actual GATT descriptors and exposed runtime pointers remain identical to alpha.9. No pairing reset is required solely for beta.2.
+
+**Offline validated, physical testing pending.** Host C tests exercise profile selection, exact tuning copies, separate RGB, native mapping/macro suppression, USB restoration and no automatic tuning flash writes. The independently audited stock ABI is pinned by hashes. This does not prove every physical stick/trigger option or motor response. After installation through Studio, test one conspicuous dead zone and reduced motor strength in both modes, all three matching profiles, Quick Layers, USB hot-plug, and the existing native/Elite Bluetooth modes. Keep the full pre-update backup. Do not treat the build as qualified for Windows or Apple hosts yet.
+
+
 **First beta candidate; offline validated, physical acceptance pending.** The owner requested retaining all current modes and dropping gyro routing if it requires sacrificing working features. This build keeps native Home+B, Xbox-compatible Home+X, Hybrid Home+Y, Bluetooth slots, USB/receiver modes, rumble, schema-5 Normal/Quick mappings, RGB profiles and the alpha.9 USB handoff fix. Its Bluetooth attribute values, runtime pointers and report maps are independently compared with alpha.9. No new pairing is required when upgrading from alpha.9; Bluetooth identity/map and journal schema are unchanged.
 
 Safe cleanup shares Studio's existing CCITT CRC implementation with the journal and reuses identical name/zero bytes in the GATT data. This saves **80 bytes**, reducing the main cave to **12,130 / 12,224 bytes**, with **764 / 768** in the secondary cave and **412 / 448** runtime RAM. Bootloader, LED-peer firmware, calibration and native profile sectors remain protected. No flash area or mode was sacrificed. The beta identity uses the high bit of the existing development byte (129 = beta.1); Studio **0.3.7** recognizes it while retaining alpha compatibility.

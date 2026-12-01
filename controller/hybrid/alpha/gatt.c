@@ -47,7 +47,8 @@ D(d_aux_control, 4, 0x27, 0x4c);
 /* Gamepad identity and descriptor match community Home+X. Keyboard/mouse
  * have their own HOGP service so they cannot merge into the gamepad node. */
 static const uint8_t appear[] = {0xc4, 3},
-                     pnp[] = {2, 0x5e, 0x04, 0x05, 0x0b, 3, 0},
+                     pnp[] __attribute__((section(".cave_elite.shared_data"))) =
+                         {2, 0x5e, 0x04, 0x05, 0x0b, 3, 0},
                      info[] = {0x11, 1, 0, 2};
 static const uint8_t ref_pad[] = {1, 1}, ref_key[] = {6, 1},
                      ref_mouse[] = {7, 1}, ref_rumble[] = {3, 2};

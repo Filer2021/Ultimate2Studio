@@ -7,3 +7,5 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="3208", TAG+="ua
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2dc8", ATTRS{idProduct}=="3107", TAG+="uaccess"
 # Native Bluetooth/Hybrid HID identity (USB ancestry attributes are absent).
 SUBSYSTEM=="hidraw", KERNELS=="0005:2DC8:6012.*", TAG+="uaccess"
+# Hybrid's Xbox Elite-compatible Bluetooth identity (no USB ancestry).
+SUBSYSTEM=="hidraw", KERNELS=="0005:045E:0B05.*", TAG+="uaccess"

@@ -10,6 +10,16 @@
  */
 #include "sw1_proto.c"
 ha_runtime ha_host_runtime;
+uint8_t ha_host_shared_record[1592] __attribute__((aligned(4)));
+uint8_t ha_host_shared_runtime[344] __attribute__((aligned(4)));
+static uint8_t saved_windows[1592] __attribute__((aligned(4)));
+static unsigned model_tuning, windows_reads;
+void stock_profile_apply(void);
+void stock_windows_read(void *p, unsigned n) {
+  assert(p == ha_host_shared_record && n == 1592);
+  windows_reads++;
+  if (model_tuning) memcpy(p, saved_windows, n);
+}
 uint32_t ha_host_raw, ha_host_tick;
 uint8_t ha_host_ll_state, ha_host_encryption, ha_host_usb, ha_host_latch,
     host_usb_dinput;
@@ -73,8 +83,17 @@ extern uint8_t ha_profile_transport(void);
 void stock_profile_load(void) {
   ha_host_stock_bank = ha_profile_transport() ? 3 : 1;
   profile_loads++;
+  if (model_tuning && ha_host_stock_bank == 3) {
+    stock_windows_read(ha_host_shared_record, 1592);
+    stock_profile_apply();
+  }
 }
 uint8_t stock_profile_led_slot(void) {
+  if (model_tuning) {
+    uint16_t slot;
+    memcpy(&slot, ha_host_shared_record + 18, 2);
+    return slot < 3 ? slot : 6;
+  }
   return ha_host_stock_slot < 3 ? ha_host_stock_slot : 6;
 }
 void stock_profile_cycle(void) { checks++; }
@@ -155,6 +174,19 @@ void stock_uart_command(uint8_t cmd, const uint8_t *p, uint16_t n,
 void stock_profile_apply(void) {
   uint8_t p[164];
   memset(p, 0xa5, sizeof(p));
+  if (model_tuning) {
+    unsigned s = stock_profile_led_slot();
+    CHECK(s < 3);
+    memcpy(ha_host_shared_runtime, ha_host_shared_record + 224 + 92 * s, 92);
+    memcpy(ha_host_shared_runtime + 92, ha_host_shared_record + 152 + 8 * s, 8);
+    memcpy(ha_host_shared_runtime + 100, ha_host_shared_record + 176 + 8 * s, 8);
+    memcpy(ha_host_shared_runtime + 108, ha_host_shared_record + 116 + 12 * s, 12);
+    memcpy(ha_host_shared_runtime + 120, ha_host_shared_record + 200 + 8 * s, 8);
+    memcpy(ha_host_shared_runtime + 128, ha_host_shared_record + 500 + 216 * s, 216);
+    memcpy(p, ha_host_shared_runtime + 92, 16);
+    memcpy(p + 16, ha_host_shared_runtime + 120, 8);
+    memcpy(p + 24, ha_host_shared_record + 1172 + 12 * s, 12);
+  }
   ha_profile_packet(16, p, sizeof(p), 0, 400);
 }
 
@@ -880,6 +912,7 @@ static void lighting_tests(void) {
   ha_host_raw = 0;
 }
 static void usb_profile_tests(void) {
+  ha_host_latch = 1; /* Native Bluetooth retains its independent Android bank. */
   for (unsigned rear = 0; rear < 2; rear++) {
     ha_host_usb = rear;
     ha_host_cabled = 0;
@@ -922,6 +955,91 @@ static void usb_profile_tests(void) {
   ha_host_stock_slot = 3;
   ha_host_uart_busy = 0;
 }
+static void shared_tuning_tests(void) {
+  /* Model the independently audited stock record/runtime copies. Exercise the
+   * real new adapter and packet hook, including identical-bank USB handoff. */
+  model_tuning = 1;
+  memset(saved_windows, 0xa5, sizeof(saved_windows));
+  uint32_t enabled = 0x20200911u;
+  uint32_t selection = 3u | (1u << 16); /* Saved USB profile 2. */
+  memcpy(saved_windows + 16, &selection, 4);
+  for (unsigned s = 0; s < 3; s++) {
+    memcpy(saved_windows + s * 4, &enabled, 4);
+    memcpy(saved_windows + 224 + s * 92, &enabled, 4);
+    memcpy(saved_windows + 500 + s * 216, &enabled, 4);
+    for (unsigned g = 0; g < 4; g++) {
+      static const unsigned offset[] = {152, 176, 200, 1148};
+      memcpy(saved_windows + offset[g] + s * 8, &enabled, 4);
+      for (unsigned b = 4; b < 8; b++)
+        saved_windows[offset[g] + s * 8 + b] = (uint8_t)(s * 16 + g * 4 + b);
+    }
+    float left = 0.25f * (s + 1), right = 1.0f - left;
+    memcpy(saved_windows + 116 + s * 12, &enabled, 4);
+    memcpy(saved_windows + 120 + s * 12, &left, 4);
+    memcpy(saved_windows + 124 + s * 12, &right, 4);
+    memcpy(saved_windows + 1172 + s * 12, &enabled, 4);
+  }
+  ha_host_cabled = ha_host_usb = ha_host_latch = ha_host_uart_busy = 0;
+  ha_host_stock_bank = 1;
+  ha_host_usb_state = 2;
+  ha_init();
+  int old_writes = writes, old_erases = erases;
+  uint8_t original[1592];
+  memcpy(original, saved_windows, sizeof(original));
+  for (unsigned s = 0; s < 3; s++) {
+    HA->active = s;
+    ha_reload();
+    HA->link_ready = 1;
+    unsigned reads = windows_reads;
+    ha_apply_shared();
+    CHECK(windows_reads == reads + 1 && HA->shared_loaded && ha_profile_transport());
+    CHECK(stock_profile_led_slot() == s);
+    CHECK(!memcmp(lighting_packet, saved_windows + 152 + s * 8, 8));
+    CHECK(!memcmp(lighting_packet + 8, saved_windows + 176 + s * 8, 8));
+    CHECK(!memcmp(lighting_packet + 16, saved_windows + 200 + s * 8, 8));
+    CHECK(!memcmp(ha_host_shared_runtime + 108, saved_windows + 116 + s * 12, 12));
+    CHECK(!memcmp(ha_host_shared_runtime + 120, saved_windows + 200 + s * 8, 8));
+    uint32_t map, macro, gyro;
+    memcpy(&map, ha_host_shared_runtime, 4);
+    memcpy(&macro, ha_host_shared_runtime + 128, 4);
+    memcpy(&gyro, lighting_packet + 24, 4);
+    CHECK(!map && !macro && !gyro);
+    CHECK(!memcmp(saved_windows, original, sizeof(original)));
+    /* Quick Layer doesn't have another native record or extra flash writes. */
+    HA->light_applied = HA->light_bank;
+    ha_host_uart_busy = 0;
+    ha_loop();
+    CHECK(windows_reads == reads + 1 && writes == old_writes && erases == old_erases);
+  }
+  /* Configure USB while the stock active flag still lags. Both banks are 3,
+   * so shared_loaded must force a reload of the real saved USB slot/maps. */
+  ha_host_stock_bank = 3;
+  ha_host_cabled = 1;
+  CHECK(!ha_active());
+  ha_usb_detached();
+  CHECK(!HA->shared_loaded && stock_profile_led_slot() == 1);
+  CHECK(!memcmp(ha_host_shared_runtime, saved_windows + 224 + 92, 92));
+  CHECK(!memcmp(ha_host_shared_runtime + 128, saved_windows + 500 + 216, 216));
+  CHECK(lighting_packet[36] == 0xa5); /* No Hybrid RGB on the USB load. */
+  ha_host_cabled = 0;
+  CHECK(ha_active() && HA->light_applied == 255 && HA->light_current == 255);
+  HA->link_ready = 1;
+  ha_host_uart_busy = 0;
+  ha_loop(); /* Theme query. */
+  ha_loop(); /* Restore active Hybrid profile 3. */
+  CHECK(HA->shared_loaded && stock_profile_led_slot() == 2);
+  CHECK(!memcmp(saved_windows, original, sizeof(original)));
+  CHECK(writes == old_writes && erases == old_erases);
+  /* Original native/Elite Bluetooth keep the Android profile bank. */
+  for (unsigned latch = 1; latch <= 2; latch++) {
+    ha_host_latch = latch;
+    ha_usb_detached();
+    CHECK(!HA->shared_loaded && !ha_profile_transport() && ha_host_stock_bank == 1);
+  }
+  model_tuning = 0;
+  ha_host_latch = ha_host_uart_busy = 0;
+  ha_init();
+}
 int main(void) {
   writes = erases = fail_report = 0;
   usb_busy = 0;
@@ -947,6 +1065,7 @@ int main(void) {
   management_tests();
   usb_profile_tests();
   lighting_tests();
+  shared_tuning_tests();
   printf("Hybrid firmware: %u checks passed; runtime RAM %zu/%u bytes; no "
          "hardware IO\n",
          checks, sizeof(ha_runtime), HA_RAM_RESERVE);
