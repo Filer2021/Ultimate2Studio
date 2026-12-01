@@ -4,9 +4,9 @@
 
 Configure your controller, see live input, edit RGB lighting and profiles, test vibration, and back up, install or restore firmware from one graphical interface.
 
-**Current app: Studio 0.4.3 · Hybrid firmware: 0.1.0-beta.3, tested on one Manjaro setup.** Studio currently runs on Linux, with an installer for Arch-based desktops.
+**Current app: Studio 0.4.4 · Hybrid firmware: 0.1.0-beta.3, tested on one Manjaro setup.** Studio currently runs on Linux, with an installer for Arch-based desktops.
 
-> **Compatibility correction — 2026-12-02:** Windows Bluetooth Hybrid is **not working correctly**: the gamepad is reported as a generic `045e:0b05` device with mixed/overlapping controls, and keyboard/mouse stopped after reconnecting. Windows USB gamepad operation worked. On iPhone, Hybrid gamepad input and reconnect worked in the tested game/browser; keyboard/mouse and vibration are not qualified. The earlier Linux + Windows stable-beta claim is withdrawn.
+> **Compatibility correction — 2026-12-02:** Windows Bluetooth Hybrid is **not working correctly**: the gamepad is reported as a generic `045e:0b05` device with mixed/overlapping controls, and keyboard/mouse stopped after reconnecting. Windows USB gamepad operation worked. On iPhone, Hybrid gamepad input and reconnect worked in the tested game/browser; keyboard/mouse and vibration are not qualified. The earlier Linux + Windows stable-beta claim is withdrawn. [Investigation and read-only Windows checks](docs/windows-bluetooth.md).
 
 [Install Studio](#install-on-linux) · [How Hybrid works](#what-is-hybrid-mode) · [Profiles and Quick Layers](#profiles-and-quick-layers) · [Recovery guide](docs/recovery.md)
 

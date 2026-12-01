@@ -76,7 +76,7 @@ def draw(layout, edition, connection):
             box = card(layout, "Hybrid compatibility")
             box.addWidget(
                 label(
-                    "Current Hybrid beta uses an Xbox Elite-compatible gamepad service and a separate keyboard/mouse service, as introduced in alpha.8. Native alpha.6/.7 remain earlier builds. Hybrid beta.3 is owner-tested on Linux and Windows. Browser mapping or vibration can differ from Steam and Studio. Apple host qualification remains pending."
+                    "Current Hybrid beta uses an Xbox Elite-compatible gamepad service and a separate keyboard/mouse service, as introduced in alpha.8. Native alpha.6/.7 remain earlier builds. Hybrid beta.3 works on the owner’s Manjaro setup. Windows Bluetooth Hybrid has reported incorrect gamepad input and reconnect failures; it is not Windows-qualified. iPhone gamepad input and reconnect work in the owner’s limited test, but keyboard/mouse and rumble are unqualified. Apple TV remains untested. Browser mapping or vibration can differ from Steam and Studio."
                 )
             )
             box = card(layout, "Edit Hybrid mappings")

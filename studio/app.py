@@ -972,6 +972,8 @@ class Window(QMainWindow):
         if recommended:
             platforms = " and ".join(recommended.tested_platforms or ("Linux",))
             box.addWidget(label(f"Recommended: Studio Hybrid {recommended.version} · tested on {platforms}.", "section"))
+            if recommended.compatibility_note:
+                box.addWidget(label(recommended.compatibility_note))
             box.addWidget(label("Adds Bluetooth gamepad + keyboard/mouse, Quick Layers and per-profile RGB while keeping the existing USB and receiver modes. Choose another source below if you prefer stock or community firmware.", "muted"))
         sources = QComboBox()
         for name, key in (
@@ -1095,6 +1097,10 @@ class Window(QMainWindow):
         else:
             self.target = ""
         combo.setVisible(bool(combo.count()))
+        if self.firmware_source == "studio":
+            candidate = next((b for b in self.studio_builds if b.key == self.firmware_choice), None)
+            if candidate and candidate != recommended and candidate.compatibility_note:
+                box.addWidget(label(candidate.compatibility_note))
         if self.firmware_source == "official":
             candidate = next(
                 (

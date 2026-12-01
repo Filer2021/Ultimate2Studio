@@ -43,11 +43,11 @@ Users with an older source-checkout installation should run the recommended inst
 - **Hybrid Settings:** three Bluetooth Hybrid profiles and Quick Layers, configured over normal direct USB. Matching onboard and Hybrid profiles share hardware tuning; the notice identifies which changes affect both. Mappings and RGB stay separate.
 - **Controller Guide:** startup combinations and Bluetooth slots. Input mode, pairing slot and mapping profile are separate choices.
 
-Saved settings run on the controller without Studio or a background service. Linux device rules enable Studio's configuration/motor access; they are not required on another host for ordinary Hybrid HID operation. Hybrid beta.3 is owner-tested on Linux and Windows; Apple Hybrid hosts remain unqualified. This does not imply a Windows version of the Studio app.
+Saved settings run on the controller without Studio or a background service. Linux device rules enable Studio's configuration/motor access; they are not required on another host for ordinary Hybrid HID operation. Hybrid beta.3 works on the owner’s Manjaro setup. Windows Bluetooth Hybrid has reported input/reconnect failures. iPhone gamepad input/reconnect work in a limited test; keyboard/mouse and rumble are unqualified. Apple TV is untested. Studio itself is a Linux app.
 
 ## Optional firmware installation
 
-Keep stock firmware if you only need normal lighting and profile configuration. Firmware offers official images, community revisions, backups and **Studio Hybrid beta.3 — Recommended stable beta · Linux + Windows tested**. The official source currently permits installation only of the reviewed stock v1.10 image.
+Keep stock firmware if you only need normal lighting and profile configuration. Firmware offers official images, community revisions, backups and **Studio Hybrid beta.3 — Linux-tested beta**, with the Windows Bluetooth limitations shown in its compatibility note. The official source currently permits installation only of the reviewed stock v1.10 image.
 
 To install deliberately: choose the correct Wireless-controller build, power the controller off, hold **LB + RB** while connecting a USB data cable directly to the PC, then release. Choose **Back up and validate**, retain the backup and read the report. Only then choose **Install firmware…** and confirm. Keep the cable connected until complete readback succeeds. Power-cycle and first test normal USB. The receiver is not flashed.
 

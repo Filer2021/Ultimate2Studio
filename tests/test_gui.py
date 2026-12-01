@@ -1020,3 +1020,19 @@ def test_startup_defaults_to_compatible_tested_hybrid(win):
     assert win.firmware_source=='studio' and win.firmware_choice==recommended.key
     win.go('Firmware')
     assert win.target==recommended.key and not win.manager.plan
+
+
+def test_firmware_compatibility_warning_is_visible_without_blocking_linux_build(win):
+    from studio.published_firmware import PublishedBuild
+    from PySide6.QtWidgets import QLabel
+    warning = 'Windows Bluetooth input/reconnect failures reported; tested on one Manjaro setup.'
+    build = PublishedBuild('linux-beta', '0.1.0-beta.3', 'c'*16, 'd'*64, True, True, '0.4.2', tested_platforms=('Linux',), compatibility_note=warning)
+    win.studio_builds = [build]
+    win.firmware_source = 'studio'
+    win.firmware_choice = build.key
+    win.go('Firmware')
+    texts = [w.text() for w in win.scroll.widget().findChildren(QLabel)]
+    assert warning in texts
+    assert any('tested on Linux.' in text for text in texts)
+    assert not any('tested on Linux and Windows' in text for text in texts)
+    assert win.target == build.key and not win.manager.plan

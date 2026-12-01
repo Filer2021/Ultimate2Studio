@@ -30,12 +30,13 @@ class PublishedBuild:
     minimum_studio: str
     issue: str = ""
     tested_platforms: tuple[str, ...] = ()
+    compatibility_note: str = ""
 
     @property
     def label(self):
         status = self.issue or (
             (
-                "Recommended stable beta · "
+                "Recommended beta · "
                 + " + ".join(self.tested_platforms or ("Linux",))
                 + " tested"
                 if "-beta." in self.version
@@ -44,10 +45,14 @@ class PublishedBuild:
             if self.tested
             else "Hardware test pending"
         )
-        return f"{self.version} · Hybrid BLE · {status}" + (
-            ""
-            if self.compatible or self.issue
-            else f" · Needs Studio {self.minimum_studio}"
+        return (
+            f"{self.version} · Hybrid BLE · {status}"
+            + (" · Compatibility limits" if self.compatibility_note else "")
+            + (
+                ""
+                if self.compatible or self.issue
+                else f" · Needs Studio {self.minimum_studio}"
+            )
         )
 
 
@@ -114,6 +119,10 @@ def _catalog(raw):
             )
             or type(entry.get("owner_tested_linux")) is not bool
             or type(entry.get("owner_tested_windows", False)) is not bool
+            or type(entry.get("status_revision", 0)) is not int
+            or not 0 <= entry.get("status_revision", 0) <= 1000000
+            or not isinstance(entry.get("compatibility_note", ""), str)
+            or len(entry.get("compatibility_note", "")) > 1024
         ):
             raise ValueError("Invalid Studio firmware entry.")
         for field in ("patch_sha256", "image_sha256", "source_sha256"):
@@ -185,19 +194,28 @@ def builds():
     if not manifest.is_file():
         return []
     entries = _catalog(manifest.read_bytes())
-    # Updating the app must not hide its tested bundled recommendation behind
-    # an older cached catalog. Keep newer remote revisions too.
+    # Status can be corrected or revoked as well as promoted. A newer status
+    # revision wins in either direction, independent of firmware version/hash.
+    # Unversioned historical catalogs retain the old promotion-only fallback.
     bundled_catalog = ROOT / "firmware/catalog-v1.json"
     if manifest != bundled_catalog and bundled_catalog.is_file():
         by_hash = {entry["patch_sha256"]: entry for entry in entries}
         for entry in _catalog(bundled_catalog.read_bytes()):
             previous = by_hash.get(entry["patch_sha256"])
+            versioned = previous is not None and (
+                entry.get("status_revision", 0) or previous.get("status_revision", 0)
+            )
             if (
                 previous is None
-                or entry["owner_tested_linux"]
-                and not previous["owner_tested_linux"]
-                or entry.get("owner_tested_windows", False)
-                and not previous.get("owner_tested_windows", False)
+                or versioned
+                and entry.get("status_revision", 0) > previous.get("status_revision", 0)
+                or not versioned
+                and (
+                    entry["owner_tested_linux"]
+                    and not previous["owner_tested_linux"]
+                    or entry.get("owner_tested_windows", False)
+                    and not previous.get("owner_tested_windows", False)
+                )
             ):
                 by_hash[entry["patch_sha256"]] = entry
         entries = list(by_hash.values())
@@ -241,6 +259,7 @@ def builds():
                     )
                     if entry.get(field, False)
                 ),
+                entry.get("compatibility_note", ""),
             )
         )
     return sorted(

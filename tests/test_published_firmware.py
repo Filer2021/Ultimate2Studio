@@ -196,7 +196,7 @@ def test_recommended_beta_sorts_above_earlier_alpha_with_larger_suffix(release, 
     monkeypatch.setattr(feed, '_read', lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else alpha + (b'\n' if '-beta.' in url else b''))
     result = feed.refresh(lambda _: None)
     assert [b.version for b in result] == ['0.1.0-beta.2', '0.1.0-alpha.99']
-    assert 'Recommended stable beta' in result[0].label
+    assert 'Recommended beta' in result[0].label
 
 
 def test_old_cached_catalog_cannot_hide_bundled_tested_recommendation(release,monkeypatch):
@@ -220,4 +220,51 @@ def test_platform_acceptance_label_and_cached_windows_promotion(release,monkeypa
     path=feed.ROOT/'firmware/catalog-v1.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
     result=feed.builds()[0]
     assert result.tested_platforms==('Linux','Windows')
-    assert 'Recommended stable beta' in result.label and 'Linux + Windows tested' in result.label
+    assert 'Recommended beta' in result.label and 'Linux + Windows tested' in result.label
+
+
+@pytest.mark.parametrize("bundle_revision,cache_revision", [(2, 0), (2, 1), (1, 2), (2, 2)])
+def test_newer_status_can_revoke_cached_or_bundled_windows_acceptance(release, monkeypatch, bundle_revision, cache_revision):
+    catalog, patch = release
+    entry = catalog['releases'][0]
+    entry.update(version='0.1.0-beta.3', owner_tested_linux=True, owner_tested_windows=True)
+    bundled = copy.deepcopy(catalog)
+    bundled['releases'][0]['status_revision'] = bundle_revision
+    catalog['releases'][0]['status_revision'] = cache_revision
+    newer = bundled if bundle_revision > cache_revision else catalog
+    corrected = newer['releases'][0]
+    corrected.update(owner_tested_windows=False, compatibility_note='Windows Bluetooth input/reconnect failures reported.')
+    path = feed.ROOT / 'firmware/catalog-v1.json'
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(bundled))
+    monkeypatch.setattr(feed, '_read', lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch)
+    result = feed.refresh(lambda _: None)[0]
+    assert result.tested_platforms == ('Linux',)
+    assert 'Windows' not in result.label and 'stable' not in result.label
+    assert result.compatibility_note == corrected['compatibility_note']
+    assert 'Compatibility limits' in result.label
+    assert result.compatible and result.tested
+    assert feed.builds()[0] == result
+
+
+def test_newer_status_can_revoke_all_hardware_acceptance(release, monkeypatch):
+    catalog, patch = release
+    entry = catalog['releases'][0]
+    entry.update(owner_tested_linux=True, status_revision=1)
+    bundled = copy.deepcopy(catalog)
+    path = feed.ROOT / 'firmware/catalog-v1.json'
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(bundled))
+    entry.update(owner_tested_linux=False, status_revision=2)
+    monkeypatch.setattr(feed, '_read', lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch)
+    result = feed.refresh(lambda _: None)[0]
+    assert not result.tested and result.tested_platforms == ()
+    assert 'Hardware test pending' in result.label
+
+
+@pytest.mark.parametrize('field,value', [('status_revision', -1), ('status_revision', True), ('status_revision', '2'), ('compatibility_note', []), ('compatibility_note', 'x' * 1025)])
+def test_invalid_compatibility_status_is_rejected(release, field, value):
+    catalog, _ = release
+    catalog['releases'][0][field] = value
+    with pytest.raises(ValueError, match='entry'):
+        feed._catalog(json.dumps(catalog))

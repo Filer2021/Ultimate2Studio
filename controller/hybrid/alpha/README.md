@@ -1,6 +1,8 @@
-# Studio Hybrid 0.1.0-beta.3 — stable beta
+# Studio Hybrid 0.1.0-beta.3 — Linux-tested beta
 
-**Current status (2026-12-01): owner-tested on Linux and Windows.** Beta.3 is the recommended stable beta. This promotion retains the tested application SHA-256 `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`; an existing beta.3 installation needs no reflash. Studio 0.4.3 displays both tested platforms. Apple hosts remain unqualified. Historical sections below describe the evidence available for each earlier release.
+**Current status (2026-12-02): Windows Bluetooth acceptance withdrawn.** Beta.3 works on the owner’s Manjaro setup. Windows Bluetooth Hybrid has wrong/overlapping gamepad input and keyboard/mouse reconnect failures. Windows USB worked. iPhone gamepad input and reconnect worked in the tested game/browser; keyboard/mouse and rumble remain unqualified. [Investigation and test scope](../../../docs/windows-bluetooth.md).
+
+The application SHA-256 remains `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`. Studio 0.4.4 corrects the platform labels and compatibility warnings without changing firmware. Historical acceptance claims below describe their original reports and are superseded by this correction. An existing successful Linux installation needs no reflash for this status update.
 
 This is a downstream modification of [ClosetPie107's MIT-licensed community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware), preserving its notices and attribution. See the [visual introduction and current installation guide](../../../README.md).
 
@@ -12,7 +14,7 @@ The existing four-byte mouse report already declared Wheel; its last byte now ca
 
 Runtime is 424/448 bytes, confirmed with both host and TC32 layouts. Static offset guards and independent GATT parity checks preserve host-visible fields despite the additional wheel state. Main cave use is 12,204/12,224 bytes and secondary use 768/768. A bounded profile-cycle expression avoids pulling in an unused modulo helper; compact defaults are checked against every original byte. All connection/input modes, Quick Layers, RGB and vibration paths remain.
 
-Tests exercise pointer + wheel together, Y-only behavior, deadzone, both directions, 1/128/255 steps/s, fractional accumulation, simultaneous clicks, bounded reports, failed-notify retry, new subscriptions, release and profile reset. Two independently built images match SHA-256 `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a` (build `e8115fd1de6d8b68`). Protected-region checks and byte-identical stock restoration simulation pass. The C suite passes 261,351 checks with ASan/UBSan. These are offline checks, separate from the owner’s subsequent Linux and Windows acceptance. The catalog records that acceptance without rewriting the original build provenance.
+Tests exercise pointer + wheel together, Y-only behavior, deadzone, both directions, 1/128/255 steps/s, fractional accumulation, simultaneous clicks, bounded reports, failed-notify retry, new subscriptions, release and profile reset. Two independently built images match SHA-256 `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a` (build `e8115fd1de6d8b68`). Protected-region checks and byte-identical stock restoration simulation pass. The C suite passes 261,351 checks with ASan/UBSan. These are offline checks, separate from the owner’s subsequent test reports and Windows failure correction. The catalog records that acceptance without rewriting the original build provenance.
 
 
 ## Historical beta.2: shared hardware tuning

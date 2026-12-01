@@ -1,5 +1,9 @@
 # Test plan and validation record
 
+## Studio 0.4.4 compatibility correction
+
+**219 application tests pass.** Status revisions allow newer cached or bundled metadata to withdraw an older acceptance claim. Tests cover both directions, equal revisions preferring refreshed metadata, full hardware-acceptance revocation, legacy promotion fallback, invalid status fields and visible in-app limitations without starting a firmware install. The Windows diagnostic script parses with the official PowerShell parser and its C# definitions compile on Linux; Windows API calls were not executed here. The script neither captures desktop input nor sends controller output. Firmware source, patch and image bytes are unchanged.
+
 ## Compatibility correction — 2026-12-02
 
 Subsequent owner testing withdraws the previous Windows acceptance. Hybrid beta.3 works on their Manjaro setup. On Windows Bluetooth it exposes wrong/overlapping gamepad controls and keyboard/mouse stop after a power cycle; Windows USB worked. iPhone gamepad input and reconnect worked in the tested game/browser; no JellyCar Worlds vibration was observed and keyboard/mouse were not established. See [the investigation record](windows-bluetooth.md). Earlier entries below are historical evidence, superseded by this report for current compatibility. Firmware bytes/provenance are unchanged.

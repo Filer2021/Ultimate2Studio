@@ -2,9 +2,11 @@
 
 ## Current recommendation
 
-**Studio 0.4.3** is the app release for Arch-based desktops. **Hybrid 0.1.0-beta.3** is the recommended **stable beta**, following the owner's successful Linux and Windows report on 2026-12-01. Its tested application SHA-256 remains `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`. Promotion changes catalog status, not firmware bytes; existing beta.3 users do not need to reflash. Studio itself remains a Linux app. Apple Hybrid hosts remain unqualified.
+**Studio 0.4.4** corrects the current firmware compatibility status. **Hybrid 0.1.0-beta.3** works on the owner’s Manjaro setup, but **Windows Bluetooth Hybrid has reported gamepad-input and reconnect failures**. The previous Windows stable-beta acceptance is withdrawn. iPhone gamepad input and reconnect worked in a limited test; keyboard/mouse and rumble are unqualified. Studio remains a Linux app.
 
-[Install Studio](install-arch.md) · [0.4.3 release notes](releases/v0.4.3.md) · [Recovery](recovery.md)
+Application SHA-256 remains `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`. No firmware was changed and no reflash is needed for this status correction. It is not a Windows firmware fix.
+
+[Install Studio](install-arch.md) · [0.4.4 release notes](releases/v0.4.4.md) · [Windows investigation](windows-bluetooth.md) · [Recovery](recovery.md)
 
 ## App releases and updates
 
@@ -37,6 +39,6 @@ The release packer reads committed Git trees, verifies each gitlink against `ups
 
 **Community** reads ClosetPie107's revision history, newest first. **Official** uses 8BitDo's controller catalog and direct downloads; only the exact reviewed stock v1.10 image is currently installable. **Studio Hybrid** uses the repository's `firmware/catalog-v1.json`. Private backups remain a separate recovery source.
 
-Each Studio firmware entry pins the Wireless-controller target, immutable artifact commit, patch SHA-256, reconstructed application SHA-256, source hash, minimum Studio version and offline validation flags. The catalog separately records owner testing and the recommendation; original offline provenance remains unchanged. Failed refreshes retain the last verified catalog. Refreshing never installs firmware.
+Each Studio firmware entry pins the Wireless-controller target, immutable artifact commit, patch SHA-256, reconstructed application SHA-256, source hash, minimum Studio version and offline validation flags. The catalog separately records owner testing, compatibility limitations and the recommendation; original offline provenance remains unchanged. Monotonic status revisions allow a newer cached or bundled correction to revoke an older testing claim as well as promote one. Failed refreshes retain the last verified catalog. Refreshing never installs firmware.
 
 Compiled patch JSON contains replacement sections; Studio privately validates the exact stock base before applying them. No compiler or local build directory is required for published builds. Calibration, bonds, private mappings and full device images are never published. Old alpha.3/.4 source snapshots remain under `firmware/source-archives` for provenance, and withdrawn versions stay recognizable for backups.

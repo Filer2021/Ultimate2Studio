@@ -2,7 +2,9 @@
 
 ## Current implementation
 
-Hybrid **0.1.0-beta.3** is now the recommended stable beta, with owner-reported Linux and Windows acceptance on 2026-12-01. It replaces Home+Y's Switch-compatible Bluetooth personality with an Xbox Elite-compatible BLE gamepad service and a separate keyboard/mouse service. Three profiles each provide Normal mappings, a held Quick Layer and RGB; matching onboard profiles share analog/motor tuning. Either stick supports pointer or vertical scrolling. Configure through direct normal USB in Studio 0.4.2 or later; 0.4.3 displays the tested-platform status. [Current guide](../controller/hybrid/alpha/README.md).
+Hybrid **0.1.0-beta.3** is Linux-tested on the owner’s Manjaro setup. The initial Windows acceptance was withdrawn on 2026-12-02 after incorrect Bluetooth gamepad input and reconnect failures. iPhone gamepad input and reconnect work in a limited test; keyboard/mouse and rumble are unqualified. [Current investigation](windows-bluetooth.md).
+
+Hybrid replaces Home+Y's Switch-compatible Bluetooth personality with an Xbox Elite-format BLE gamepad service and a separate keyboard/mouse service. Three profiles each provide Normal mappings, a held Quick Layer and RGB; matching onboard profiles share analog/motor tuning. Either stick supports pointer or vertical scrolling. Configure through direct normal USB in Studio 0.4.2 or later; 0.4.4 displays the corrected compatibility status. [Current guide](../controller/hybrid/alpha/README.md).
 
 The analysis below records earlier feasibility/model milestones. Statements about an excluded prototype, missing binary or pending host tests describe that historical stage, not the current beta release. This is Bluetooth HID; the host input stack determines which API games receive.
 
