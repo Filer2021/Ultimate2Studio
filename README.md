@@ -1,8 +1,8 @@
 # Ultimate 2 Studio
 
-A Linux desktop utility for the Xbox-layout **8BitDo Ultimate 2 Wireless**, using original 8BitDo firmware or [ClosetPie107’s community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). Studio 0.3.2 configures existing controller features, tests input and vibration, and manages reviewed firmware installations. Saved settings keep working after Studio closes.
+A Linux desktop utility for the Xbox-layout **8BitDo Ultimate 2 Wireless**, using original 8BitDo firmware or [ClosetPie107’s community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). Studio 0.3.3 configures existing controller features, tests input and vibration, and manages reviewed firmware installations. Saved settings keep working after Studio closes.
 
-The focused [Hybrid firmware](controller/hybrid/alpha/README.md) replaces Bluetooth Home+Y with gamepad, keyboard and mouse input, including one held **Quick Layer** per profile. **Alpha.6 retains native 8BitDo identity**, with owner-confirmed Linux Steam battery, extra buttons, keyboard and rumble after refreshing the Hybrid pairing. Studio 0.3.2 adds direct Hybrid vibration tests and labels the loaded stock settings bank. Earlier alpha.3–.5 have a confirmed Bluetooth rumble-callback defect and are withdrawn as new targets. Alpha.6 is prepared locally; GitHub catalog publication is pending authenticated access. Windows and Apple Hybrid support remain unqualified. The full firmware rewrite and receiver Hybrid remain out of scope.
+The focused [Hybrid firmware](controller/hybrid/alpha/README.md) replaces Bluetooth Home+Y with gamepad, keyboard and mouse input, including one held **Quick Layer** per profile. **Alpha.6 retains native 8BitDo identity**, with owner-confirmed Linux Steam battery, extra buttons, keyboard and rumble after refreshing the Hybrid pairing. Studio 0.3.3 adds direct Hybrid vibration tests and labels the loaded stock settings bank. Earlier alpha.3–.5 have a confirmed Bluetooth rumble-callback defect and are withdrawn as new targets. Alpha.6 is prepared locally; GitHub catalog publication is pending authenticated access. Windows and Apple Hybrid support remain unqualified. The full firmware rewrite and receiver Hybrid remain out of scope.
 
 ## Install on CachyOS / Arch Linux
 
@@ -25,6 +25,8 @@ Run Studio as your normal desktop user. The installer does not flash a controlle
 2. **Open Customize.** Load settings, then select the onboard profile you want to edit. Selecting it in Studio does not activate it on the controller; use the physical profile button for that.
 3. **Edit.** Lighting, Buttons, Sticks / triggers, Motion / vibration and Profiles / files share the same draft and profile selection. Lighting shows controls for the selected animation, including two rings of twelve independently editable LED squares in Custom mode.
 4. **Save to controller.** The save button stays visible below the editor. It reviews and saves all pending profile edits and the selected lighting animation after confirmation. Choosing a color alone does not write anything. Saved lighting appears when the corresponding profile is active.
+
+Use **Delete profile…** beside the profile selector to clear a slot in your draft, then **Save to controller…** to apply it. The three slots remain reusable; deleting the active profile returns the controller to Default after saving. Disabling a profile preserves its settings. LED swatches use a brighter screen preview; hex codes remain the exact stored values.
 
 Reload asks before discarding an unsaved draft. Export saves the last settings read from the controller. Import loads settings into a draft for review and saving.
 

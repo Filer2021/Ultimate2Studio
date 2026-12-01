@@ -341,3 +341,55 @@ def test_hybrid_bluetooth_rumble_requires_new_exact_descriptor(monkeypatch, tmp_
         bytes(113)
     )  # Original native is not enough.
     assert d.hybrid_rumble_path(endpoint) is None
+
+
+@pytest.mark.parametrize("active", [False, True])
+def test_delete_profile_draft_then_save_and_reuse(connection, active):
+    from types import SimpleNamespace
+
+    fake, endpoint = connection
+    doc = config.decode(bytes(fake.cfg))
+    for i in range(3):
+        doc = config.default_slot(doc, i, f"Saved {i + 1}")
+    doc["cur_slot"] = 1 if active else 0
+    raw, _ = config.encode(doc, bytes(fake.cfg))
+    raw = bytearray(raw)
+    raw[762] = 0xA5  # Unmodelled padding inside this slot must be preserved.
+    raw = bytes(raw)
+    fake.cfg[:] = raw
+    fake.pending[:] = raw
+    editor = Editor()
+    editor.load((raw, 2))
+    editor.slot = 1
+    editor.delete(SimpleNamespace(confirm=lambda *_: False, render=lambda: None))
+    assert editor.encoded()[1] == [] and bytes(fake.cfg) == raw
+    editor.delete(SimpleNamespace(confirm=lambda *_: True, render=lambda: None))
+    wanted, changes = editor.encoded()
+    assert bytes(fake.cfg) == raw  # No write simply by deleting in the draft.
+    assert "Delete Profile 2" in editor.review_changes(changes)
+    assert len(editor.review_changes(changes).splitlines()) == (2 if active else 1)
+    result = d.write_record(endpoint, raw, wanted)
+    after = config.decode(result)
+    assert after["slots"][1]["flag"] == "off" and after["slots"][1]["name"] == ""
+    assert after["slots"][0] == config.decode(raw)["slots"][0]
+    assert after["slots"][2] == config.decode(raw)["slots"][2]
+    assert after["cur_slot"] == (3 if active else 0) and result[762] == 0xA5
+    editor.load((result, 2))
+    editor.reset(SimpleNamespace(render=lambda: None))
+    recreated, _ = editor.encoded()
+    assert config.decode(recreated)["slots"][1]["flag"] == "enabled"
+    assert config.decode(recreated)["slots"][1]["led_dynamic"]["color"] == "#260032"
+
+
+def test_deleting_unsaved_new_profile_cancels_creation(connection):
+    from types import SimpleNamespace
+
+    _, endpoint = connection
+    editor = Editor()
+    editor.load(d.read_record(endpoint))
+    editor.slot = 2
+    ui = SimpleNamespace(confirm=lambda *_: True, render=lambda: None)
+    editor.reset(ui)
+    assert editor.has_draft()
+    editor.delete(ui)
+    assert not editor.has_draft() and editor.encoded()[1] == []

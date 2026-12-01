@@ -344,7 +344,7 @@ def test_dinput_extra_buttons_light_the_physical_parts(win, monkeypatch):
 
 
 def test_color_picker_updates_only_the_chosen_ring_led(win, monkeypatch):
-    from studio.widgets import LedRing
+    from studio.widgets import LedRing, led_preview_color
     from PySide6.QtGui import QColor
     from PySide6.QtWidgets import QColorDialog
     from PySide6.QtTest import QTest
@@ -362,7 +362,7 @@ def test_color_picker_updates_only_the_chosen_ring_led(win, monkeypatch):
     monkeypatch.setattr(QColorDialog, "getColor", lambda *args: QColor("#35c6ef"))
     QTest.mouseClick(rings[1].buttons[4], Qt.LeftButton)
     assert rings[1].colors[4] == "#35c6ef"
-    assert "#35c6ef" in rings[1].buttons[4].styleSheet()
+    assert led_preview_color("#35c6ef").name() in rings[1].buttons[4].styleSheet()
     assert win.editor.encoded()[1] == ["slots/0/led_single/colors/16"]
     assert win.editor.raw == record
 
@@ -635,4 +635,75 @@ def test_hybrid_reload_confirmation_and_persistent_save_dispatch(win, monkeypatc
         len(reads) == 2
         and win.hybrid_editor is not page
         and not win.hybrid_editor.dirty()
+    )
+
+
+def test_led_previews_are_visible_opaque_and_preserve_saved_colors(win):
+    from PySide6.QtCore import QSize
+    from PySide6.QtGui import QIcon
+    from studio.widgets import led_preview_color, color_icon, LedRing
+
+    assert led_preview_color("#000000").name() == "#000000"
+    assert led_preview_color("#ffffff").name() == "#ffffff"
+    assert led_preview_color("#ff00ff").name() == "#ff00ff"
+    assert (
+        led_preview_color("#260032").red() > 38
+        and led_preview_color("#260032").blue() > 50
+    )
+    assert led_preview_color("#10260032").alpha() == 255
+    for mode in (QIcon.Normal, QIcon.Active, QIcon.Disabled, QIcon.Selected):
+        c = (
+            color_icon("#260032")
+            .pixmap(QSize(42, 26), mode)
+            .toImage()
+            .pixelColor(10, 10)
+        )
+        assert c == led_preview_color("#260032")
+    raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    doc = config.default_slot(config.decode(raw), 0, "Preview")
+    saved, _ = config.encode(doc, raw)
+    win.editor.load((saved, 4))
+    win.go("RGB Lighting")
+    rings = win.scroll.widget().findChildren(LedRing)
+    assert rings[0].colors[0] == "#7e3200"
+    assert led_preview_color("#7e3200").name() in rings[0].buttons[0].styleSheet()
+    assert "#7e3200" in rings[0].buttons[0].toolTip()
+    assert win.editor.raw == saved and not win.editor.has_draft()
+    assert win.editor.encoded()[1] == []
+
+
+def test_delete_control_and_disabled_profile_have_distinct_behaviour(win, monkeypatch):
+    from PySide6.QtWidgets import QCheckBox, QComboBox
+
+    raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    doc = config.default_slot(config.decode(raw), 0, "To delete")
+    doc["slots"][0]["led_dynamic"]["color"] = "#10dbbc"
+    saved, _ = config.encode(doc, raw)
+    win.editor.load((saved, 2))
+    win.go("Profiles")
+    enabled = next(
+        w
+        for w in win.scroll.widget().findChildren(QCheckBox)
+        if w.text() == "Use this onboard profile"
+    )
+    enabled.setChecked(False)
+    assert win.editor.slot_data["flag"] == "disabled"
+    assert win.editor.slot_data["led_dynamic"]["color"] == "#10dbbc"
+    enabled = next(
+        w
+        for w in win.scroll.widget().findChildren(QCheckBox)
+        if w.text() == "Use this onboard profile"
+    )
+    enabled.setChecked(True)
+    assert win.editor.slot_data["led_dynamic"]["color"] == "#10dbbc"
+    monkeypatch.setattr(win, "confirm", lambda *_: True)
+    win.go("RGB Lighting")
+    win.scroll.widget().findChild(QPushButton, "deleteProfile").click()
+    assert win.editor.slot_data["flag"] == "off" and win.editor.raw == saved
+    combo = win.scroll.widget().findChild(QComboBox, "editingProfile")
+    assert combo.itemText(0) == "Profile 1 · Empty"
+    assert not win.scroll.widget().findChild(QPushButton, "deleteProfile").isEnabled()
+    assert any(
+        b.text() == "Create profile in draft"
+        for b in win.scroll.widget().findChildren(QPushButton)
     )

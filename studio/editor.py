@@ -1,26 +1,28 @@
 """Native controls edit a local copy. The device adapter owns every read and commit."""
 
 import copy
+
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QHeaderView,
-    QTableWidget,
-    QTableWidgetItem,
     QCheckBox,
     QColorDialog,
     QFormLayout,
     QHBoxLayout,
+    QHeaderView,
     QLineEdit,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
 )
 from ultimate2 import config
-from ultimate2.gui.catalog import DISPLAY, KEY_NAMES, GYRO_KEYS
+from ultimate2.gui.catalog import DISPLAY, GYRO_KEYS, KEY_NAMES
 from ultimate2.protocol import THEMES
-from .widgets import LedRing, color_icon, button, card, label
+
 from .widgets import ComboBox as QComboBox
 from .widgets import DoubleSpinBox as QDoubleSpinBox
+from .widgets import LedRing, button, card, color_icon, label
 from .widgets import SpinBox as QSpinBox
 
 
@@ -94,11 +96,13 @@ class Editor:
         self.pending_feedback = None
         self.draft_feedback = None
         self.wanted_theme = None
+        self.deleted_slots = set()
 
     def load(self, data):
         self.raw, self.theme = data
         self.wanted_theme = self.theme
         self.doc = config.decode(self.raw)
+        self.deleted_slots = set()
 
     def has_draft(self):
         return bool(
@@ -128,13 +132,24 @@ class Editor:
         slots = QComboBox()
         slots.setObjectName("editingProfile")
         for i, slot in enumerate(self.doc["slots"]):
-            slots.addItem(f"Profile {i + 1} · {slot['name'] or 'Empty'}", i)
+            name = (
+                (slot["name"] or "Untitled")
+                if slot["flag"] in ("enabled", "disabled")
+                else "Empty"
+            )
+            if slot["flag"] == "disabled":
+                name += " · Disabled"
+            slots.addItem(f"Profile {i + 1} · {name}", i)
         slots.setCurrentIndex(self.slot)
         slots.currentIndexChanged.connect(
             lambda i: (setattr(self, "slot", i), ui.render())
         )
         toolbar.addWidget(slots, 1)
         toolbar.addWidget(button("Reload settings", ui.read_config))
+        remove = button("Delete profile…", lambda: self.delete(ui))
+        remove.setObjectName("deleteProfile")
+        remove.setEnabled(self.slot_data["flag"] in ("enabled", "disabled"))
+        toolbar.addWidget(remove)
 
         def pending():
             ui.update_draft()
@@ -205,10 +220,13 @@ class Editor:
             enabled.setChecked(self.slot_data["flag"] == "enabled")
 
             def enable(on):
-                if on and self.slot_data["flag"] != "enabled":
-                    self.doc["slots"][self.slot] = self.defaults()
+                if on:
+                    if self.slot_data["flag"] not in ("enabled", "disabled"):
+                        self.reset(ui)
+                        return
+                    self.slot_data["flag"] = "enabled"
                 else:
-                    self.slot_data["flag"] = "off"
+                    self.slot_data["flag"] = "disabled"
                 ui.render()
 
             enabled.toggled.connect(enable)
@@ -238,14 +256,31 @@ class Editor:
             row.addWidget(button("Import settings…", ui.import_config))
             return
         if self.slot_data["flag"] != "enabled":
-            box = card(layout, "Empty profile")
+            disabled = self.slot_data["flag"] == "disabled"
+            box = card(layout, "Disabled profile" if disabled else "Empty profile")
             box.addWidget(
                 label(
-                    "This profile is not enabled. Enable it in your draft, choose its settings, then save to the controller."
+                    "This profile is disabled. Enable it to keep editing its saved settings."
+                    if disabled
+                    else "This slot is empty. Create a profile in your draft, choose its settings, then save to the controller."
                 )
             )
+
+            def enable_profile():
+                if disabled:
+                    self.slot_data["flag"] = "enabled"
+                    ui.render()
+                else:
+                    self.reset(ui)
+
             box.addWidget(
-                button("Enable this profile in draft", lambda: self.reset(ui), True)
+                button(
+                    "Enable this profile in draft"
+                    if disabled
+                    else "Create profile in draft",
+                    enable_profile,
+                    True,
+                )
             )
             return
         if section == "Button Mapping":
@@ -372,6 +407,11 @@ class Editor:
                     else "Colors match the loaded profile. Choose colors or an animation, then save to apply."
                 )
 
+            box.addWidget(
+                label(
+                    "Swatches show a brighter LED preview; saved RGB codes and controller colors are unchanged."
+                )
+            )
             self.pending_feedback = pending
 
             def choose_theme(_):
@@ -490,8 +530,62 @@ class Editor:
             self.draft_feedback()
 
     def reset(self, ui):
+        if self.slot in self.deleted_slots:
+            saved = config.decode(self.raw)
+            if saved["cur_slot"] == self.slot and self.doc["cur_slot"] == 3:
+                self.doc["cur_slot"] = self.slot
+            self.deleted_slots.discard(self.slot)
         self.doc["slots"][self.slot] = self.defaults()
         ui.render()
+
+    def delete(self, ui):
+        index = self.slot
+        if self.slot_data["flag"] not in ("enabled", "disabled"):
+            return
+        if not ui.confirm(
+            "Delete profile from draft",
+            f"Clear Profile {index + 1} ({self.slot_data['name'] or 'Untitled'})? "
+            "Its slot will become empty and reusable. This is a draft change until you review and save to the controller.",
+        ):
+            return
+        saved = config.decode(self.raw)
+        if saved["slots"][index]["flag"] not in ("enabled", "disabled"):
+            # Creating and deleting an unsaved profile cancels that draft.
+            self.doc["slots"][index] = copy.deepcopy(saved["slots"][index])
+        else:
+            empty = config.decode(bytes([0xFF]) * len(self.raw))["slots"][index]
+            empty.update(flag="off", name="")  # Firmware's documented deleted marker.
+            self.doc["slots"][index] = empty
+            self.deleted_slots.add(index)
+            if self.doc["cur_slot"] == index:
+                self.doc["cur_slot"] = (
+                    3  # Default after saving removal of the active profile.
+                )
+        ui.render()
+
+    def review_changes(self, changes):
+        saved = config.decode(self.raw)["slots"]
+        removed = {
+            i for i in self.deleted_slots if self.doc["slots"][i]["flag"] == "off"
+        }
+        lines = [
+            f"Delete Profile {i + 1} · {saved[i]['name'] or 'Untitled'}; leave an empty reusable slot"
+            for i in sorted(removed)
+        ]
+        other = []
+        for path in changes:
+            parts = path.split("/")
+            if len(parts) > 1 and parts[0] == "slots" and int(parts[1]) in removed:
+                continue
+            if path == "cur_slot" and config.decode(self.raw)["cur_slot"] in removed:
+                lines.append("Return the controller to its Default profile")
+            else:
+                other.append(describe_change(path, saved, self.doc["slots"]))
+        all_lines = lines + other
+        return "\n".join(
+            all_lines[:14]
+            + ([f"… and {len(all_lines) - 14} more"] if len(all_lines) > 14 else [])
+        )
 
     def features(self, layout):
         box = card(layout, "Stick and trigger options")
@@ -536,7 +630,8 @@ class Editor:
         value = value if i is None else value[i]
         w = QPushButton(value)
         w.setIcon(color_icon(value))
-        w.setIconSize(QSize(28, 20))
+        w.setIconSize(QSize(42, 26))
+        w.setToolTip("Saved RGB " + value + " · brightness-adjusted LED preview")
 
         def choose():
             c = QColorDialog.getColor(QColor(w.text()), w, title)
@@ -544,6 +639,7 @@ class Editor:
                 v = c.name()
                 w.setText(v)
                 w.setIcon(color_icon(v))
+                w.setToolTip("Saved RGB " + v + " · brightness-adjusted LED preview")
                 if i is None:
                     self.set_value(group, key, v)
                 else:

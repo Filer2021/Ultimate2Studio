@@ -1,17 +1,17 @@
-from PySide6.QtCore import Qt, QPointF, QRectF, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
-    QSpinBox,
     QFrame,
     QGridLayout,
     QLabel,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
-    QSizePolicy,
 )
 from ultimate2.gui import geometry as g
 from ultimate2.gui.catalog import DISPLAY
@@ -123,7 +123,13 @@ class ControllerDrawing(QWidget):
             self.shapes[name] = trans.map(path)
             active = name in self.pressed
             selected = name == self.selected
-            border = "#ffbf61" if selected else "#53e2c1" if name in self.flashes else "#93acb7"
+            border = (
+                "#ffbf61"
+                if selected
+                else "#53e2c1"
+                if name in self.flashes
+                else "#93acb7"
+            )
             p.setPen(QPen(QColor(border), 4 if selected or name in self.flashes else 1))
             p.setBrush(QColor("#53e2c1" if active else "#1c2b35"))
             p.drawPath(path)
@@ -131,7 +137,13 @@ class ControllerDrawing(QWidget):
                 side = name[0]
                 dx, dy = self.axes.get(side + "X", 0), self.axes.get(side + "Y", 0)
                 center = path.boundingRect().center() + QPointF(dx * 16, dy * 16)
-                p.setBrush(QColor("#53e2c1" if active or max(abs(dx), abs(dy)) > 0.08 else "#445b68"))
+                p.setBrush(
+                    QColor(
+                        "#53e2c1"
+                        if active or max(abs(dx), abs(dy)) > 0.08
+                        else "#445b68"
+                    )
+                )
                 p.drawEllipse(center, 15, 15)
             if txt:
                 p.setPen(QColor("#0e2824" if active else "#edf8f7"))
@@ -146,7 +158,9 @@ class ControllerDrawing(QWidget):
             if name not in {"LT", "RT", "LB", "RB", "P3", "P4", "P1"}:
                 continue
             callouts = (
-                [("PL", "l", 176, "P2"), ("PR", "r", 264, "P1")] if name == "P1" else [(title, side, x, name)]
+                [("PL", "l", 176, "P2"), ("PR", "r", 264, "P1")]
+                if name == "P1"
+                else [(title, side, x, name)]
             )
             for title, side, end_x, name in callouts:
                 left = side == "l"
@@ -215,14 +229,22 @@ class LivePanel(QFrame):
         axes = dict(reader.axes) if reader else {}
         down = reader.pressed if reader else set()
         flashes = reader.flashes if reader else set()
-        if axes != self.drawing.axes or down != self.drawing.pressed or flashes != self.drawing.flashes:
+        if (
+            axes != self.drawing.axes
+            or down != self.drawing.pressed
+            or flashes != self.drawing.flashes
+        ):
             self.drawing.flashes = flashes
             self.drawing.axes, self.drawing.pressed = axes, down
             self.drawing.update()
         for side, widget in self.sticks.items():
             x, y = axes.get(side + "X"), axes.get(side + "Y")
             name = "Left stick" if side == "L" else "Right stick"
-            txt = f"{name}   X {x:+.0%}   Y {y:+.0%}" if x is not None and y is not None else name + "   —"
+            txt = (
+                f"{name}   X {x:+.0%}   Y {y:+.0%}"
+                if x is not None and y is not None
+                else name + "   —"
+            )
             txt = txt.replace("-0%", "0%").replace("+0%", "0%")
             if widget.text() != txt:
                 widget.setText(txt)
@@ -231,19 +253,50 @@ class LivePanel(QFrame):
             meter.setFormat(key + "    " + ("%p%" if level is not None else "—"))
             meter.setValue(round((level or 0) * 100))
         if reader:
-            message = "Held   " + (", ".join(sorted(DISPLAY.get(name, name) for name in down)) or "None")
+            message = "Held   " + (
+                ", ".join(sorted(DISPLAY.get(name, name) for name in down)) or "None"
+            )
             if reader.last:
                 message += "     ·     Last   " + reader.last
         if message != self.activity.text():
             self.activity.setText(message)
 
 
+def led_preview_color(value):
+    """Preview LED channel intensity on an sRGB screen; never encode this value.
+
+    Low PWM/channel values look much darker if used as encoded screen RGB.
+    This is a visibility preview, not a calibrated model of the physical LEDs.
+    The controller's 32-bit RGB fields have no display-opacity semantics.
+    """
+    stored = QColor("#" + value.lstrip("#")[-6:])
+
+    def screen(channel):
+        linear = channel / 255
+        return round(
+            255
+            * (
+                12.92 * linear
+                if linear <= 0.0031308
+                else 1.055 * linear ** (1 / 2.4) - 0.055
+            )
+        )
+
+    return QColor(
+        *(screen(channel) for channel in (stored.red(), stored.green(), stored.blue()))
+    )
+
+
 def color_icon(value):
     from PySide6.QtGui import QIcon, QPixmap
 
-    pixmap = QPixmap(28, 20)
-    pixmap.fill(QColor(value))
-    return QIcon(pixmap)
+    pixmap = QPixmap(42, 26)
+    pixmap.fill(led_preview_color(value))
+    icon = QIcon()
+    # Keep the preview color intact when the desktop style generates icon modes.
+    for mode in (QIcon.Normal, QIcon.Active, QIcon.Disabled, QIcon.Selected):
+        icon.addPixmap(pixmap, mode)
+    return icon
 
 
 class LedRing(QWidget):
@@ -263,7 +316,9 @@ class LedRing(QWidget):
         self.center = QLabel(side + "\njoystick", self.hub)
         self.center.setAlignment(Qt.AlignCenter)
         self.center.setGeometry(4, 4, 90, 90)
-        self.center.setStyleSheet("background: transparent; border: none; color: #e9f5f3;")
+        self.center.setStyleSheet(
+            "background: transparent; border: none; color: #e9f5f3;"
+        )
         for index, value in enumerate(colors):
             w = QPushButton(self)
             w.setFixedSize(28, 28)
@@ -277,22 +332,26 @@ class LedRing(QWidget):
         self.colors[index] = value
         w = self.buttons[index]
         w.setStyleSheet(
-            f"QPushButton {{background-color: {value}; border: 2px solid #76848c; border-radius: 3px;}}"
+            f"QPushButton {{background-color: {led_preview_color(value).name()}; border: 2px solid #76848c; border-radius: 3px;}}"
             "QPushButton:focus {border: 3px solid palette(highlight);}"
         )
-        w.setToolTip(f"LED {index + 1} · {value}")
+        w.setToolTip(
+            f"LED {index + 1} · Saved RGB {value} · brightness-adjusted screen preview"
+        )
         w.setAccessibleDescription(value)
 
     def choose(self, index):
         from PySide6.QtWidgets import QColorDialog
 
-        color = QColorDialog.getColor(QColor(self.colors[index]), self, self.buttons[index].accessibleName())
+        color = QColorDialog.getColor(
+            QColor(self.colors[index]), self, self.buttons[index].accessibleName()
+        )
         if color.isValid():
             self.paint_color(index, color.name())
             self.colorChanged.emit(index, color.name())
 
     def resizeEvent(self, event):
-        from math import sin, cos, pi
+        from math import cos, pi, sin
 
         cx, cy = self.width() / 2, 112
         self.hub.setGeometry(round(cx - 49), round(cy - 49), 98, 98)

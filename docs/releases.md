@@ -1,6 +1,6 @@
 # Project and firmware distribution
 
-The public project is [Filer2021/Ultimate2Studio](https://github.com/Filer2021/Ultimate2Studio). Start with the [CachyOS / Arch installation guide](install-arch.md). Studio 0.3.2 keeps Hybrid editing inside a dedicated sidebar page below Customize. Drafts survive navigation, and Reload/Import/Export/Save share one fixed bottom bar. Read/save still requires normal direct USB.
+The public project is [Filer2021/Ultimate2Studio](https://github.com/Filer2021/Ultimate2Studio). Start with the [CachyOS / Arch installation guide](install-arch.md). Studio 0.3.3 keeps Hybrid editing inside a dedicated sidebar page below Customize. Drafts survive navigation, and Reload/Import/Export/Save share one fixed bottom bar. Read/save still requires normal direct USB.
 
 ## Three firmware sources
 
@@ -24,3 +24,8 @@ Old alpha.3/.4 source snapshots are included under `firmware/source-archives` be
 ## Application releases
 
 The GitHub workflow validates the utility and host controller tests. A `v*` tag publishes a tracked source archive and SHA-256 checksums. Archives omit submodule contents; `scripts/setup` restores the exact upstream revisions. Use `./scripts/setup --arch` on CachyOS/Arch; the generic setup retains pinned pip dependencies for developers. Initial setup requires Internet access. See [testing](testing.md) for the distinction between automated and physical acceptance.
+
+
+Studio 0.3.3 adds **Delete profile…** to Customize. It clears the selected slot in a draft using the documented deleted marker, preserves the other two profiles and requires the existing save review. The active slot falls back to Default on a saved deletion. Disable/re-enable is separate and preserves settings. Tests exercise deletion/recreation against the simulated stock protocol, including cancellation and reserved-byte preservation; no owner profile was removed during development.
+
+LED previews apply screen brightness correction and keep the exact stored RGB code beside the swatch. Qt's disabled-icon generation no longer dims the preview, and unused high bytes are not interpreted as screen opacity. This is an appearance preview, not measured physical brightness; reading/rendering it does not change controller colors, and the picker still edits the stored RGB code.

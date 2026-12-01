@@ -45,7 +45,7 @@ from . import (
     hybrid,
     published_firmware,
 )
-from .editor import Editor, describe_change
+from .editor import Editor
 from .widgets import LivePanel, button, card, label
 from .widgets import ComboBox as QComboBox
 from .live_input import GamepadInput
@@ -723,13 +723,7 @@ class Window(QMainWindow):
             else:
                 self.status.setText("No pending profile changes.")
             return
-        saved_slots = config.decode(self.editor.raw)["slots"]
-        display = []
-        for path in changes[:14]:
-            display.append(describe_change(path, saved_slots, self.editor.doc["slots"]))
-        if len(changes) > len(display):
-            display.append(f"… and {len(changes) - len(display)} more")
-        details = "\n".join(display)
+        details = self.editor.review_changes(changes)
         if self.confirm(
             "Save controller settings",
             "Save all pending profile changes to the connected controller?"
