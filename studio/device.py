@@ -302,6 +302,37 @@ def dinput_rumble_path(endpoint):
     return candidates[0] if len(candidates) == 1 else None
 
 
+def hybrid_rumble_path(endpoint):
+    """Only corrected Hybrid's exact descriptor permits this Bluetooth test.
+
+    Old/native 2dc8:6012 alone is insufficient: alpha.3-.5 have a bad callback.
+    """
+    if (
+        endpoint is None
+        or endpoint.transport != "bluetooth"
+        or endpoint.vid != 0x2DC8
+        or endpoint.pid != 0x6012
+    ):
+        return None
+    marker = bytes.fromhex("750895028103190029a4150026a400750895068100")
+    candidates = []
+    for node in (Path(discovery.SYS) / "class/hidraw").glob("hidraw*"):
+        hid = (node / "device").resolve()
+        if hid.name != endpoint.port:
+            continue
+        try:
+            desc = (hid / "report_descriptor").read_bytes()
+            if (
+                len(desc) == 198
+                and marker in desc
+                and bytes.fromhex("8505150026ff00750895049102") in desc
+            ):
+                candidates.append(str(Path(discovery.DEV) / node.name))
+        except OSError:
+            continue
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def test_dinput_rumble(path, motor):
     import os
     import time
@@ -328,7 +359,7 @@ def test_dinput_rumble(path, motor):
 def rumble_supported(endpoint):
     from evdev import InputDevice, ecodes as ev
 
-    if dinput_rumble_path(endpoint):
+    if dinput_rumble_path(endpoint) or hybrid_rumble_path(endpoint):
         return True
     if endpoint is None or not endpoint.input:
         return False
@@ -350,7 +381,7 @@ def test_rumble(endpoint, motor):
         raise ValueError("Unknown vibration motor")
     if endpoint not in enumerate_usb():
         raise ValueError("The gamepad connection changed. Refresh and try again.")
-    hid_path = dinput_rumble_path(endpoint)
+    hid_path = dinput_rumble_path(endpoint) or hybrid_rumble_path(endpoint)
     if hid_path:
         test_dinput_rumble(hid_path, motor)
         return

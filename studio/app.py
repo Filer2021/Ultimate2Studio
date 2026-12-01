@@ -53,6 +53,7 @@ from .live_input import GamepadInput
 SECTIONS = {
     "Controller": "input-gaming",
     "Customize": "preferences-desktop-gaming",
+    "Hybrid Settings": "input-keyboard",
     "Firmware": "system-software-update",
     "Controller Guide": "help-contents",
     "Settings": "configure",
@@ -101,6 +102,7 @@ class Window(QMainWindow):
         except (OSError, ValueError, TypeError):
             self.studio_builds = []
         self.editor = Editor()
+        self.hybrid_editor = None
         self.endpoints = ()
         self.endpoint = None
         self.info = {}
@@ -164,6 +166,21 @@ class Window(QMainWindow):
         self.save_bar.setObjectName("saveBar")
         save_layout = QHBoxLayout(self.save_bar)
         save_layout.setContentsMargins(22, 9, 22, 9)
+        self.hybrid_actions = []
+        for title, method in (
+            ("Reload", "reload"),
+            ("Import…", "import_file"),
+            ("Export…", "export_file"),
+        ):
+            action = button(
+                title,
+                lambda m=method: (
+                    getattr(self.hybrid_editor, m)() if self.hybrid_editor else None
+                ),
+            )
+            self.hybrid_actions.append(action)
+            save_layout.addWidget(action)
+            action.hide()
         self.draft_hint = label("")
         save_layout.addWidget(self.draft_hint, 1)
         save = button("Save to controller…", self.save_customization, True)
@@ -272,7 +289,11 @@ class Window(QMainWindow):
             self.status.setText(self.lines[-1])
 
     def poll(self, force=False):
-        if self.job or QApplication.activeModalWidget():
+        if (
+            self.job
+            or (self.hybrid_editor and self.hybrid_editor.worker)
+            or QApplication.activeModalWidget()
+        ):
             return
         rows = devices.enumerate_usb()
         changed = rows != self.endpoints
@@ -389,6 +410,10 @@ class Window(QMainWindow):
     def render(self):
         self.console = None
         self.live_panel = None
+        if self.hybrid_editor:
+            # Keep this draft alive when the surrounding page is rebuilt.
+            self.hybrid_editor.setParent(self)
+            self.hybrid_editor.hide()
         content = QWidget()
         l = QVBoxLayout(content)
         l.setAlignment(Qt.AlignTop)
@@ -398,6 +423,7 @@ class Window(QMainWindow):
         {
             "Controller": self.overview,
             "Customize": self.customize,
+            "Hybrid Settings": self.hybrid_settings,
             "Firmware": self.firmware,
             "Controller Guide": self.controller_guide,
             "Settings": self.preferences,
@@ -522,31 +548,85 @@ class Window(QMainWindow):
         tabs.setCurrentIndex(list(CUSTOMIZE_TABS.values()).index(self.editor_section))
         tabs.currentChanged.connect(self.change_editor_tab)
         l.addWidget(tabs)
-        if self.alpha_builds and self.editor_section == "Button Mapping":
-            box = card(l, "Bluetooth Hybrid mappings · alpha")
-            box.addWidget(
-                label(
-                    "Hybrid has three separate mapping profiles for Home + Y Bluetooth. Edit buttons, keyboard keys, mouse buttons and stick-to-mouse settings through direct USB."
-                )
-            )
-            edit = button("Edit Hybrid mappings…", self.open_hybrid, True)
-            edit.setEnabled(self.has_pad() and not self.info.get("wireless"))
-            box.addWidget(edit)
         self.editor.draw(self, self.editor_section, l)
 
-    def open_hybrid(self):
+    def hybrid_target(self):
         endpoint = self.endpoint
+        if (
+            endpoint
+            and not self.info.get("wireless")
+            and endpoint.pid in (0x310B, 0x6012)
+            and management.path_for(endpoint)
+        ):
+            return endpoint
+        return None
+
+    def hybrid_connected(self):
+        return bool(
+            self.hybrid_editor and self.hybrid_target() == self.hybrid_editor.endpoint
+        )
+
+    def hybrid_settings(self, layout):
+        box = card(layout, "Bluetooth Hybrid profiles")
+        box.addWidget(
+            label(
+                "Configure the three Home + Y profiles and their held Quick Layers here. Stock lighting and gamepad profiles remain in Customize. Hybrid mappings work after Studio closes."
+            )
+        )
+        target = self.hybrid_target()
+        state = (
+            "Normal USB is ready for Hybrid settings."
+            if target
+            else "Connect normally by USB to read or save Hybrid settings. Bluetooth and the receiver provide input testing; they do not provide Hybrid configuration."
+        )
+        if self.hybrid_editor and not self.hybrid_connected():
+            state += " Your current draft is retained. Reload after reconnecting before saving."
+        box.addWidget(label(state))
+        if self.hybrid_editor:
+            layout.addWidget(self.hybrid_editor, 1)
+            self.hybrid_editor.show()
+        else:
+            load = button("Load Hybrid settings", self.open_hybrid, True)
+            load.setEnabled(target is not None)
+            box.addWidget(load)
+            box.addWidget(
+                label(
+                    "Requires Studio Hybrid firmware. Loading only reads the controller and never changes firmware or mappings."
+                )
+            )
+
+    def open_hybrid(self):
+        if self.hybrid_editor and self.hybrid_editor.worker:
+            return
+        endpoint = self.hybrid_target()
+        if endpoint is None:
+            self.log("Connect normally by direct USB to load Hybrid settings.")
+            return
+        if (
+            self.hybrid_editor
+            and self.hybrid_editor.dirty()
+            and not self.confirm(
+                "Reload Hybrid settings",
+                "Discard the current Hybrid draft and read the controller again?",
+            )
+        ):
+            return
 
         def read(log):
             with management.session(endpoint) as channel:
                 return hybrid.read(channel)
 
         def loaded(snapshot):
-            from .hybrid_dialog import HybridDialog
+            from .hybrid_page import HybridPage
 
-            QTimer.singleShot(0, lambda: HybridDialog(self, endpoint, snapshot).exec())
+            previous = self.hybrid_editor
+            self.hybrid_editor = HybridPage(self, endpoint, snapshot)
+            self.hybrid_editor.changed.connect(self.update_draft)
+            self.go("Hybrid Settings")
+            if previous:
+                previous.deleteLater()
 
-        self.busy("Reading Hybrid alpha mappings…", read, loaded)
+        self.busy("Reading Hybrid mappings…", read, loaded)
 
     def change_editor_tab(self, index):
         self.editor_section = list(CUSTOMIZE_TABS.values())[index]
@@ -554,6 +634,10 @@ class Window(QMainWindow):
         self.scroll.widget().findChild(QTabBar, "customizeTabs").setFocus()
 
     def save_customization(self):
+        if self.current == "Hybrid Settings":
+            if self.hybrid_editor:
+                self.hybrid_editor.apply()
+            return
         theme = (
             self.editor.wanted_theme
             if self.editor_section == "RGB Lighting"
@@ -563,6 +647,27 @@ class Window(QMainWindow):
         self.review(theme=theme)
 
     def update_draft(self):
+        for action in self.hybrid_actions:
+            action.setVisible(
+                self.current == "Hybrid Settings" and self.hybrid_editor is not None
+            )
+        if self.current == "Hybrid Settings":
+            page = self.hybrid_editor
+            self.save_bar.setVisible(page is not None)
+            self.save_configuration.setEnabled(
+                bool(
+                    page
+                    and not page.worker
+                    and self.hybrid_connected()
+                    and page.dirty()
+                )
+            )
+            self.draft_hint.setText(
+                "Unsaved Hybrid changes"
+                if page and page.dirty()
+                else "No pending Hybrid changes"
+            )
+            return
         visible = self.current == "Customize" and self.editor.raw is not None
         self.save_bar.setVisible(visible)
         self.save_configuration.setEnabled(self.has_pad() and self.editor.has_draft())
@@ -1250,7 +1355,15 @@ class Window(QMainWindow):
                     self,
                     "Firmware installation complete",
                     f"{fw.NAMES[key]} was installed and the complete flash readback passed.\n\n"
-                    "Unplug USB, power-cycle the controller, then reconnect normally to test it.",
+                    "Unplug USB, power-cycle the controller, then reconnect normally to test it."
+                    + (
+                        "\n\nWhen upgrading to Hybrid alpha.6 from an earlier alpha: remove only the old 8BitDo Hybrid pairing from this PC, then pair it again with Home + Y. The report layout changed; reconnecting alone can retain the old layout and show false button presses. Leave native and Xbox pairings untouched."
+                        if any(
+                            b.key == key and b.version == "0.1.0-alpha.6"
+                            for b in (*self.alpha_builds, *self.studio_builds)
+                        )
+                        else ""
+                    ),
                 )
 
             self.busy(
@@ -1453,15 +1566,18 @@ class Window(QMainWindow):
         QDesktopServices.openUrl(QUrl(url))
 
     def closeEvent(self, event):
-        if self.job:
+        if self.job or (self.hybrid_editor and self.hybrid_editor.worker):
             self.status.setText(
                 "Wait for the active operation to finish before closing Studio."
             )
             event.ignore()
             return
-        if self.editor.has_draft():
+        if self.editor.has_draft() or (
+            self.hybrid_editor and self.hybrid_editor.dirty()
+        ):
             if not self.confirm(
-                "Discard edits", "Close Studio and discard unapplied profile changes?"
+                "Discard edits",
+                "Close Studio and discard unsaved Customize or Hybrid changes?",
             ):
                 event.ignore()
                 return

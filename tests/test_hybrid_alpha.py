@@ -113,7 +113,7 @@ def test_all_buttons_profiles_and_stick_mouse_save_through_real_c(channel, tmp_p
     saved = hybrid.read(channel)
     assert (
         saved.identity.variant == "Hybrid BLE"
-        and saved.identity.version == "0.1.0-alpha.5"
+        and saved.identity.version == "0.1.0-alpha.6"
         and saved.schema == 4
     )
     profiles = [bytearray(p) for p in saved.profiles]
@@ -166,15 +166,15 @@ def test_invalid_assignment_rejected_without_device_commands(channel):
     assert not channel.commands
 
 
-def test_dialog_edits_any_button_and_stick_without_writing(channel, monkeypatch):
+def test_page_edits_any_button_and_stick_without_writing(channel, monkeypatch):
     from PySide6.QtWidgets import QApplication
 
-    from studio.hybrid_dialog import HybridDialog
+    from studio.hybrid_page import HybridPage
 
     app = QApplication.instance() or QApplication([])
     saved = hybrid.read(channel)
     channel.commands.clear()
-    dialog = HybridDialog(None, None, saved)
+    dialog = HybridPage(None, None, saved)
     dialog.show()
     app.processEvents()
     dialog.editor.controls.setCurrentRow(1)
@@ -238,7 +238,7 @@ def test_hold_mouse_round_trip_and_legacy_firmware_guard(channel):
 def test_schema_two_read_import_and_editor_compatibility(channel, monkeypatch):
     from PySide6.QtWidgets import QApplication
 
-    from studio.hybrid_dialog import HybridDialog
+    from studio.hybrid_page import HybridPage
 
     class Legacy:
         def query(self, command, payload=b""):
@@ -254,7 +254,7 @@ def test_schema_two_read_import_and_editor_compatibility(channel, monkeypatch):
     assert saved.schema == 2 and saved.identity.version == "0.1.0-alpha.3"
     assert hybrid.imported(hybrid.export(saved)) == (saved.profiles, saved.initial)
     app = QApplication.instance() or QApplication([])
-    dialog = HybridDialog(None, None, saved)
+    dialog = HybridPage(None, None, saved)
     dialog.show()
     app.processEvents()
     fields = dialog.editor.stick_fields[0]
@@ -269,7 +269,7 @@ def test_quick_layers_save_inherit_and_prepare_from_existing_profile(
 ):
     from PySide6.QtWidgets import QApplication
 
-    from studio.hybrid_dialog import HybridDialog
+    from studio.hybrid_page import HybridPage
 
     saved = hybrid.read(channel)
     normal = bytearray(saved.profiles[0])
@@ -299,7 +299,7 @@ def test_quick_layers_save_inherit_and_prepare_from_existing_profile(
         result.quick_activation,
     )
     app = QApplication.instance() or QApplication([])
-    dialog = HybridDialog(None, None, result)
+    dialog = HybridPage(None, None, result)
     dialog.show()
     app.processEvents()
     assert not dialog.dirty()
@@ -311,3 +311,63 @@ def test_quick_layers_save_inherit_and_prepare_from_existing_profile(
     assert dialog.quick_activation[0] == 0x93 and dialog.dirty()
     monkeypatch.setattr(dialog, "ask", lambda *a: True)
     dialog.close()
+
+
+def test_native_report_layout_matches_sdl_and_preserves_battery_gyro(channel):
+    class Output(ctypes.Structure):
+        _fields_ = (
+            [("keyboard", ctypes.c_uint8 * 8)]
+            + [
+                (name, ctypes.c_uint8)
+                for name in (
+                    "buttons",
+                    "release",
+                    "axes_off",
+                    "trigger_force",
+                    "mouse_mask",
+                    "motion_reset",
+                    "triggers_off",
+                )
+            ]
+            + [("pad", ctypes.c_uint32)]
+        )
+
+    stock = (ctypes.c_uint8 * 33)(8, 128, 128, 128, 128, 100, 200)
+    stock[13] = 88
+    for i in range(14, 26):
+        stock[i] = i
+    profile = (ctypes.c_uint8 * 128)()
+    profile[120:128] = (0, 20, 15, 0, 0, 20, 15, 0)
+    out = Output()
+    report = (ctypes.c_uint8 * 33)()
+    native_bit = {
+        12: 15,
+        0: 0,
+        1: 1,
+        2: 3,
+        3: 4,
+        4: 6,
+        5: 7,
+        8: 13,
+        9: 14,
+        10: 10,
+        11: 11,
+        13: 12,
+        18: 2,
+        19: 5,
+        20: 16,
+        21: 17,
+    }
+    for source, bit in native_bit.items():
+        out.pad = 1 << source
+        channel.lib.ha_pack(report, ctypes.byref(out), stock, profile)
+        assert int.from_bytes(bytes(report)[7:10], "little") == 1 << bit
+        assert bytes(report)[1:7] == bytes(stock)[1:7]
+        assert bytes(report)[13:26] == bytes(stock)[13:26]
+    for source, hat in ((14, 0), (15, 4), (16, 6), (17, 2)):
+        out.pad = 1 << source
+        channel.lib.ha_pack(report, ctypes.byref(out), stock, profile)
+        assert report[0] == hat and bytes(report)[7:10] == bytes(3)
+    out.pad = 0
+    channel.lib.ha_pack(report, ctypes.byref(out), stock, profile)
+    assert report[0] == 8

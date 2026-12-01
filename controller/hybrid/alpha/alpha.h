@@ -72,6 +72,7 @@ typedef struct {
   volatile uint8_t usb_pending;
   ha_diagnostics diagnostics;
   uint8_t quick_activation, quick_blocked, quick_dirty;
+  uint8_t rumble_left, rumble_right;
 } ha_runtime;
 typedef char ha_ram_fits[sizeof(ha_runtime) <= HA_RAM_RESERVE ? 1 : -1];
 #ifdef HOST_TEST
@@ -99,7 +100,7 @@ void ha_motion(ha_runtime *, const ha_profile *, const uint8_t axes[4],
                uint16_t ms, uint8_t mask);
 uint32_t ha_physical(uint32_t raw, const uint8_t axes[4],
                      const uint8_t triggers[2]);
-void ha_pack(uint8_t report[38], const ha_output *, const uint8_t stock[33],
+void ha_pack(uint8_t report[33], const ha_output *, const uint8_t stock[33],
              const ha_profile *);
 void ha_init(void);
 void ha_ensure(void);
@@ -121,7 +122,8 @@ int ha_save_initial(unsigned, uint16_t);
 uint8_t ha_initial(void);
 uint8_t ha_get_quick(unsigned);
 int ha_save_quick(unsigned, uint16_t, uint8_t);
-extern const uint8_t ha_report_map[202];
+#define HA_REPORT_MAP_SIZE 198u
+extern const uint8_t ha_report_map[HA_REPORT_MAP_SIZE];
 #define HA_PAD_HANDLE 0x1du
 #define HA_KEY_HANDLE 0x21u
 #define HA_MOUSE_HANDLE 0x25u

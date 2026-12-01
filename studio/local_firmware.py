@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from . import firmware as fw
+from .patch_layout import broken_bluetooth_callback
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,11 @@ def builds():
             fw.NAMES[key] = "Studio · " + entry.label
             # Retain identity/backup recognition for a withdrawn build, but
             # do not offer it as a new installation target.
-            if not doc.get("withdrawn") and key not in {e.key for e in entries}:
+            if (
+                not doc.get("withdrawn")
+                and not broken_bluetooth_callback(patch)
+                and key not in {e.key for e in entries}
+            ):
                 entries.append(entry)
         except (OSError, ValueError, KeyError, TypeError):
             continue

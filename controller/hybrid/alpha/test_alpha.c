@@ -18,8 +18,9 @@ uint8_t ha_host_cabled;
 static uint8_t flash[2][HA_RECORD_SIZE];
 static int budget = -1, writes, erases;
 static unsigned programmed, checks, notifies, motor_calls;
-static uint16_t last_handle;
-static uint8_t last_body[64], motors[2];
+static uint16_t last_handle, first_handle;
+static uint8_t pad_body[33];
+static uint8_t last_body[64], motors[2], battery_pct = 81;
 static int fail_report;
 static int usb_busy;
 #define CHECK(x)                                                               \
@@ -67,7 +68,7 @@ int stock_l2cap_rx(uint16_t c, uint8_t *p) {
   (void)p;
   return 0;
 }
-uint8_t stock_get_battery_pct(void) { return 81; }
+uint8_t stock_get_battery_pct(void) { return battery_pct; }
 void stock_set_rumble(uint8_t l, uint8_t r, uint8_t d) {
   (void)d;
   motors[0] = l;
@@ -80,6 +81,14 @@ int stock_gatt_notify(uint16_t c, uint16_t h, const uint8_t *p, int n) {
     fail_report--;
     return 0x81;
   }
+  if (!notifies)
+    first_handle = h;
+  if (h == HA_PAD_HANDLE) {
+    CHECK(n == 33);
+    memcpy(pad_body, p, 33);
+  }
+  if (h == HA_KEY_HANDLE)
+    CHECK(n == 9 && !p[1] && !p[2]);
   last_handle = h;
   memcpy(last_body, p, (size_t)n);
   notifies++;
@@ -229,7 +238,7 @@ static void mapper_tests(void) {
   stock[6] = 200;
   uint8_t report[38];
   ha_pack(report, &o, stock, &p);
-  CHECK(report[13] == 2 && report[8] == (uint8_t)(200 * 4 + 3));
+  CHECK(report[7] == 2 && report[6] == 200);
   p.button[20] = (ha_binding){HA_KEY, 0x29, 0, 0};
   ha_step(&s, &p, 0, (1u << 20) | 1, 1, &o);
   CHECK(o.keyboard[2] == 0x29 &&
@@ -249,8 +258,7 @@ static void mapper_tests(void) {
   ha_step(&s, &p, 1, 0, 1, &o);
   CHECK((o.axes_off & 12) == 12);
   ha_pack(report, &o, stock, &p);
-  CHECK(report[4] == 0 && report[5] == 128 && report[6] == 0 &&
-        report[7] == 128);
+  CHECK(report[3] == 128 && report[4] == 128);
   ha_tx tx = {0};
   ha_zero(&o, sizeof(o));
   o.keyboard[2] = 0x29;
@@ -313,13 +321,13 @@ static void conditional_mouse_tests(void) {
       memset(stock + 1, 255, 4);
       stock[5] = stock[6] = 255;
       ha_pack(report, &o, stock, &q);
-      CHECK(report[side * 4] == 0 && report[side * 4 + 1] == 128);
+      CHECK(report[1 + side * 2] == 128 && report[2 + side * 2] == 128);
       if (button == 6 || button == 7)
-        CHECK(report[8 + (button - 6) * 2] == 0);
+        CHECK(report[6 - (button - 6)] == 0);
       ha_step(&s, &q, 0, 0, 1, &o);
       CHECK(!o.mouse_mask && o.motion_reset && !o.axes_off);
       ha_pack(report, &o, stock, &q);
-      CHECK(report[side * 4] == 255 && report[side * 4 + 1] == 255);
+      CHECK(report[1 + side * 2] == 255 && report[2 + side * 2] == 255);
       q.stick[side].activation |= 0x80;
       ha_step(&s, &q, 0, 1u << button, 1, &o);
       CHECK(o.mouse_mask == (1u << side));
@@ -399,7 +407,8 @@ static void runtime_tests(void) {
   ha_host_encryption = 5;
   ha_host_connected = 1;
   ha_capture(stock, 33);
-  CHECK(notifies >= 3 && last_handle == HA_PAD_HANDLE);
+  CHECK(pad_body[13] == 81 && HA->battery == 81);
+  CHECK(notifies >= 3 && first_handle == HA_PAD_HANDLE);
   CHECK(HA->diagnostics.captures == 2 && HA->diagnostics.queued >= 3 &&
         HA->diagnostics.ll_state == 8 && HA->diagnostics.encryption == 5 &&
         HA->diagnostics.last_length == 33 &&
@@ -420,7 +429,7 @@ static void runtime_tests(void) {
   CHECK(HA->active == old && ha_profile_led() == 6);
   ha_host_usb = 0;
   CHECK(sw1_gatt_table[0].attNum == 0x2d &&
-        sw1_gatt_table[0x17].attrLen == 202);
+        sw1_gatt_table[0x17].attrLen == HA_REPORT_MAP_SIZE);
   const uint8_t *pnp = sw1_gatt_table[0x0e].pAttrValue;
   CHECK(sw1_gatt_table[0x0e].attrLen == 7 && pnp[0] == 2 && pnp[1] == 0xc8 &&
         pnp[2] == 0x2d && pnp[3] == 0x12 &&
@@ -432,12 +441,33 @@ static void runtime_tests(void) {
   CHECK(sizeof(ha_diagnostics) == 32 && sw1_gatt_table[0x2d].attrLen == 32 &&
         sw1_gatt_table[0x2d].pAttrValue == (uint8_t *)&HA->diagnostics &&
         sw1_gatt_table[0x2d].perm == 1);
+  CHECK(sw1_gatt_table[0x29].pAttrValue == HA->usb_packet &&
+        sw1_gatt_table[0x29].attrLen == 4 &&
+        sw1_gatt_table[0x2a].pAttrValue[0] == 5);
+  for (unsigned i = 0; i < 9; i++)
+    CHECK(!sw1_gatt_table[0x21].pAttrValue[i]);
+  for (unsigned i = 0; i < 4; i++)
+    CHECK(!sw1_gatt_table[0x25].pAttrValue[i]);
   uint8_t rumble[17] = {0};
+  rumble[2] = 7;
+  rumble[9] = 50;
+  unsigned calls = motor_calls;
+  ha_rumble(rumble);
+  CHECK(motor_calls == calls && HA->rumbling == 2);
+  ha_loop();
+  CHECK(motor_calls == calls + 1 && motors[0] == 50 && !motors[1]);
+  rumble[2] = 6;
+  ha_rumble(rumble);
+  CHECK(HA->rumbling == 1); /* Strict native packet length. */
+  ha_host_latch = S2_BT_ELITE_LATCH;
   rumble[2] = 11;
   rumble[10] = 50;
   rumble[16] = 1;
   ha_rumble(rumble);
-  CHECK(motor_calls && motors[0] > 0);
+  CHECK(motor_calls == calls + 1 && HA->rumbling == 2);
+  ha_loop();
+  CHECK(motors[0] > 0);
+  ha_host_latch = 0;
   ha_host_tick += 16000001u;
   ha_loop();
   CHECK(!motors[0] && !motors[1]);
@@ -462,9 +492,8 @@ static void runtime_tests(void) {
   ha_host_tick += 80000;
   ha_capture(stock, 33);
   CHECK(!HA->mapper.mouse_mask && !HA->tx.pending_x && !HA->motion[0]);
-  CHECK(last_handle == HA_PAD_HANDLE && last_body[0] == 255 &&
-        last_body[1] ==
-            255); /* Analog pad output returns on the release frame. */
+  CHECK(pad_body[1] ==
+        255); /* Analog pad output returns on the release frame. */
   HA->tick = 0;
   ha_host_tick = 140000;
   ha_capture(stock, 33);
@@ -610,13 +639,11 @@ static void quick_layer_tests(void) {
   ha_host_raw |= 1u << 21;
   ha_host_tick += 160000;
   ha_capture(stock, 33);
-  CHECK(HA->tx.buttons == 1 && !HA->tx.keyboard[2] && last_body[0] == 0 &&
-        last_body[1] == 128);
+  CHECK(HA->tx.buttons == 1 && !HA->tx.keyboard[2] && pad_body[1] == 128);
   ha_host_raw = 1u << 21;
   ha_capture(stock, 33);
   ha_capture(stock, 33);
-  CHECK(HA->tx.buttons == 0 && !HA->tx.keyboard[2] && last_body[0] == 255 &&
-        last_body[1] == 255);
+  CHECK(HA->tx.buttons == 0 && !HA->tx.keyboard[2] && pad_body[1] == 255);
   ha_host_raw = 0;
   ha_capture(stock, 33);
   ha_host_raw = 1u << 21;

@@ -46,18 +46,24 @@ static const uint8_t manufacturer[] = "Ultimate 2 Studio";
  * Native 8BitDo identity selects hid-generic, which uses INPUT_PER_APP. This
  * does not establish Windows XInput compatibility for Hybrid. Home+X is intact.
  */
-static const uint8_t appear[] = {0xc4, 3}, pnp[] = {2, 0xc8, 0x2d, 0x12, 0x60, 1, 0},
+static const uint8_t appear[] = {0xc4, 3},
+                     pnp[] = {2, 0xc8, 0x2d, 0x12, 0x60, 2, 0},
                      info[] = {0x11, 1, 0, 2};
 static const uint8_t ref_pad[] = {1, 1}, ref_key[] = {6, 1},
-                     ref_mouse[] = {7, 1}, ref_rumble[] = {3, 2};
-static const uint8_t neutral[38] = {0, 0x80, 0, 0x80, 0, 0x80, 0, 0x80};
-/* 7b7fd001/2-baf5-4ef1-9172-574c55325354: private read-only alpha diagnostics. */
+                     ref_mouse[] = {7, 1}, ref_rumble[] = {5, 2};
+static const uint8_t idle[9] = {0};
+static const uint8_t neutral[33] = {8, 128, 128, 128, 128};
+/* 7b7fd001/2-baf5-4ef1-9172-574c55325354: private read-only alpha diagnostics.
+ */
 static const uint8_t diagnostics_service[16] = {
-    0x54,0x53,0x32,0x55,0x4c,0x57,0x72,0x91,0xf1,0x4e,0xf5,0xba,1,0xd0,0x7f,0x7b};
-static const uint8_t diagnostics_uuid[16] = {
-    0x54,0x53,0x32,0x55,0x4c,0x57,0x72,0x91,0xf1,0x4e,0xf5,0xba,2,0xd0,0x7f,0x7b};
+    0x54, 0x53, 0x32, 0x55, 0x4c, 0x57, 0x72, 0x91,
+    0xf1, 0x4e, 0xf5, 0xba, 1,    0xd0, 0x7f, 0x7b};
+static const uint8_t diagnostics_uuid[16] = {0x54, 0x53, 0x32, 0x55, 0x4c, 0x57,
+                                             0x72, 0x91, 0xf1, 0x4e, 0xf5, 0xba,
+                                             2,    0xd0, 0x7f, 0x7b};
 static const uint8_t d_diagnostics[19] = {
-    2,0x2d,0,0x54,0x53,0x32,0x55,0x4c,0x57,0x72,0x91,0xf1,0x4e,0xf5,0xba,2,0xd0,0x7f,0x7b};
+    2,    0x2d, 0,    0x54, 0x53, 0x32, 0x55, 0x4c, 0x57, 0x72,
+    0x91, 0xf1, 0x4e, 0xf5, 0xba, 2,    0xd0, 0x7f, 0x7b};
 #ifdef HOST_TEST
 #define RP(field) ((uint8_t *)&HA->field)
 #else
@@ -91,30 +97,29 @@ const telink_attr_t sw1_gatt_table[0x2e] = {
     DECL(d_info),
     A(0, 1, 4, info_uuid, info, 0),
     DECL(d_map),
-    A(0, 1, 202, map_uuid, ha_report_map, 0),
+    A(0, 1, HA_REPORT_MAP_SIZE, map_uuid, ha_report_map, 0),
     DECL(d_control),
     A(0, 2, 1, control_uuid, RP(control), 0),
     DECL(d_protocol),
     A(0, 3, 1, protocol_uuid, RP(protocol), 0),
     DECL(d_pad),
-    A(0, 1, 38, report_uuid, neutral, 0),
+    A(0, 1, 33, report_uuid, neutral, 0),
     A(0, 3, 2, cccd, RP(cccd_pad), 0),
     A(0, 1, 2, reference, ref_pad, 0),
     DECL(d_key),
-    A(0, 1, 8, report_uuid, RP(tx.keyboard), 0),
+    A(0, 1, 9, report_uuid, idle, 0),
     A(0, 3, 2, cccd, RP(cccd_key), 0),
     A(0, 1, 2, reference, ref_key, 0),
     DECL(d_mouse),
-    A(0, 1, 4, report_uuid, neutral, 0),
+    A(0, 1, 4, report_uuid, idle, 0),
     A(0, 3, 2, cccd, RP(cccd_mouse), 0),
     A(0, 1, 2, reference, ref_mouse, 0),
     DECL(d_rumble),
-    A(0, 3, 8, report_uuid, neutral, ha_rumble),
+    A(0, 3, 4, report_uuid, RP(usb_packet), ha_rumble),
     A(0, 1, 2, reference, ref_rumble, 0),
     A(3, 1, 16, primary, diagnostics_service, 0),
     A(0, 1, 19, declaration, d_diagnostics, 0),
-    {0, 1, 16, sizeof(ha_diagnostics), diagnostics_uuid,
-     RP(diagnostics), 0, 0},
+    {0, 1, 16, sizeof(ha_diagnostics), diagnostics_uuid, RP(diagnostics), 0, 0},
 };
 const uint8_t sw1_adv_data[29] = {2,   1,    6,    3,    0x19, 0xc4, 3,   5,
                                   3,   0x12, 0x18, 0x0f, 0x18, 14,   9,   '8',

@@ -1,8 +1,18 @@
-# Hybrid 0.1.0-alpha.5 — Quick Layers
+# Hybrid 0.1.0-alpha.6 — native 8BitDo Hybrid
 
 Experimental compiled firmware for the **Xbox-layout Ultimate 2 Wireless, logical PID 0x6012, exact stock v1.10 base**. It replaces community Nintendo **Bluetooth Home + Y** with gamepad + keyboard/mouse. Native Home+B, Xbox-compatible Home+X, normal USB and receiver personalities remain. The receiver, bootloader and peer MCU are not replaced. Hybrid is BLE HID, not native Windows XInput.
 
-The owner reported working Linux keyboard/mouse and conditional stick-mouse operation on alpha.3/.4. **Alpha.5 has passed offline checks but has not been physically tested.** Windows and Apple Hybrid behavior remain unqualified. Software checks cannot guarantee successful boot or recovery. Preserve a known-good full backup and exported mappings.
+After removing the obsolete Hybrid Bluetooth pairing and pairing again, the owner confirmed **alpha.6 gamepad/keyboard input, Steam battery reporting, independent R4 and Steam vibration on Linux**. A short direct HID left-motor pulse and explicit stop also completed without disconnecting; the owner then confirmed all three Studio motor tests work and stop automatically. Native 8BitDo identity is retained; an Xbox identity is unnecessary for these confirmed functions. Windows and Apple Hybrid behavior remain unqualified. Software checks cannot guarantee successful boot or recovery. Preserve a known-good full backup and exported mappings.
+
+## Alpha.6 compatibility repair
+
+Alpha.3–.5 sent an Elite-shaped packet using the native 8BitDo identity. Linux's generic HID decoder could parse its descriptor, but Steam selected the native 8BitDo decoder and interpreted different bytes as buttons/battery. Alpha.6 aligns Report 1 and its descriptor with the 33-byte native body. Report 5 accepts the native four-byte rumble payload. The keyboard has a second constant reserved byte, avoiding SDL's legacy nine-byte controller-packet path. Keyboard/mouse idle reads are independently zeroed, and battery percentage is initialized before discovery and retained in the native gamepad status.
+
+A second fault affected the native/Elite Bluetooth callback: the old TC32 linker removed a function referenced only by a linker-script LONG expression and silently emitted pointer **0x00000001**. Alpha.6 points at a live, rooted callback and independently validates the actual linked address. ATT callbacks queue bounded motor values; the main loop applies them and a one-second watchdog stops stale rumble. Old images remain recognizable for backups but are withdrawn as new installation targets in Studio 0.3.2.
+
+**Required when upgrading from an earlier alpha:** forget/remove only **8BitDo Hybrid** from the host's Bluetooth settings, power off, start with Home+Y, hold Pair and pair again. A simple reconnect can retain the old 202-byte map while receiving the new native reports, causing false presses and incorrect axes. The correct alpha.6 descriptor is **198 bytes** and its gamepad packet is **34 bytes including Report ID 1**. Keep native and Xbox pairings untouched. USB/receiver are unchanged.
+
+Studio 0.3.2 tests Hybrid motors directly through the corrected Bluetooth HID descriptor even without kernel force feedback. Steam uses its own vendor HID path. A browser Gamepad API tester may expose input while offering no vibration; firmware report support alone does not establish a browser haptics path. Native Windows XInput is not claimed.
 
 ## Normal and Quick Layer
 
@@ -18,7 +28,7 @@ Unchanged Quick controls **inherit Normal**, so editing Normal updates inherited
 
 ### Combine the owner's two presets
 
-Connect normally by USB, load settings and open **Customize → Buttons → Edit Hybrid mappings…**:
+Connect normally by USB, load settings and open **Hybrid Settings → Load Hybrid settings**:
 
 1. Select Profile 1. In **Normal**, set L4 → Keyboard → Escape, R4 → Keyboard → Insert; leave other controls as desired.
 2. Enable Quick Layer, choose **Hold PL**, leave “Also send this button's normal output” off.
@@ -39,11 +49,11 @@ Profile selection is RAM-only; **Start with** chooses the profile on connection.
 
 ## Install and test deliberately
 
-Use Studio **0.3.0 or newer**. Choose **Firmware → Studio Hybrid · GitHub**, refresh and select alpha.5. Enter the wired LB+RB bootloader, back up/validate, then review the separate install confirmation. No compiler/local build folder is needed. Refreshing the catalog never installs anything. Reopen once for changed app code; firmware-list updates need only Refresh.
+Use Studio **0.3.1 or newer**. Alpha.6 is currently available in **Firmware → Developer builds · local → Reload local alpha builds** on the development machine. Its reviewed patch/provenance are prepared in the repository; publication to the GitHub catalog is pending authenticated GitHub access. Enter the wired LB+RB bootloader, back up/validate, then review the separate install confirmation. No compiler/local build folder is needed. Refreshing the catalog never installs anything. Reopen once for changed app code; firmware-list updates need only Refresh.
 
 After installation, unplug/power-cycle and test normal USB first, including settings reads and retained lighting. Then test receiver/native/Elite behavior and Hybrid Home+Y Bluetooth. Pair **8BitDo Hybrid** on Linux. Alpha.3/.4/.5 share the native 2dc8:6012 HID identity and report map, so this update does not intentionally change pairing identity. Alpha.1/.2 pairings may need forgetting/re-pairing to clear the old Linux console cache; leave unrelated slots alone. Direction slots recall their saved protocols; direction+Y+Home assigns Hybrid to that slot.
 
-First alpha.5 acceptance must check profile-button/lights, all 22 possible hold choices as needed, hold/release with keyboard/mouse outputs, simultaneous buttons, trigger reporting, reconnect while held, movement speed and retained pairings/settings. All-up barriers clear keyboard/mouse outputs when changing layers/profiles. Already-held controls are quarantined until released, so releasing PL while L4 is still held will not unexpectedly type Escape; release/repress L4 first. Mouse motion is cleared on transitions. Static tests cannot establish real radio timing or stack margins.
+Further alpha.6 acceptance should check profile-button/lights, all 22 possible hold choices as needed, hold/release with keyboard/mouse outputs, simultaneous buttons, trigger reporting, reconnect while held, movement speed and retained pairings/settings. All-up barriers clear keyboard/mouse outputs when changing layers/profiles. Already-held controls are quarantined until released, so releasing PL while L4 is still held will not unexpectedly type Escape; release/repress L4 first. Mouse motion is cleared on transitions. Static tests cannot establish real radio timing or stack margins.
 
 Keep [recovery instructions](../../../docs/recovery.md), the private full backup and exported mappings. Installing the older alpha.3/.4 application does not downgrade the journal: older readers cannot interpret the new schema-4 extension. They may fall back to old/default pairings/mappings. Export JSON first; returning to alpha.5 can import it. Stock/community readers accept the compatible prefix, but subsequent journal writes by old firmware can discard Hybrid data. Application restoration does not restore journal data outside the application.
 
@@ -53,7 +63,7 @@ Schema 4 adds three 128-byte Quick banks and three hold-selector bytes. The exte
 
 Only existing journal sectors **0x2b000/0x2c000** are used. The codec streams bounded chunks rather than placing the entire record on the stack. Each write is at most 128 bytes, stays within a flash page and restores stock protection. The extension/CRC is written first, the header last; the previous valid sector remains selected if the new record is incomplete. Host tests simulate every new-record write cut point, shared bond/mode saves and generation wrap. They do not prove physical power-loss recovery.
 
-The main code region uses **12,144 / 12,224 bytes**; the Elite region uses **704 / 768**. Runtime uses **440 / 448 bytes** reserved at `0x847da0`; IRQ stack is unchanged. The reviewed supervisor-stack reservation remains 1,568 aligned bytes above stock BSS. Compilation rejects individual frames over 600 bytes. USB IRQ handlers only queue bounded requests; main-loop code handles validation/flash operations. Nested stock calls still require physical stack/timing acceptance.
+The main code region uses **12,176 / 12,224 bytes**; the Elite region uses **704 / 768**. Runtime uses **444 / 448 bytes** reserved at `0x847da0`; IRQ stack is unchanged. The reviewed supervisor-stack reservation remains 1,568 aligned bytes above stock BSS. Compilation rejects individual frames over 600 bytes. USB IRQ handlers only queue bounded requests; main-loop code handles validation/flash operations. Nested stock calls still require physical stack/timing acceptance.
 
 Builds require the immutable community revision and exact stock image; original hook bytes, allowed sections, size limits, checksums, peer preservation, resolved symbols and queued-only USB IRQ behavior are independently checked. Studio retains its two full reads, device-bound fresh backup/preflight, header-sector-last application programming, per-sector verification and whole-flash readback. Nothing in this build disables those checks.
 
@@ -66,7 +76,7 @@ TC32_BIN="$HOME/.local/opt/ultimate2-tc32/bin" \
   .venv/bin/python controller/hybrid/alpha/build.py \
   --base /absolute/path/to/private/stock.bin \
   --reference-flash /absolute/path/to/private/stock-full-flash.bin \
-  --output "$HOME/.local/share/ultimate2-studio/builds/hybrid-0.1.0-alpha.5"
+  --output "$HOME/.local/share/ultimate2-studio/builds/hybrid-0.1.0-alpha.6"
 ```
 
 Use a new directory outside Git. The optional full reference must be an exact stock dump. `--test-only` needs neither stock bytes nor TC32. The builder never opens hardware. It runs mapper/GATT/USB/journal code under AddressSanitizer/UndefinedBehaviorSanitizer, compiles TC32, independently reconstructs the app, and optionally simulates installation plus byte-identical stock restoration. Compare independent rebuild hashes before a first trial. Derived images, ELF/disassembly and private backups stay outside Git. Published patch/provenance files contain no device data.
@@ -74,3 +84,7 @@ Use a new directory outside Git. The optional full reference must be an exact st
 ## Read-only Bluetooth diagnostics
 
 `./scripts/hybrid-bt-diagnostics` samples the private diagnostic characteristic through BlueZ without administrator access. It needs `busctl` and `bluetoothctl`; it does not change pairing/settings or enable notifications. No bonds/keyboard contents are printed. The 32-byte record contains loop/capture/notification counts, physical button mask, timer, then link/encryption/connection/control/protocol/subscription/result/capture-length bytes. Notification success means queued, not host delivery. The diagnostic service is `7b7fd001-baf5-4ef1-9172-574c55325354`, characteristic `7b7fd002-baf5-4ef1-9172-574c55325354`, handle `0x2d`. Existing handles/report map are unchanged.
+
+## Current direction and lighting request
+
+Continue the native alpha.6 design now that Steam battery, extra controls, keyboard and rumble are confirmed. A private two-service Elite experiment is archived and is not offered for installation. RGB is a separate pending extension: each of three profiles should own Dynamic, Hotwheel, Custom-ring and Off settings; each Quick Layer should inherit Normal lighting by default or use its own explicit override, then restore Normal on release. These lighting controls are not implemented in alpha.6.

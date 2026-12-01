@@ -24,4 +24,8 @@ Controller combines connection status and diagnostics. Customize combines the fo
 
 ## Focused Hybrid firmware
 
-[Hybrid alpha.5](../controller/hybrid/alpha/README.md) adds a held Quick Layer to each of three profiles, with inheritance, independent button/stick overrides and optional hold-button reporting. Alpha.4's conditional stick mouse is owner-reported working on Linux. Alpha.5 needs physical migration/layer-transition/profile-light acceptance; automated checks alone do not establish this. Studio 0.3.0 provides the layer editor and a public GitHub firmware catalog. CachyOS/Arch installation is documented; Debian/Ubuntu packaging remains future work. Windows and Apple Hybrid qualification remain separate from Linux success.
+Native Hybrid alpha.6 is the current direction: after clearing the obsolete Hybrid pairing, the owner confirmed Steam gamepad/keyboard, battery, independent R4 and vibration. They also confirmed all three Studio motor tests (left/right/both) work and stop automatically. The Elite two-service experiment is archived privately and is not being offered for installation. Retain the native format and unchanged schema-4 mappings.
+
+Studio 0.3.2 moves the editor into **Hybrid Settings**, directly below Customize. Drafts survive navigation/disconnection, hardware saves require the same loaded USB connection, and a changed connection requires an explicit reload. Save review/backups/readback remain intact.
+
+The next firmware feature is separate lighting per Hybrid profile, with all four animation choices. Quick Layers should inherit Normal lighting unless the user enables their own lighting override, then restore Normal on release. This has not been implemented in alpha.6. Windows/Apple Hybrid qualification and Debian/Ubuntu packaging remain separate future work.

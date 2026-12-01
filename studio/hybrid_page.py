@@ -3,10 +3,9 @@
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QThread
+from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -15,6 +14,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTabWidget,
     QVBoxLayout,
+    QWidget,
 )
 
 from . import hybrid, management
@@ -32,16 +32,18 @@ class Work(QThread):
     def run(self):
         try:
             self.result = self.fn()
-        except (Exception, SystemExit) as exc:  # noqa: BLE001 - report worker errors to the dialog
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 - report worker errors to the page
             self.error = str(exc) or type(exc).__name__
 
 
-class HybridDialog(QDialog):
+class HybridPage(QWidget):
+    changed = Signal()
+
     def __init__(self, parent, endpoint, snapshot):
         super().__init__(parent)
-        self.setWindowTitle("Hybrid profiles")
-        self.resize(1000, 850)
-        self.setMinimumSize(840, 700)
+        self.host = parent if hasattr(parent, "busy") else None
+        self.setObjectName("hybridSettingsEditor")
+        self.setMinimumHeight(535)
         self.endpoint = endpoint
         self.worker = None
         self.slot = 0
@@ -57,11 +59,7 @@ class HybridDialog(QDialog):
         ]
         self.quick_activation = list(snapshot.quick_activation)
         layout = QVBoxLayout(self)
-        note = QLabel(
-            "These three mapping profiles apply to Bluetooth Home + Y. Use the controller’s profile button to cycle them. Power, pairing and startup shortcuts remain available."
-        )
-        note.setWordWrap(True)
-        layout.addWidget(note)
+        layout.setContentsMargins(0, 0, 0, 0)
         toolbar = QHBoxLayout()
         layout.addLayout(toolbar)
         toolbar.addWidget(QLabel("Editing"))
@@ -77,7 +75,7 @@ class HybridDialog(QDialog):
         self.start.setToolTip(
             "Initial Hybrid profile after connecting or restarting Bluetooth. This does not change the active profile immediately."
         )
-        self.start.currentIndexChanged.connect(lambda i: setattr(self, "initial", i))
+        self.start.currentIndexChanged.connect(self.initial_changed)
         quick_bar = QHBoxLayout()
         layout.addLayout(quick_bar)
         self.quick_enabled = QCheckBox("Enable Quick Layer")
@@ -106,10 +104,7 @@ class HybridDialog(QDialog):
         self.quick_report.toggled.connect(self.quick_changed)
         copy = QPushButton("Use another profile for Quick Layer…")
         copy.clicked.connect(self.copy_quick)
-        copy_bar = QHBoxLayout()
-        copy_bar.addStretch()
-        copy_bar.addWidget(copy)
-        layout.insertLayout(4, copy_bar)
+        self.views.setCornerWidget(copy)
         self.copy_quick_button = copy
         if snapshot.schema < 4:
             self.views.setTabEnabled(1, False)
@@ -128,24 +123,6 @@ class HybridDialog(QDialog):
         )
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
-        actions = QHBoxLayout()
-        layout.addLayout(actions)
-        for text, fn in (
-            ("Reload", self.reload),
-            ("Import…", self.import_file),
-            ("Export…", self.export_file),
-        ):
-            b = QPushButton(text)
-            b.clicked.connect(fn)
-            actions.addWidget(b)
-        actions.addStretch()
-        self.save = QPushButton("Save to controller…")
-        self.save.setObjectName("primary")
-        self.save.clicked.connect(self.apply)
-        actions.addWidget(self.save)
-        close = QPushButton("Close")
-        close.clicked.connect(self.close)
-        actions.addWidget(close)
         self.selector.currentIndexChanged.connect(self.select)
         self.draw()
 
@@ -238,8 +215,17 @@ class HybridDialog(QDialog):
             self.draw()
             self.draft_changed()
 
+    def initial_changed(self, index):
+        self.initial = index
+        self.draft_changed()
+
     def draft_changed(self):
-        self.feedback.setText("Unsaved Hybrid changes · review and save when ready.")
+        self.feedback.setText(
+            "Unsaved Hybrid changes · review and save when ready."
+            if self.dirty()
+            else "No pending Hybrid changes."
+        )
+        self.changed.emit()
 
     def ask(self, title, text):
         return (
@@ -255,6 +241,30 @@ class HybridDialog(QDialog):
 
     def work(self, fn, done):
         if self.worker:
+            return
+        if self.host:
+            self.worker = True
+            self.changed.emit()
+
+            def run(log):
+                try:
+                    return fn(), None
+                except (Exception, SystemExit) as exc:  # noqa: BLE001 - worker boundary reports failures to the page
+                    return None, str(exc) or type(exc).__name__
+
+            def finish(result):
+                value, error = result
+                self.worker = None
+                if error:
+                    self.feedback.setText(
+                        "Operation failed. Reload before another save; an interrupted save may be partial."
+                    )
+                    QMessageBox.warning(self, "Hybrid settings", error)
+                else:
+                    done(value)
+                self.changed.emit()
+
+            self.host.busy("Reading or saving Hybrid settings…", run, finish)
             return
         self.setEnabled(False)
         worker = Work(fn, self)
@@ -290,8 +300,12 @@ class HybridDialog(QDialog):
         self.start.setCurrentIndex(self.initial)
         self.draw()
         self.feedback.setText("Hybrid settings read and verified.")
+        self.changed.emit()
 
     def reload(self):
+        if self.host:
+            self.host.open_hybrid()
+            return
         if self.dirty() and not self.ask(
             "Reload Hybrid settings",
             "Discard the current Hybrid draft and read the controller again?",
@@ -305,6 +319,11 @@ class HybridDialog(QDialog):
         self.work(read, self.loaded)
 
     def apply(self):
+        if self.host and not self.host.hybrid_connected():
+            self.feedback.setText(
+                "Connect by normal USB and reload Hybrid settings before saving. Your draft is retained."
+            )
+            return
         if not self.dirty():
             self.feedback.setText("No pending changes.")
             return
@@ -450,26 +469,6 @@ class HybridDialog(QDialog):
                 self.feedback.setText(
                     "Imported as a draft. Save to controller to apply."
                 )
+                self.changed.emit()
             except (OSError, ValueError, TypeError) as exc:
                 QMessageBox.warning(self, "Import failed", str(exc))
-
-    def closeEvent(self, event):
-        if (
-            self.worker
-            or self.dirty()
-            and not self.ask(
-                "Discard Hybrid draft", "Close without saving the Hybrid draft?"
-            )
-        ):
-            event.ignore()
-        else:
-            event.accept()
-
-    def reject(self):
-        if self.worker:
-            return
-        if self.dirty() and not self.ask(
-            "Discard Hybrid draft", "Close without saving the Hybrid draft?"
-        ):
-            return
-        super().reject()

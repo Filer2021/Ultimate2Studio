@@ -6,6 +6,18 @@ import sys
 from pathlib import Path
 
 
+def validate_rumble_pointer(target, symbols):
+    """Check the emitted pointer: a LONG-only GC reference can silently become 1."""
+    callback = re.search(r"^([0-9a-f]+) [Tt] ha_rumble$", symbols, re.MULTILINE)
+    pointer = int.from_bytes(target[0x1B8F0 - 0x5000 : 0x1B8F4 - 0x5000], "little")
+    if not callback or pointer != int(callback[1], 16) + 1:
+        raise ValueError(
+            "Native/Elite Bluetooth rumble callback was discarded or mislinked."
+        )
+    if not 0xA040 <= pointer - 1 < 0xD000:
+        raise ValueError("Rumble callback is outside the reviewed executable cave.")
+
+
 def validate(root, source, stock_path, patch_path, compiler):
     sys.path.insert(0, str(root))
     from studio import firmware as fw
@@ -13,12 +25,12 @@ def validate(root, source, stock_path, patch_path, compiler):
     stock = fw.boot.load_stock_image(stock_path)
     # The real stock link-state accessor, not the unrelated flags byte used
     # in alpha.1. Bind the direct read to this exact baseline implementation.
-    if (
-        stock[0x15744 - 0x5000 : 0x1574A - 0x5000] != bytes.fromhex("01 0b 58 4b 70 07")
-        or stock[0x1574C - 0x5000 : 0x15750 - 0x5000]
-        != bytes.fromhex("54 49 84 00")
-    ):
-        raise ValueError("Stock link-state accessor does not match the reviewed address.")
+    if stock[0x15744 - 0x5000 : 0x1574A - 0x5000] != bytes.fromhex(
+        "01 0b 58 4b 70 07"
+    ) or stock[0x1574C - 0x5000 : 0x15750 - 0x5000] != bytes.fromhex("54 49 84 00"):
+        raise ValueError(
+            "Stock link-state accessor does not match the reviewed address."
+        )
     target = fw.boot.apply_patch_file(stock, patch_path)
     fw.boot.validate_and_fix_image(bytearray(target), stock, fix_sums=False)
     if int.from_bytes(target[0xD4:0xD8], "little") != 0x847DA0:
@@ -34,6 +46,10 @@ def validate(root, source, stock_path, patch_path, compiler):
     )
     if undefined.strip():
         raise ValueError("Unresolved symbols in alpha ELF.")
+    symbols = subprocess.check_output(
+        [str(compiler / "tc32-elf-nm"), "--defined-only", str(elf)], text=True
+    )
+    validate_rumble_pointer(target, symbols)
     disassembly = (elf.parent / "patch.dis").read_text()
     match = re.search(
         r"^[0-9a-f]+ <studio_usb_out>:\n(.*?)(?=\n[0-9a-f]+ <|\Z)",
@@ -52,6 +68,7 @@ def validate(root, source, stock_path, patch_path, compiler):
         "no_undefined_symbols": True,
         "stack_reserved": True,
         "irq_queues_only": True,
+        "rumble_callback_resolved": True,
         "supervisor_stack_bytes": 1568,
         "single_frame_limit": 600,
         "hardware_tested": False,

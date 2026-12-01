@@ -68,6 +68,7 @@ void ha_init(void) {
   HA->control = 1;
   HA->protocol = 1;
   HA->active = ha_initial();
+  HA->battery = stock_get_battery_pct();
   HA->last_battery = 255;
   ha_reload();
 }
@@ -90,7 +91,14 @@ uint8_t ha_profile_led(void) {
 }
 static int notify(void *ctx, uint8_t id, const uint8_t *data, unsigned n) {
   (void)ctx;
-  return send(id == 6 ? HA_KEY_HANDLE : HA_MOUSE_HANDLE, data, (int)n);
+  if (id == 6) {
+    uint8_t wire[9];
+    wire[1] = wire[2] = 0;
+    wire[0] = data[0];
+    ha_copy(wire + 3, data + 2, 6);
+    return send(HA_KEY_HANDLE, wire, 9);
+  }
+  return send(HA_MOUSE_HANDLE, data, (int)n);
 }
 int ha_capture(const uint8_t *stock, unsigned n) {
   HA->diagnostics.captures++;
@@ -138,13 +146,17 @@ int ha_capture(const uint8_t *stock, unsigned n) {
     return 0;
   uint8_t available =
       ((HA->cccd_key[0] & 1) ? 1 : 0) | ((HA->cccd_mouse[0] & 1) ? 2 : 0);
-  ha_transmit(&HA->tx, &out, available, notify, 0);
+  int result = 0;
   if (HA->cccd_pad[0] & 1) {
-    uint8_t report[38];
+    uint8_t report[33];
     ha_pack(report, &out, stock, &effective);
-    return send(HA_PAD_HANDLE, report, 38);
+    report[13] = (stock[13] & 0x80) | HA->battery;
+    result = send(HA_PAD_HANDLE, report, 33);
   }
-  return 0;
+  /* SDL probes the first packet for native capabilities. Send the native
+   * gamepad first; keyboard Report 6 is padded to avoid its legacy 9B path. */
+  ha_transmit(&HA->tx, &out, available, notify, 0);
+  return result;
 }
 int sw1_send_input_report(void) { return stock_input_report(); }
 void sw1_flush_pending_replies(void) {
@@ -165,16 +177,31 @@ void sw1_notify_battery(void) {
 int ha_rumble(void *packet) {
   const uint8_t *p = packet;
   uint8_t motors[2];
-  if (READY && elite_decode_rumble(p, motors)) {
-    stock_set_rumble(motors[0], motors[1], 0);
-    HA->rumbling = 1;
-    HA->rumble_tick = TICK;
+  if (HA->magic != HA_INIT_MAGIC || !READY)
+    return 0;
+  if (S2_STOCK_BT >= S2_BT_ELITE_LATCH) {
+    if (!elite_decode_rumble(p, motors))
+      return 0;
+  } else {
+    if (p[2] != 7 || p[3])
+      return 0;
+    motors[0] = p[9];
+    motors[1] = p[10];
   }
+  HA->rumble_left = motors[0];
+  HA->rumble_right = motors[1];
+  HA->rumbling =
+      2; /* ATT callback queues; motor work happens in the main loop. */
   return 0;
 }
 void ha_loop(void) {
   HA->diagnostics.loops++;
   diagnostic_snapshot();
+  if (HA->rumbling == 2) {
+    stock_set_rumble(HA->rumble_left, HA->rumble_right, 0);
+    HA->rumbling = 1;
+    HA->rumble_tick = TICK;
+  }
   if (HA->rumbling && (uint32_t)(TICK - HA->rumble_tick) > 16000000u) {
     stock_set_rumble(0, 0, 0);
     HA->rumbling = 0;

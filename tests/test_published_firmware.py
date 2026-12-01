@@ -156,3 +156,24 @@ def test_download_bounds_and_origin(monkeypatch):
     Response.url = "https://example.com/patch.json"
     with pytest.raises(ValueError, match="redirect"):
         feed._read(feed.CATALOG_URL, 10)
+
+
+def test_broken_older_alpha_registered_for_backups_but_not_installation(
+    release, monkeypatch
+):
+    catalog, raw = release
+    patch = json.loads(raw)
+    patch["sections"].append(
+        dict(name=".elite_rumble_ptr", flash_addr=0x1B8F0, data_hex="01000000")
+    )
+    raw = json.dumps(patch).encode()
+    catalog["releases"][0]["patch_sha256"] = fw.boot.sha256(raw)
+    monkeypatch.setattr(
+        feed,
+        "_read",
+        lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else raw,
+    )
+    row = feed.refresh(lambda _: None)[0]
+    assert not row.compatible and "Withdrawn" in row.label
+    assert "Needs Studio" not in row.label and row.key in fw.PATCHES
+    assert fw.verified_patch(row.key).read_bytes() == raw

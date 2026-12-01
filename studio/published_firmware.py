@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 from . import ROOT, VERSION
 from . import firmware as fw
 from .catalog import compatible_layout
+from .patch_layout import broken_bluetooth_callback
 
 REPOSITORY = "Filer2021/Ultimate2Studio"
 RAW = f"https://raw.githubusercontent.com/{REPOSITORY}/"
@@ -27,12 +28,17 @@ class PublishedBuild:
     tested: bool
     compatible: bool
     minimum_studio: str
+    issue: str = ""
 
     @property
     def label(self):
-        status = "Owner-tested on Linux" if self.tested else "Hardware test pending"
+        status = self.issue or (
+            "Owner-tested on Linux" if self.tested else "Hardware test pending"
+        )
         return f"{self.version} · Hybrid BLE · {status}" + (
-            "" if self.compatible else f" · Needs Studio {self.minimum_studio}"
+            ""
+            if self.compatible or self.issue
+            else f" · Needs Studio {self.minimum_studio}"
         )
 
 
@@ -177,7 +183,13 @@ def builds():
             payload = bundled.read_bytes()
             _check(entry, payload)
             fw.boot.atomic_write_bytes(path, payload)
-        _check(entry, path.read_bytes())
+        payload = path.read_bytes()
+        _check(entry, payload)
+        issue = (
+            "Withdrawn: Bluetooth rumble reset"
+            if broken_bluetooth_callback(json.loads(payload))
+            else ""
+        )
         # Keep older device-bound backup manifests and locally built identities usable.
         key = "studio-local-" + entry["patch_sha256"]
         fw.PATCHES[key] = path
@@ -190,8 +202,9 @@ def builds():
                 entry["build_id"],
                 entry["image_sha256"],
                 entry["owner_tested_linux"],
-                _version(VERSION) >= _version(entry["minimum_studio"]),
+                not issue and _version(VERSION) >= _version(entry["minimum_studio"]),
                 entry["minimum_studio"],
+                issue,
             )
         )
     return sorted(

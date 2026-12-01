@@ -1,8 +1,8 @@
 # Ultimate 2 Studio
 
-A Linux desktop utility for the Xbox-layout **8BitDo Ultimate 2 Wireless**, using original 8BitDo firmware or [ClosetPie107’s community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). Studio 0.3.0 configures existing controller features, tests input and vibration, and manages reviewed firmware installations. Saved settings keep working after Studio closes.
+A Linux desktop utility for the Xbox-layout **8BitDo Ultimate 2 Wireless**, using original 8BitDo firmware or [ClosetPie107’s community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). Studio 0.3.2 configures existing controller features, tests input and vibration, and manages reviewed firmware installations. Saved settings keep working after Studio closes.
 
-The focused [Hybrid firmware](controller/hybrid/alpha/README.md) replaces Bluetooth Home+Y with gamepad, keyboard and mouse input. Alpha.5 adds one held **Quick Layer** to each of three profiles: for example, L4/R4 send Escape/Insert normally, while holding PL turns them into mouse clicks and a stick into a mouse. Alpha.3/.4 have owner-reported Linux testing; alpha.5 awaits its first physical trial. Windows and Apple Hybrid support remain unqualified. The full firmware rewrite and receiver Hybrid remain out of scope.
+The focused [Hybrid firmware](controller/hybrid/alpha/README.md) replaces Bluetooth Home+Y with gamepad, keyboard and mouse input, including one held **Quick Layer** per profile. **Alpha.6 retains native 8BitDo identity**, with owner-confirmed Linux Steam battery, extra buttons, keyboard and rumble after refreshing the Hybrid pairing. Studio 0.3.2 adds direct Hybrid vibration tests and labels the loaded stock settings bank. Earlier alpha.3–.5 have a confirmed Bluetooth rumble-callback defect and are withdrawn as new targets. Alpha.6 is prepared locally; GitHub catalog publication is pending authenticated access. Windows and Apple Hybrid support remain unqualified. The full firmware rewrite and receiver Hybrid remain out of scope.
 
 ## Install on CachyOS / Arch Linux
 
@@ -28,12 +28,13 @@ Run Studio as your normal desktop user. The installer does not flash a controlle
 
 Reload asks before discarding an unsaved draft. Export saves the last settings read from the controller. Import loads settings into a draft for review and saving.
 
-## Five places for five tasks
+## Main pages
 
 | Section | Use it for |
 | --- | --- |
 | **Controller** | Connection status, live button/stick/trigger diagram and short left/right/both motor tests. USB details and activity logs expand on demand. |
 | **Customize** | Lighting, mappings, stick/trigger settings, vibration, gyro-to-stick settings and profile files. One shared save action. |
+| **Hybrid Settings** | Three Bluetooth Hybrid profiles, Normal and Quick Layers, keyboard/mouse mappings and stick-to-mouse. Read/save over direct USB. The editor stays inside the main window. |
 | **Firmware** | Community or official firmware selection, installed-image verification, guided backup/validation, installation, private backup checks and stock restoration. |
 | **Controller Guide** | Offline Home shortcuts by connection, Bluetooth slot recall and protocol assignment, USB DInput entry, pairing and profile-button explanations. |
 | **Settings** | Appearance and project/source information. |
@@ -54,7 +55,7 @@ Bluetooth Xbox mode uses Xbox-compatible BLE HID. It is distinct from USB XInput
 
 The guide explicitly covers the tested community baseline **981188b704**, with separate Switch 2 and alternate Switch 1 BLE descriptions. Newer community releases can change USB behavior. Use the README for the exact installed revision when it differs. Bluetooth device slots and the three onboard configuration profiles are separate concepts.
 
-Studio Hybrid has its own Controller Guide entry and separate mappings at **Customize → Buttons → Edit Hybrid mappings…**, configured through normal direct USB. Hybrid output is Bluetooth-only in this alpha; existing receiver/USB input modes remain. See the alpha guide for build instructions, safeguards and hardware-test limits.
+Studio Hybrid has its own Controller Guide entry and separate mappings at **Hybrid Settings → Load Hybrid settings**, configured through normal direct USB. Hybrid output is Bluetooth-only in this alpha; existing receiver/USB input modes remain. See the alpha guide for build instructions, safeguards and hardware-test limits.
 
 ## Firmware and recovery
 

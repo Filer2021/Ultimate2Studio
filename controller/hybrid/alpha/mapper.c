@@ -282,50 +282,37 @@ uint32_t ha_physical(uint32_t raw, const uint8_t axes[4], const uint8_t tr[2]) {
   }
   return held;
 }
-void ha_pack(uint8_t r[38], const ha_output *o, const uint8_t stock[33],
+void ha_pack(uint8_t r[33], const ha_output *o, const uint8_t stock[33],
              const ha_profile *p) {
-  ha_zero(r, 38);
+  ha_copy(r, stock, 33); /* Retain battery, gyro and native status bytes. */
+  r[7] = r[8] = r[9] = 0;
   for (unsigned a = 0; a < 4; a++) {
-    uint16_t value = (uint16_t)(stock[1 + a] * 257u);
-    if (o->axes_off & (1u << a))
-      value = 32768;
+    unsigned value = (o->axes_off & (1u << a)) ? 128 : stock[1 + a];
     unsigned base = 22 + (a / 2) * 4 + (a % 2 ? 0 : 2);
     uint32_t neg = o->pad & (1u << base), pos = o->pad & (1u << (base + 1));
     if (neg || pos)
-      value = neg && pos ? 32768 : neg ? 0 : 65535;
-    r[a * 2] = (uint8_t)value;
-    r[a * 2 + 1] = (uint8_t)(value >> 8);
+      value = neg && pos ? 128 : neg ? 0 : 255;
+    r[1 + a] = (uint8_t)value;
   }
   for (unsigned i = 0; i < 2; i++) {
-    uint8_t v =
+    unsigned index = 6 - i;
+    r[index] =
         p->button[6 + i].kind == HA_ORIGINAL && !(o->triggers_off & (1u << i))
-            ? (i ? stock[5] : stock[6])
+            ? stock[index]
             : 0;
     if (o->trigger_force & (1u << i))
-      v = 255;
-    uint16_t t = (uint16_t)(v * 4u + (v >> 6));
-    r[8 + i * 2] = (uint8_t)t;
-    r[9 + i * 2] = (uint8_t)(t >> 8);
+      r[index] = 255;
   }
   int x = !!(o->pad & (1u << 17)) - !!(o->pad & (1u << 16)),
       y = !!(o->pad & (1u << 15)) - !!(o->pad & (1u << 14));
-  static const uint8_t hats[9] = {8, 1, 2, 7, 0, 3, 6, 5, 4};
-  r[12] = hats[(y + 1) * 3 + x + 1];
-  static const uint8_t button[22] = {0,   1,   3,   4,   6,   7,  255, 255,
-                                     13,  14,  10,  11,  2,   12, 255, 255,
-                                     255, 255, 255, 255, 255, 255};
+  static const uint8_t hats[9] = {7, 0, 1, 6, 8, 2, 5, 4, 3};
+  r[0] = hats[(y + 1) * 3 + x + 1];
+  static const uint8_t button[22] = {0,   1,   3,  4,  6,  7,  255, 255,
+                                     13,  14,  10, 11, 15, 12, 255, 255,
+                                     255, 255, 2,  5,  16, 17};
   for (unsigned i = 0; i < 22; i++)
     if (button[i] != 255 && (o->pad & (1u << i)))
-      r[13 + button[i] / 8] |= 1u << (button[i] % 8);
-  if (o->pad & (1u << 21))
-    r[16] |= 1;
-  if (o->pad & (1u << 18))
-    r[16] |= 2;
-  if (o->pad & (1u << 20))
-    r[16] |= 4;
-  if (o->pad & (1u << 19))
-    r[16] |= 8;
-  ha_copy(r + 22, stock + 14, 12);
+      r[7 + button[i] / 8] |= 1u << (button[i] % 8);
 }
 void ha_motion(ha_runtime *r, const ha_profile *profile, const uint8_t axes[4],
                uint16_t ms, uint8_t mask) {

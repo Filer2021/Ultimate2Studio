@@ -23,6 +23,7 @@ def win(monkeypatch, tmp_path):
     yield widget
     widget.manager.plan = None
     widget.editor.raw = None
+    monkeypatch.setattr(widget, "confirm", lambda *_: True)
     widget.close()
     app.processEvents()
 
@@ -58,9 +59,14 @@ def test_scrolling_does_not_edit_controls_but_keyboard_does(win, focused):
         field.setFocus() if focused else field.clearFocus()
         before = value()
         event = QWheelEvent(
-            QPointF(5, 5), QPointF(field.mapToGlobal(QPoint(5, 5))),
-            QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier,
-            Qt.NoScrollPhase, False,
+            QPointF(5, 5),
+            QPointF(field.mapToGlobal(QPoint(5, 5))),
+            QPoint(),
+            QPoint(0, -120),
+            Qt.NoButton,
+            Qt.NoModifier,
+            Qt.NoScrollPhase,
+            False,
         )
         QApplication.sendEvent(field, event)
         assert value() == before
@@ -87,6 +93,7 @@ def test_sidebar_has_one_place_for_each_task(win):
     assert list(SECTIONS) == [
         "Controller",
         "Customize",
+        "Hybrid Settings",
         "Firmware",
         "Controller Guide",
         "Settings",
@@ -480,16 +487,152 @@ def test_diagnostics_buttons_use_selected_gamepad(win, monkeypatch):
 def test_public_firmware_disables_newer_client_requirement(win):
     from studio.published_firmware import PublishedBuild
 
-    win.studio_builds = [PublishedBuild("future", "0.1.0-alpha.99", "a" * 16,
-                                      "b" * 64, False, False, "9.0.0")]
+    win.studio_builds = [
+        PublishedBuild(
+            "future", "0.1.0-alpha.99", "a" * 16, "b" * 64, False, False, "9.0.0"
+        )
+    ]
     win.firmware_source = "studio"
     win.firmware_choice = "future"
     win.go("Firmware")
     from PySide6.QtWidgets import QComboBox
 
-    versions = next(c for c in win.scroll.widget().findChildren(QComboBox)
-                    if c.findData("future") >= 0)
+    versions = next(
+        c
+        for c in win.scroll.widget().findChildren(QComboBox)
+        if c.findData("future") >= 0
+    )
     assert not versions.model().item(0).isEnabled() and not win.target
     buttons = {b.text(): b for b in win.scroll.widget().findChildren(QPushButton)}
     assert not buttons["Back up and validate"].isEnabled()
     assert not buttons["Install firmware…"].isEnabled()
+
+
+def test_hybrid_settings_has_its_own_sidebar_page_without_duplicate_editor(win):
+    win.go("Hybrid Settings")
+    assert any(
+        b.text() == "Load Hybrid settings"
+        for b in win.scroll.widget().findChildren(QPushButton)
+    )
+    win.go("Customize")
+    assert not any(
+        b.text() == "Edit Hybrid mappings…"
+        for b in win.scroll.widget().findChildren(QPushButton)
+    )
+
+
+def test_hybrid_motor_controls_use_bluetooth_input_beside_idle_receiver(
+    win, monkeypatch
+):
+    receiver = device.Endpoint(0x6013, "1-2", "1", "/test/receiver", "")
+    hybrid = device.Endpoint(
+        0x6012, "bt", "bt", "", "/test/gamepad", "bluetooth", "8BitDo Hybrid"
+    )
+    win.endpoint = receiver
+    win.endpoints = (receiver, hybrid)
+    called = []
+    monkeypatch.setattr(
+        device,
+        "rumble_supported",
+        lambda endpoint: called.append(endpoint) or endpoint == hybrid,
+    )
+    win.go("Controller")
+    buttons = {b.text(): b for b in win.scroll.widget().findChildren(QPushButton)}
+    assert called[-1] == hybrid
+    assert all(
+        buttons[t].isEnabled() for t in ("Left motor", "Right motor", "Both motors")
+    )
+
+
+def hybrid_snapshot():
+    from studio import hybrid, management
+
+    p = bytearray(128)
+    p[120:128] = bytes((0, 20, 15, 0, 0, 20, 15, 0))
+    return hybrid.Snapshot(
+        management.Identity("0.1.0-alpha.6", "Hybrid BLE", 255, "a" * 16),
+        123,
+        0,
+        0,
+        (bytes(p),) * 3,
+        4,
+        (hybrid.inherited_profile(),) * 3,
+        (0, 0, 0),
+    )
+
+
+def test_hybrid_page_is_embedded_and_navigation_retains_draft(win, monkeypatch):
+    from PySide6.QtWidgets import QDialog
+    from PySide6.QtGui import QCloseEvent
+
+    endpoint = device.Endpoint(0x310B, "usb", "3", "/test/config", "/test/input")
+    target = {"endpoint": endpoint}
+    monkeypatch.setattr(win, "hybrid_target", lambda: target["endpoint"])
+    monkeypatch.setattr(
+        win, "busy", lambda title, fn, done, **kw: done(hybrid_snapshot())
+    )
+    win.go("Hybrid Settings")
+    assert win.hybrid_editor is None  # Navigation alone performs no controller query.
+    win.open_hybrid()
+    page = win.hybrid_editor
+    assert (
+        not page.isWindow() and page.window() == win and not isinstance(page, QDialog)
+    )
+    assert not page.dirty() and not win.save_configuration.isEnabled()
+    page.start.setCurrentIndex(2)
+    assert page.dirty() and win.save_configuration.isEnabled()
+    win.go("Controller")
+    win.go("Firmware")
+    win.go("Hybrid Settings")
+    assert win.hybrid_editor is page and page.initial == 2 and not page.isWindow()
+    assert win.save_configuration.isEnabled()
+    event = QCloseEvent()
+    monkeypatch.setattr(win, "confirm", lambda *_: False)
+    win.closeEvent(event)
+    assert not event.isAccepted() and page.dirty()
+    target["endpoint"] = None
+    win.render()
+    assert (
+        win.hybrid_editor is page
+        and page.dirty()
+        and not win.save_configuration.isEnabled()
+    )
+    target["endpoint"] = device.Endpoint(
+        0x310B, "usb", "4", "/test/config", "/test/input"
+    )
+    win.render()
+    assert (
+        not win.save_configuration.isEnabled()
+    )  # Reconnection requires a deliberate reload.
+    called = []
+    monkeypatch.setattr(page, "ask", lambda *args: called.append(args) or True)
+    page.apply()
+    assert not called and "reload" in page.feedback.text().lower()
+
+
+def test_hybrid_reload_confirmation_and_persistent_save_dispatch(win, monkeypatch):
+    endpoint = device.Endpoint(0x310B, "usb", "3", "/test/config", "/test/input")
+    monkeypatch.setattr(win, "hybrid_target", lambda: endpoint)
+    reads = []
+    monkeypatch.setattr(
+        win,
+        "busy",
+        lambda title, fn, done, **kw: reads.append(title) or done(hybrid_snapshot()),
+    )
+    win.open_hybrid()
+    page = win.hybrid_editor
+    page.start.setCurrentIndex(1)
+    monkeypatch.setattr(win, "confirm", lambda *_: False)
+    page.reload()
+    assert len(reads) == 1 and win.hybrid_editor is page and page.dirty()
+    saved = []
+    monkeypatch.setattr(page, "apply", lambda: saved.append(True))
+    win.save_configuration.click()
+    assert saved == [True]
+    monkeypatch.setattr(win, "confirm", lambda *_: True)
+    page.reload()
+    assert (
+        len(reads) == 2
+        and win.hybrid_editor is not page
+        and not win.hybrid_editor.dirty()
+    )

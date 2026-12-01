@@ -1,12 +1,12 @@
 # Project and firmware distribution
 
-The public project is [Filer2021/Ultimate2Studio](https://github.com/Filer2021/Ultimate2Studio). Start with the [CachyOS / Arch installation guide](install-arch.md). Studio 0.3.0 adds a public firmware catalog and a Normal/Quick Layer editor for Hybrid alpha.5.
+The public project is [Filer2021/Ultimate2Studio](https://github.com/Filer2021/Ultimate2Studio). Start with the [CachyOS / Arch installation guide](install-arch.md). Studio 0.3.2 keeps Hybrid editing inside a dedicated sidebar page below Customize. Drafts survive navigation, and Reload/Import/Export/Save share one fixed bottom bar. Read/save still requires normal direct USB.
 
 ## Three firmware sources
 
 **Community** reads ClosetPie107's Git history, newest first. It does not change the pinned development checkout. New regions/layouts require review before installation. **Official** queries 8BitDo's controller catalog, downloads directly from 8BitDo and checks the exact reviewed stock v1.10 hash. Other official versions remain listed but unavailable until reviewed. **Studio Hybrid · GitHub** uses `firmware/catalog-v1.json` from this repository. Backups remain a separate recovery choice.
 
-The Studio catalog lists alpha.5 (Quick Layers, hardware trial pending), alpha.4 (conditional stick mouse, owner-reported Linux operation), and alpha.3 (earlier working Linux keyboard/mouse baseline). All remain experimental. The list is sorted newest first; newer does not imply more physical testing. Alpha.1/.2 are withdrawn from installation but their local identities remain recognizable for backup handling.
+The currently published catalog contains alpha.3/.4/.5. A confirmed discarded Bluetooth rumble callback and mismatched Steam report format make them withdrawn as new targets in the updated app; their patches remain registered for image/backup recognition. Alpha.6 fixes the native report format, battery and rumble and is owner-tested on Linux after refreshing the Hybrid pairing. Its compiled patch/provenance are prepared in the checkout and its build is selectable locally. GitHub catalog publication of alpha.6 and the app update remains pending authenticated publishing access. Alpha.1/.2 stay withdrawn too.
 
 Each entry names the controller target, immutable artifact commit, patch SHA-256, reconstructed application SHA-256, source hash, minimum Studio version and offline validation flags. Downloads are bounded, JSON only, restricted to this project and verified before registration. Incompatible Studio versions disable selection. Refreshing never flashes; the existing fresh device-bound backup/preflight and separate install confirmation still apply. The prior verified catalog survives a failed refresh.
 

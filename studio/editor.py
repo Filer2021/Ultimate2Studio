@@ -111,6 +111,17 @@ class Editor:
         self.draft_feedback = None
         if self.raw is None:
             return
+        bank = self.doc.get("gamepad_mode")
+        bank_name = {
+            0: "Switch",
+            1: "Android / BT-side USB",
+            3: "Windows / XInput",
+        }.get(bank, str(bank))
+        note = label(
+            f"Loaded settings bank: {bank_name}. The rear BT/2.4G switch can select a different bank even over USB. "
+            "These are stock onboard profiles; Bluetooth Hybrid mappings use their own three profiles."
+        )
+        layout.addWidget(note)
         box = card(layout, "Edit an onboard profile")
         toolbar = QHBoxLayout()
         box.addLayout(toolbar)

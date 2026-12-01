@@ -95,16 +95,7 @@ def integrate(source, build_id):
     for name in ("alpha.h", "mapper.c", "runtime.c", "management.c", "usb.c", "math.c"):
         shutil.copyfile(HERE / name, p / name)
     shutil.copyfile(HERE / "gatt.c", p / "sw1_gatt.c")
-    descriptor = (
-        (HERE.parent / "hid.c")
-        .read_text()
-        .replace('#include "hybrid.h"', '#include "alpha.h"')
-    )
-    descriptor = descriptor.replace("hy_report_map_size", "ha_report_map_size").replace(
-        "hy_report_map", "ha_report_map"
-    )
-    descriptor = descriptor.replace("HY_KEYBOARD_ID", "6").replace("HY_MOUSE_ID", "7")
-    (p / "alpha_hid.c").write_text(descriptor)
+    shutil.copyfile(HERE / "hid.c", p / "alpha_hid.c")
     studio = HERE.parents[1] / "studio"
     shutil.copyfile(studio / "management.h", p / "management.h")
     management = (studio / "management.c").read_text()
@@ -126,7 +117,7 @@ def integrate(source, build_id):
     management = replace(
         management,
         "1u, 0u, 1u, 0u, 1u, /* Wireless model, 0.1.0 development build 1 */",
-        "1u, 0u, 1u, 0u, 5u, /* Wireless model, 0.1.0 alpha build 5 */",
+        "1u, 0u, 1u, 0u, 6u, /* Wireless model, 0.1.0 alpha build 6 */",
     )
     management = replace(
         management,
@@ -151,7 +142,7 @@ def integrate(source, build_id):
     c = replace(
         c,
         "if (!S2_STOCK_BT && S2_STATE->q_count > 0u) {\n        sw1_flush_pending_replies();\n    }",
-        "if (!S2_STOCK_BT) ha_loop();",
+        "ha_loop();",
     )
     c = replace(c, "    stock_24g_init();", "    stock_24g_init();\n    ha_init();")
     c = replace(
@@ -217,6 +208,9 @@ s2_phy_update_dispatch:
         "    .hook_usb_out 0x00013b0e : { *(.hook_usb_out) }",
         "    .hook_usb_out 0x00013b0e : { *(.hook_usb_out) }\n    .hook_studio_config_out 0x00013b52 : { *(.hook_studio_config_out) }\n    .hook_hybrid_profile 0x000006e8 : { *(.hook_hybrid_profile) }",
     )
+    # LONG expressions do not keep functions alive under this old linker GC.
+    # ha_rumble is also rooted by the live Hybrid GATT table relocation.
+    ld = replace(ld, "LONG(elite_rumble_hook + 1)", "LONG(ha_rumble + 1)")
     # Every patch section is a root; dead original console-only helpers can be collected.
     import re
 

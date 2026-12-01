@@ -309,3 +309,35 @@ def test_dinput_rumble_sends_stop_even_after_short_write(
         bytes((5, 0, 0, 0, 0)),
         ("closed", 777),
     ]
+
+
+def test_hybrid_bluetooth_rumble_requires_new_exact_descriptor(monkeypatch, tmp_path):
+    from pathlib import Path
+    import re
+    from ultimate2 import discovery
+
+    root = tmp_path / "sys"
+    hid = root / "devices/virtual/misc/uhid/0005:2DC8:6012.1234"
+    hid.mkdir(parents=True)
+    raw = root / "class/hidraw/hidraw9"
+    raw.mkdir(parents=True)
+    (raw / "device").symlink_to(hid, target_is_directory=True)
+    source = (
+        (Path(__file__).resolve().parents[1] / "controller/hybrid/alpha/hid.c")
+        .read_text()
+        .split("= {", 1)[1]
+    )
+    descriptor = bytes(int(v, 16) for v in re.findall(r"0x[0-9a-f]+", source))
+    (hid / "report_descriptor").write_bytes(descriptor)
+    monkeypatch.setattr(discovery, "SYS", str(root))
+    monkeypatch.setattr(discovery, "DEV", str(tmp_path / "dev"))
+    endpoint = d.Endpoint(
+        0x6012, hid.name, hid.name, "", "/test/input", "bluetooth", "8BitDo Hybrid"
+    )
+    assert d.hybrid_rumble_path(endpoint) == str(tmp_path / "dev/hidraw9")
+    (hid / "report_descriptor").write_bytes(descriptor + b"\x00")
+    assert d.hybrid_rumble_path(endpoint) is None
+    (hid / "report_descriptor").write_bytes(
+        bytes(113)
+    )  # Original native is not enough.
+    assert d.hybrid_rumble_path(endpoint) is None
