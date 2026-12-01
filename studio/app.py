@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import struct
 import sys
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QFrame,
+    QCheckBox,
     QHBoxLayout,
     QListWidget,
     QListWidgetItem,
@@ -43,6 +45,7 @@ from . import (
     local_firmware,
     management,
     published_firmware,
+    app_updates,
 )
 from .editor import Editor
 from .widgets import LivePanel, button, card, label
@@ -127,6 +130,8 @@ class Window(QMainWindow):
         self.job = None
         self.lines = []
         self.update_text = ""
+        self.app_release = None
+        self.app_update_status = "Checking for updates has not run yet."
         self.current = "Controller"
         self.monitor = None
         self.live_panel = None
@@ -152,6 +157,9 @@ class Window(QMainWindow):
             item.setSizeHint(QSize(175, 40))
             self.nav.addItem(item)
         sidebar.addWidget(self.nav)
+        self.app_update_badge = button("Studio update available", lambda: self.go("Settings"))
+        self.app_update_badge.hide()
+        sidebar.addWidget(self.app_update_badge)
         sidebar.addWidget(label("Studio  " + VERSION, "muted"))
         shell.addWidget(rail)
         self.right = QVBoxLayout()
@@ -187,6 +195,10 @@ class Window(QMainWindow):
         self.timer.timeout.connect(self.poll)
         self.timer.start()
         QTimer.singleShot(0, lambda: self.poll(True))
+        self.app_update_timer = QTimer(self)
+        self.app_update_timer.setSingleShot(True)
+        self.app_update_timer.timeout.connect(self.automatic_app_update_check)
+        self.app_update_timer.start(1800)
 
     def apply_theme(self, name):
         scheme = {
@@ -1528,6 +1540,28 @@ class Window(QMainWindow):
             self.monitor = None
 
     def preferences(self, l):
+        box = card(l, "Studio updates")
+        box.addWidget(label(f"Installed app: {VERSION}. Controller firmware is updated separately in Firmware.", "muted"))
+        box.addWidget(label(self.app_update_status))
+        automatic = QCheckBox("Check for app updates when Studio starts")
+        automatic.setChecked(self.settings.value("automaticAppUpdates", True, type=bool))
+        automatic.toggled.connect(lambda value: self.settings.setValue("automaticAppUpdates", value))
+        box.addWidget(automatic)
+        row = QHBoxLayout()
+        box.addLayout(row)
+        row.addWidget(button("Check for updates", self.check_app_updates))
+        newer = self.app_release and app_updates.version(self.app_release.version) > app_updates.version(VERSION)
+        if newer or not app_updates.managed(ROOT):
+            update = button("Update and restart" if newer else "Enable one-button updates", self.install_app_update, True)
+            update.setEnabled(self.app_release is not None)
+            row.addWidget(update)
+        if (app_updates.home() / "previous").is_symlink():
+            row.addWidget(button("Use previous app version", self.rollback_app))
+        box.addWidget(label(
+            "App updates are downloaded from this project's GitHub releases and verified before switching versions. "
+            "Your controller backups, mappings and settings are preserved. "
+            + ("The previous app version is retained for rollback." if app_updates.managed(ROOT)
+               else "Enable updates installs a managed app copy; this source checkout is retained."), "muted"))
         box = card(l, "Appearance")
         theme = QComboBox()
         theme.addItems(["System", "Light", "Dark"])
@@ -1554,6 +1588,57 @@ class Window(QMainWindow):
     def open_url(self, url):
         QDesktopServices.openUrl(QUrl(url))
 
+    def automatic_app_update_check(self):
+        if self.settings.value("automaticAppUpdates", True, type=bool):
+            if self.job or (self.hybrid_editor and self.hybrid_editor.worker):
+                self.app_update_timer.start(5000)
+            else:
+                self.check_app_updates(quiet=True)
+
+    def check_app_updates(self, quiet=False):
+        def check(log):
+            try:
+                return app_updates.check(), None
+            except (OSError, ValueError, KeyError) as exc:
+                return None, str(exc)
+
+        def checked(result):
+            release, error = result
+            if error:
+                self.app_update_status = "Could not check for updates. Your installed app is unchanged. " + error
+            else:
+                self.app_release = release
+                newer = app_updates.version(release.version) > app_updates.version(VERSION)
+                self.app_update_status = ("Studio " + release.version + " is available." if newer else "You have the latest Studio release.")
+                self.app_update_badge.setVisible(newer)
+            if self.current == "Settings":
+                self.render()
+        self.busy("Checking Studio updates…", check, checked, quiet=quiet)
+
+    def app_can_restart(self):
+        if self.job or (self.hybrid_editor and self.hybrid_editor.worker):
+            return False
+        if self.editor.has_draft() or (self.hybrid_editor and self.hybrid_editor.dirty()):
+            QMessageBox.information(self, "Save your edits first", "Save or reload your Customize and Hybrid drafts before updating or switching the app version.")
+            return False
+        return True
+
+    def restart_updated_app(self, root):
+        app_updates.restart(root, os.getpid())
+        self.close()
+
+    def install_app_update(self):
+        if self.app_release is None or not self.app_can_restart():
+            return
+        if app_updates.version(self.app_release.version) < app_updates.version(VERSION):
+            QMessageBox.information(self, "Newer development version", "This checkout is newer than the published app. Publish the new release first, then enable updates.")
+            return
+        self.busy("Updating Studio…", lambda log: app_updates.install(self.app_release, log=log), self.restart_updated_app)
+
+    def rollback_app(self):
+        if self.app_can_restart():
+            self.busy("Restoring previous Studio…", lambda log: app_updates.rollback(log), self.restart_updated_app)
+
     def closeEvent(self, event):
         if self.job or (self.hybrid_editor and self.hybrid_editor.worker):
             self.status.setText(
@@ -1571,6 +1656,7 @@ class Window(QMainWindow):
                 event.ignore()
                 return
         self.stop_input()
+        self.app_update_timer.stop()
         self.manager.discard()
         event.accept()
 

@@ -183,3 +183,17 @@ def test_broken_older_alpha_registered_for_backups_but_not_installation(
     assert not row.compatible and "Withdrawn" in row.label
     assert "Needs Studio" not in row.label and row.key in fw.PATCHES
     assert fw.verified_patch(row.key).read_bytes() == raw
+
+
+def test_recommended_beta_sorts_above_earlier_alpha_with_larger_suffix(release, monkeypatch):
+    catalog, alpha = release
+    catalog['releases'][0]['version'] = '0.1.0-alpha.99'
+    beta = copy.deepcopy(catalog['releases'][0])
+    beta.update(version='0.1.0-beta.2', owner_tested_linux=True,
+                patch='firmware/releases/0.1.0-beta.2/hybrid.patch.json',
+                patch_sha256=fw.boot.sha256(alpha + b'\n'))
+    catalog['releases'].append(beta)
+    monkeypatch.setattr(feed, '_read', lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else alpha + (b'\n' if '-beta.' in url else b''))
+    result = feed.refresh(lambda _: None)
+    assert [b.version for b in result] == ['0.1.0-beta.2', '0.1.0-alpha.99']
+    assert 'Recommended beta' in result[0].label

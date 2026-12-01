@@ -33,7 +33,8 @@ class PublishedBuild:
     @property
     def label(self):
         status = self.issue or (
-            "Owner-tested on Linux" if self.tested else "Hardware test pending"
+            ("Recommended beta · Linux tested" if "-beta." in self.version else "Owner-tested on Linux")
+            if self.tested else "Hardware test pending"
         )
         return f"{self.version} · Hybrid BLE · {status}" + (
             ""
@@ -209,6 +210,8 @@ def builds():
         )
     return sorted(
         result,
-        key=lambda b: tuple(int(v) for v in re.findall(r"\d+", b.version)),
+        key=lambda b: (*tuple(int(v) for v in re.findall(r"\d+", b.version))[:3],
+                       1 if "-beta." in b.version else 0,
+                       int(re.findall(r"\d+", b.version)[-1])),
         reverse=True,
     )

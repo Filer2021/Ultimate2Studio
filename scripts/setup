@@ -13,7 +13,11 @@ if [[ "$mode" == --arch ]]; then
     echo "Install the dependencies listed in docs/install-arch.md first." >&2; exit 1;
   }
 fi
-if [[ -e .git ]]; then
+if [[ -f .studio-release.json ]]; then
+  # Release bundles already contain the exact pinned upstream sources.
+  test -d controller/upstream/tools
+  test -d backend/upstream/src
+elif [[ -e .git ]]; then
   git submodule update --init
 else
   # GitHub source archives omit submodule contents. Restore their exact source revisions.

@@ -40,7 +40,12 @@
       "artifact_revision": "0a8c57f177fb22aab45ed3e20231a380b9a9ce27",
       "patch": "firmware/releases/0.1.0-beta.2/hybrid-0.1.0-beta.2.patch.json",
       "minimum_studio": "0.3.8",
-      "owner_tested_linux": false
+      "owner_tested_linux": true,
+      "recommendation": "recommended-beta",
+      "owner_acceptance": {
+        "date": "2026-12-01",
+        "scope": "Owner reports all tested functions working on Linux; recommended beta. Other host platforms have not been qualified."
+      }
     },
     {
       "version": "0.1.0-alpha.5",

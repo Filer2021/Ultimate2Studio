@@ -28,20 +28,26 @@ jobs:
           python scripts/validate-firmware-catalog
           python -m pytest -q tests
           ./scripts/test-controller
-      - name: Package tracked project source
+      - name: Build complete installer and verified update bundle
         run: |
-          mkdir -p dist
-          git archive --format=tar.gz --prefix=Ultimate2Studio/ HEAD > dist/Ultimate2Studio-source.tar.gz
-          cd dist
-          sha256sum Ultimate2Studio-source.tar.gz > SHA256SUMS
-      - name: Publish tagged source release
+          python scripts/build-app-release --output dist
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            python -c 'import os; from studio import VERSION; assert os.environ["GITHUB_REF_NAME"] == "v" + VERSION, "Tag must match Studio VERSION"'
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ultimate2Studio-installers
+          path: dist/*
+      - name: Publish tagged app release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [[ ! -f "$notes" ]]; then echo "Missing release notes: $notes" >&2; exit 1; fi
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" \
-              --verify-tag --generate-notes --title "Ultimate 2 Studio $GITHUB_REF_NAME"
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+              --notes-file "$notes" --title "Ultimate 2 Studio $GITHUB_REF_NAME"
           fi
-          gh release upload "$GITHUB_REF_NAME" \
-            dist/Ultimate2Studio-source.tar.gz dist/SHA256SUMS --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

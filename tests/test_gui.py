@@ -18,6 +18,7 @@ def win(monkeypatch, tmp_path):
     app = QApplication.instance() or QApplication([])
     widget = Window()
     widget.timer.stop()
+    widget.app_update_timer.stop()
     widget.show()
     app.processEvents()
     yield widget
@@ -933,3 +934,40 @@ def test_shared_hardware_tuning_is_editable_and_disclosed_in_both_tabs(win):
     win.go('Customize')
     assert any(w.text() == shared_tuning.NOTICE for w in win.scroll.widget().findChildren(QLabel))
     page.deleteLater()
+
+
+def test_app_update_check_offers_one_button_and_does_not_install(win, monkeypatch):
+    from studio import app_updates as updates
+    release = updates.Release('9.0.0', 'a'*40, updates.RELEASES+'tag/v9.0.0', updates.RELEASES+'download/v9.0.0/'+updates.ARCHIVE, 'b'*64, 123)
+    monkeypatch.setattr(updates, 'check', lambda: release)
+    monkeypatch.setattr(updates, 'install', lambda *a, **k: pytest.fail('check installed the app'))
+    monkeypatch.setattr(win, 'busy', lambda title, fn, done, **kw: done(fn(lambda _: None)))
+    win.go('Settings')
+    win.check_app_updates()
+    assert win.app_release == release and win.app_update_badge.isVisible()
+    assert any(b.text() == 'Update and restart' for b in win.scroll.widget().findChildren(QPushButton))
+    assert '9.0.0 is available' in win.app_update_status
+
+
+def test_app_update_blocks_unsaved_drafts_before_download(win, monkeypatch):
+    from studio import app_updates as updates
+    from PySide6.QtWidgets import QMessageBox
+    win.app_release = updates.Release('9.0.0','a'*40,'','','b'*64,123)
+    monkeypatch.setattr(win.editor,'has_draft',lambda:True)
+    messages=[]
+    monkeypatch.setattr(QMessageBox,'information',lambda *a:messages.append(a[2]))
+    monkeypatch.setattr(win,'busy',lambda *a,**k:pytest.fail('update began with a draft'))
+    win.install_app_update()
+    assert messages and 'Save or reload' in messages[0]
+
+
+def test_app_update_passes_verified_release_then_restarts_only_after_success(win,monkeypatch):
+    from studio import app_updates as updates
+    release=updates.Release('9.0.0','a'*40,'','','b'*64,123)
+    win.app_release=release
+    calls=[]
+    monkeypatch.setattr(updates,'install',lambda offered,**kw:calls.append(offered) or '/test/new-version')
+    monkeypatch.setattr(win,'restart_updated_app',lambda path:calls.append(path))
+    monkeypatch.setattr(win,'busy',lambda title,fn,done,**kw:done(fn(lambda _:None)))
+    win.install_app_update()
+    assert calls==[release,'/test/new-version']

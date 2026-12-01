@@ -1,91 +1,85 @@
-# Install on CachyOS and Arch Linux
+# Install Ultimate 2 Studio on Arch-based Linux
 
-Ultimate 2 Studio is a Linux desktop app for the **Xbox-layout 8BitDo Ultimate 2 Wireless**. The similarly named Ultimate 2 Bluetooth is different hardware and is not a firmware target. CachyOS with KDE Plasma is the primary installation path here. Other Arch desktops can use the same commands; Ubuntu/Debian packaging is planned separately.
+For **CachyOS, Arch Linux and EndeavourOS**, including KDE Plasma desktops. Studio targets the Xbox-layout **8BitDo Ultimate 2 Wireless**; the Ultimate 2 Bluetooth is different hardware. Ubuntu/Debian packaging is planned separately.
 
-## 1. Install dependencies
+## Recommended installation
 
-Open Konsole or another terminal in your normal desktop session:
+1. Open [the latest release](https://github.com/Filer2021/Ultimate2Studio/releases/latest).
+2. Under **Assets**, download **Install-Ultimate2Studio.sh**.
+3. Open Konsole (or another terminal) and run:
+
+   ```sh
+   bash ~/Downloads/Install-Ultimate2Studio.sh
+   ```
+
+4. Enter your administrator password when asked and follow pacman's prompts. When it finishes, open **Ultimate 2 Studio** from your application menu.
+5. Reconnect your controller and receiver so the newly installed access rules apply. Bluetooth pairing uses your desktop's normal Bluetooth settings.
+
+If your browser saved the file elsewhere, use that path in step 3. Do not run the installer or Studio as root. The installer uses administrator access only for system packages and scoped device rules. The installation itself belongs to your normal user.
+
+The installer performs a normal full Arch update and installs Python, PySide6, evdev, hidapi and the required build tools. Review pacman's prompt as you would for a normal system update; reboot if that update requires it. The app bundle contains its pinned upstream sources. **You do not need Git, a firmware compiler, a Python command, or manual device-permission setup.** An Internet connection is required to download the app and its Python HID binding.
+
+Optional terminal download, if curl is already installed:
 
 ```sh
-sudo pacman -Syu --needed git python python-pip pyside6 python-evdev hidapi base-devel linux-api-headers
+curl -fLO https://github.com/Filer2021/Ultimate2Studio/releases/latest/download/Install-Ultimate2Studio.sh
+bash Install-Ultimate2Studio.sh
 ```
 
-This performs a normal full Arch system update and installs the build/runtime dependencies. Restart first if your system update requires it. Use pacman's Qt/PySide6 and evdev on Arch; the setup script installs only the pinned Python hidapi binding in the app's virtual environment. Arch's `python-hidapi` package exposes `hid`, whereas this app needs `hidraw` (see the [official package file list](https://archlinux.org/packages/extra/x86_64/python-hidapi/files/)). Do not run pip or Studio with sudo.
+## Update Studio
 
-## 2. Download and set up Studio
+Studio checks GitHub for app updates when it starts. Disable this in **Settings** if desired. When a version is available, use **Settings → Update and restart**. You can also choose **Check for updates** at any time.
+
+Save or reload pending Customize/Hybrid drafts first. The update downloads a verified release archive, prepares a separate version and checks that it can load before switching. The previous version remains available through **Settings → Use previous app version**. A failure leaves the current version selected. Normal updates do not run a system upgrade; a password prompt is needed only when the new release changes the controller access rule. Missing/new system dependencies require rerunning the installer.
+
+**App updates never install controller firmware.** For firmware versions, use the Firmware page and its separate backup, validation and installation workflow.
+
+Users with an older source-checkout installation should run the recommended installer once to enable this flow. Their source checkout is retained; the application menu then launches the managed copy. There is no need to uninstall the old checkout or delete controller data.
+
+## First use
+
+- **Controller:** live buttons, sticks, triggers and supported motor tests. Detection is available across USB, receiver and supported Bluetooth modes.
+- **Customize:** normal onboard profiles. Use normal USB or receiver XInput to read/save settings. Choose a profile to edit, then **Save to controller…** to review the draft.
+- **Hybrid Settings:** three Bluetooth Hybrid profiles and Quick Layers, configured over normal direct USB. Matching onboard and Hybrid profiles share hardware tuning; the notice identifies which changes affect both. Mappings and RGB stay separate.
+- **Controller Guide:** startup combinations and Bluetooth slots. Input mode, pairing slot and mapping profile are separate choices.
+
+Saved settings run on the controller without Studio or a background service. Linux device rules enable Studio's configuration/motor access; they are not required on another host for ordinary Hybrid HID operation. Windows and Apple Hybrid compatibility has not been qualified.
+
+## Optional firmware installation
+
+Keep stock firmware if you only need normal lighting and profile configuration. Firmware offers official images, community revisions, backups and **Studio Hybrid beta.2 — Recommended beta**. The official source currently permits installation only of the reviewed stock v1.10 image.
+
+To install deliberately: choose the correct Wireless-controller build, power the controller off, hold **LB + RB** while connecting a USB data cable directly to the PC, then release. Choose **Back up and validate**, retain the backup and read the report. Only then choose **Install firmware…** and confirm. Keep the cable connected until complete readback succeeds. Power-cycle and first test normal USB. The receiver is not flashed.
+
+[Hybrid scope and usage](../controller/hybrid/alpha/README.md) · [Recovery](recovery.md)
+
+## Troubleshooting and repair
+
+- **After an Arch Python upgrade, missing system packages or a broken app environment:** rerun `bash ~/Downloads/Install-Ultimate2Studio.sh`. It prepares a fresh version without removing controller data. A repair needs Internet and may perform pacman's normal full system update.
+- **No configuration access / vibration permission denied:** rerun the installer, then reconnect USB or Bluetooth. Use normal USB or receiver XInput for stock configuration, and normal direct USB for Hybrid configuration. Never change all `/dev/input` permissions or add yourself to the broad `input` group.
+- **Update check fails/offline:** the installed app keeps working; retry later. A partial download never becomes the active app.
+- **Revert an app update:** use **Settings → Use previous app version**, or run `bash ~/Downloads/Install-Ultimate2Studio.sh --rollback`. This does not revert controller firmware.
+- **Qt platform-plugin error:** run from your desktop session, not a root shell. Remove a custom `QT_PLUGIN_PATH` inherited from another app and ensure your system update completed.
+- **Firmware failed to boot:** use your retained backup and the [wired bootloader recovery procedure](recovery.md).
+
+## Files and removal
+
+App versions: `~/.local/share/ultimate2-studio/application/releases/`. `current` selects the active version and `previous` the rollback version. The launcher points at `application/launch`. `$XDG_DATA_HOME` is honored when set.
+
+Controller backups, firmware downloads and Hybrid exports remain under the separate `~/.local/share/ultimate2-studio` data folders. Qt stores appearance/update preferences in the normal per-user configuration. Do not upload dumps, pairing data or private backups to GitHub.
+
+To remove the app, remove `~/.local/share/applications/ultimate2-studio.desktop` and only the `application` subfolder above. Keep the other data folders for recovery. The optional system rule is `/etc/udev/rules.d/70-ultimate2-studio.rules`; removing it requires administrator privileges and reloading udev rules.
+
+## Developer/source-checkout installation
+
+For development or a deliberate checkout installation:
 
 ```sh
-mkdir -p ~/Applications
-cd ~/Applications
+sudo pacman -Syu --needed git python python-pip pyside6 python-evdev hidapi base-devel linux-api-headers polkit
 git clone --recurse-submodules https://github.com/Filer2021/Ultimate2Studio.git
 cd Ultimate2Studio
 ./scripts/install --arch
-```
-
-The clone includes the exact upstream controller/configurator dependencies. The installer creates `.venv`, installs the current device rules using sudo, and adds the application launcher. It does not flash or reconfigure your controller. An Internet connection is needed for initial setup. You do not need a firmware compiler to use published builds.
-
-## 3. Reconnect and launch
-
-```sh
 ./run-studio
 ```
 
-The installer’s only privileged step installs scoped udev rules for this controller/receiver and the Hybrid Bluetooth gamepad identity, then reloads the rules. Re-running the installer during an app update also updates these rules; there is no separate permission setup step for new installations. **Unplug and reconnect both the controller and receiver afterwards.** Run Studio as your normal logged-in desktop user. Do not add yourself to the broad `input` group, change all `/dev/input` permissions, or run the app as root.
-
-The app appears as **Ultimate 2 Studio** in KDE's application menu. The launcher points to this directory, so keep it in place or rerun the launcher script after moving it. The generic gamepad icon is intentional. Bluetooth input also depends on the desktop's normal Bluetooth pairing setup.
-
-## 4. First use
-
-1. Connect normally by USB, or use the receiver in XInput mode. **Controller** shows live input and motor tests when the Linux interface supports them.
-2. Open **Customize**, load settings, choose an onboard profile and edit lighting/mappings. **Save to controller…** reviews pending changes before writing. The physical profile button chooses the active profile.
-3. Stock/community Bluetooth and DInput detection do not imply settings access. Use USB or receiver XInput for stock settings. Hybrid mappings use **normal direct USB**, not the receiver or Bluetooth.
-4. **Controller Guide** contains the startup and Bluetooth-slot shortcuts for the selected firmware family. Pairing slots, input modes and the three mapping profiles are separate settings.
-
-## 5. Optional firmware installation
-
-Leave the firmware alone if you only want to configure stock lighting/profiles. In **Firmware → Install / update**, choose a source:
-
-- **Community · ClosetPie107**: upstream community controller revisions.
-- **Official · 8BitDo**: direct official downloads; only reviewed stock v1.10 is currently installable.
-- **Studio Hybrid · GitHub**: our experimental Bluetooth gamepad/keyboard/mouse patches, newest first. Each row states whether it has owner-reported Linux testing or still needs its first physical trial.
-
-Select **Refresh Studio firmware from GitHub** to get new versions without restarting Studio. Refreshing downloads verified patches only; it never installs them. A new Studio application version may require closing and reopening the app.
-
-For a deliberate firmware install: select the build, power the controller off, hold **LB + RB** while connecting its USB data cable directly to the PC, then release. Use **Back up and validate**. Keep the backup, read the report, then use **Install firmware…** and confirm only when ready. Keep the cable connected until installation and full readback finish. Unplug, power-cycle and first test normal USB. The receiver is not flashed.
-
-Hybrid replaces **Bluetooth Home + Y** with gamepad plus keyboard/mouse. It is BLE HID, not native Windows XInput. Normal USB and 2.4 GHz modes remain; Hybrid output over those transports and gyro-to-mouse are not included. Windows, iPhone and Apple TV Hybrid compatibility has not been qualified. Keep the native/Elite community Bluetooth modes for those uses. See [Hybrid usage and Quick Layers](../controller/hybrid/alpha/README.md) and [recovery](recovery.md).
-
-## Updates and private data
-
-Close Studio, then:
-
-```sh
-cd ~/Applications/Ultimate2Studio
-git pull --ff-only
-./scripts/install --arch
-./run-studio
-```
-
-New firmware versions use the GitHub refresh button; they do not require an app update unless their row says a newer Studio is required. The app also ships catalogued patches for offline use; a successful refresh is cached. An unavailable network leaves the previous verified catalog usable.
-
-Data defaults to `~/.local/share/ultimate2-studio` (or `$XDG_DATA_HOME/ultimate2-studio`): private full-flash backups, Hybrid JSON backups, downloaded official files and firmware caches. Appearance is stored in the normal Qt user configuration. Never post controller dumps, pairing data or private backups on GitHub. Deleting/updating the checkout does not delete these private files.
-
-Hybrid keyboard, mouse, gamepad mappings, saved tuning and lighting run on the controller. They do not require Studio, a background service or these Linux permissions on the host. Host HID support and game / browser mappings still determine compatibility; Windows and Apple qualification is pending. The device rule enables Studio’s raw-device configuration and motor tests on Linux. It does not change the firmware or install a gamepad driver.
-
-## Troubleshooting
-
-- **No settings access:** use normal USB or receiver XInput, install the rules and reconnect the hardware. Close another configurator if it holds the device. USB DInput and Bluetooth may provide live inputs without stock settings access.
-- **No Hybrid gamepad input:** start Bluetooth with Home + Y, check pairing, then inspect the Controller page. Old alpha.1/.2 pairings may need to be forgotten and paired again; current alpha.3/.4/.5 share the fixed identity. Do not erase unrelated Bluetooth slots.
-- **Vibration reports permission denied:** update the checkout and rerun `./scripts/install --arch`, then disconnect/reconnect Bluetooth (or unplug/replug USB). This installs the rule for the Elite-compatible Hybrid identity as well. An existing checkout can also use `sudo ./scripts/install-device-rules` directly. Studio falls back to Linux force feedback when it is available and raw access is denied before any motor output.
-- **Qt cannot load a platform plugin:** run from the desktop session, not a root shell; check that the full system update finished. Avoid setting custom `QT_PLUGIN_PATH` from another app. The terminal error helps identify a missing system dependency.
-- **After an Arch Python version upgrade:** recreate the environment, not your controller data:
-
-  ```sh
-  mv .venv .venv.before-python-update
-  ./scripts/install --arch
-  ```
-
-  Confirm the app works, then remove the old environment if desired. User backups live elsewhere.
-- **Interrupted or failed firmware boot:** retain your backup and use the wired bootloader recovery procedure in [recovery.md](recovery.md). Do not flash a receiver or another controller model to troubleshoot.
-
-To remove the launcher/rules later, remove `~/.local/share/applications/ultimate2-studio.desktop` and, with administrator privileges, `/etc/udev/rules.d/70-ultimate2-studio.rules`, reload udev rules and reconnect. Keep private backups unless you deliberately choose to remove them.
+This keeps the developer workflow; the updater never runs `git pull` over your checkout or discards local changes. Use the recommended installer for an app-managed copy.

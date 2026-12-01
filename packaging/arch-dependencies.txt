@@ -1,0 +1,8 @@
+python
+python-pip
+pyside6
+python-evdev
+hidapi
+base-devel
+linux-api-headers
+polkit

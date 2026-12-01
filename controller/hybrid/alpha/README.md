@@ -2,7 +2,7 @@
 
 ## Beta.2: shared hardware tuning
 
-Studio **0.3.8** and firmware **0.1.0-beta.2** reuse the existing USB / receiver onboard tuning for the matching Hybrid Profile 1, 2 or 3. There is no extra tuning record in the Hybrid journal. **Customize and Hybrid Settings both edit these same saved values**:
+Studio **0.3.8 or later** and firmware **0.1.0-beta.2** reuse the existing USB / receiver onboard tuning for the matching Hybrid Profile 1, 2 or 3. There is no extra tuning record in the Hybrid journal. **Customize and Hybrid Settings both edit these same saved values**:
 
 - left/right stick inner dead zones and outer limits;
 - left/right trigger ranges;
@@ -19,7 +19,7 @@ Firmware selects the matching Windows profile **in RAM**, applies the stock tuni
 
 The final build uses **12,218 / 12,224** main-cave bytes, **768 / 768** secondary-cave bytes, and **412 / 448** runtime bytes. Space comes from reusing audited stock compare/copy/fill routines, compact equivalent gates and placing constants inside the existing secondary cave. All modes remain. Two independent application images match SHA-256 `c8087f3d87d447ddb916d44b8cd12855b606113cac601a53f9bdde643f70f714` (build `9b79a235a7780193`). Actual GATT descriptors and exposed runtime pointers remain identical to alpha.9. No pairing reset is required solely for beta.2.
 
-**Offline validated, physical testing pending.** Host C tests exercise profile selection, exact tuning copies, separate RGB, native mapping/macro suppression, USB restoration and no automatic tuning flash writes. The independently audited stock ABI is pinned by hashes. This does not prove every physical stick/trigger option or motor response. After installation through Studio, test one conspicuous dead zone and reduced motor strength in both modes, all three matching profiles, Quick Layers, USB hot-plug, and the existing native/Elite Bluetooth modes. Keep the full pre-update backup. Do not treat the build as qualified for Windows or Apple hosts yet.
+**Recommended beta: owner accepted on Linux on 2026-12-01.** The owner reports the tested functions working; the same compiled image is retained. Windows and Apple host qualification remains pending. Host C tests exercise profile selection, exact tuning copies, separate RGB, native mapping/macro suppression, USB restoration and no automatic tuning flash writes. The independently audited stock ABI is pinned by hashes. This does not prove every physical stick/trigger option or motor response. When checking a different controller or setup, test one conspicuous dead zone and reduced motor strength in both modes, all three matching profiles, Quick Layers, USB hot-plug, and the existing native/Elite Bluetooth modes. Keep the full pre-update backup. Do not treat the build as qualified for Windows or Apple hosts yet.
 
 
 **First beta candidate; offline validated, physical acceptance pending.** The owner requested retaining all current modes and dropping gyro routing if it requires sacrificing working features. This build keeps native Home+B, Xbox-compatible Home+X, Hybrid Home+Y, Bluetooth slots, USB/receiver modes, rumble, schema-5 Normal/Quick mappings, RGB profiles and the alpha.9 USB handoff fix. Its Bluetooth attribute values, runtime pointers and report maps are independently compared with alpha.9. No new pairing is required when upgrading from alpha.9; Bluetooth identity/map and journal schema are unchanged.
