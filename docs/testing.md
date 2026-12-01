@@ -1,5 +1,14 @@
 # Test plan and validation record
 
+## Studio 0.4.0 release and app updates
+
+Hybrid beta.2 is promoted to recommended beta following the owner's successful Linux report on 2026-12-01. Its compiled image/hash remains unchanged; the owner acceptance is recorded separately from the original offline provenance. No Windows/Apple qualification is implied.
+
+The application suite passes **199 tests**, including update metadata/origin/size/hash checks, unsafe archive rejection, setup/smoke/authentication/activation failures, retained current/previous pointers and launcher, concurrency lock, private-data preservation, rollback, UI update availability and unsaved-draft blocking. Firmware sorting now places beta.2 above earlier alphas even when their alpha suffix is larger. The complete controller host test script also passes; Hybrid remains at 260,017 sanitizer checks.
+
+Two independent complete release bundles have identical SHA-256. An isolated per-user installation test used the real archive, setup script, virtual environments, imports and system-package/rule read-only checks: first install, second installation/activation and rollback all succeeded, while a private backup sentinel stayed unchanged. No system package, udev rule, real launcher or controller setting was changed by that isolated test. A 980x720 offscreen Settings render was inspected. Actual mouse-click desktop restart behavior and other Arch-derived installations remain separate acceptance checks.
+
+
 ## Studio 0.3.8 / Hybrid beta.2
 
 The application suite passes **161 tests**. New coverage verifies allowlisted tuning exports/imports, preserved native bindings/RGB/gyro and unrelated fields, both stale baselines rejected before either write, a private onboard backup, explicit partial-commit reporting, Hybrid-only saves without native writes, feature-first hardware cards and shared notices in both tabs. Installer tests verify setup -> current system device rule -> user launcher, with no privileged step after failed setup. Motor tests verify denied raw-open fallback and that an output failure never starts a second backend.
