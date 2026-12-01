@@ -1,5 +1,13 @@
 # Test plan and validation record
 
+## Studio 0.3.4 / Hybrid alpha.7 USB profiles
+
+The simulated two-bank stock device has independent Android and Windows records and one shared RAM buffer. Its default commit destination is Windows even when Android was read. Tests delete a profile from either bank through the real Studio packet client, then check both persistent records, including the untouched other bank. Separate checks reject a missing bank acknowledgment and imported mode changes before any profile bytes or commit are sent. Lighting confirmation tests cover delayed peer responses with one write only.
+
+The actual Hybrid C transport tests cover wireless, charging-only, host-configured USB, repeated polls and unplugging for both switch positions. The firmware normalizes only the profile load/apply/cycle gates, not the physical transport accessor. Independent ELF validation checks all three emitted gate targets, keeps the original accessor byte-identical, and retains the rumble callback check. Sector simulation must preserve all non-application flash and reproduce the private stock dump after restoration. These are offline checks, not physical acceptance.
+
+Pending on hardware: save-bank command acknowledgment; matching wired profiles with either switch position after power cycling; an owner-approved profile edit/delete and persistent reload; lighting confirmation; wired DInput and rumble; return to Bluetooth Hybrid input/keyboard/rumble after USB unplug. Switching the rear selector can still reconnect/restart the stock device. No profile or firmware writes were performed during development of this release.
+
 ## Host tests
 
 From the Studio checkout, run the following. The upstream GUI tests require a display. Studio's GUI regression tests use Qt's offscreen platform.

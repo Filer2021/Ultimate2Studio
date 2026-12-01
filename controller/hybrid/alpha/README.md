@@ -1,4 +1,14 @@
-# Hybrid 0.1.0-alpha.6 — native 8BitDo Hybrid
+# Hybrid 0.1.0-alpha.7 — shared wired profiles
+
+Alpha.7 adds one **USB / 2.4 GHz onboard profile bank** for wired play in either rear-switch position, retaining alpha.6's native Hybrid reports and rumble. It is **offline validated, not yet tested on hardware**. Use Studio **0.3.4 or later** because three additional exact stock profile call sites are now validated by the installer. The bank previously used with the switch on 2.4G is the canonical wired bank. No profiles are merged, erased or migrated automatically; the old Android/BT-side record remains in flash.
+
+The override starts after the USB host configures the device. Connecting USB during a running Bluetooth session reloads the wired bank; disconnecting returns to the physical switch's wireless bank. Power-only charging does not enable the override. Only profile loading/application/cycling use the override; BLE startup, pairing, native/Elite identities, wired B+DInput selection and the physical transport accessor remain intact. Moving the rear switch can still cause the stock reconnect/restart; this release unifies the profiles across that reconnect rather than replacing switch/power handling.
+
+Studio explicitly selects the loaded record's commit bank before sending profile bytes, then checks RAM again and verifies the save readback. This fixes a distinct mismatch in the stock protocol: profile reads can load the Android record at 0x7b000 while the default USB commit target is Windows at 0x7a000. The old RAM-only readback could succeed after writing the wrong persistent bank. A two-bank protocol regression exercises deletion in both directions. Lighting writes now allow the asynchronous LED peer time to report the selected animation, without repeating the write.
+
+Hardware acceptance still needed: wired boot and hot-plug in both switch positions; matching profiles after a reconnect; an explicitly approved edit/delete followed by power-cycle verification; lighting save/readback without warnings; USB DInput, USB rumble, and Bluetooth Hybrid input/rumble after unplugging. No controller was flashed or profile changed during development of this release.
+
+## Alpha.6 baseline
 
 Experimental compiled firmware for the **Xbox-layout Ultimate 2 Wireless, logical PID 0x6012, exact stock v1.10 base**. It replaces community Nintendo **Bluetooth Home + Y** with gamepad + keyboard/mouse. Native Home+B, Xbox-compatible Home+X, normal USB and receiver personalities remain. The receiver, bootloader and peer MCU are not replaced. Hybrid is BLE HID, not native Windows XInput.
 

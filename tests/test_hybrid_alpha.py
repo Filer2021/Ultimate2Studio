@@ -113,7 +113,7 @@ def test_all_buttons_profiles_and_stick_mouse_save_through_real_c(channel, tmp_p
     saved = hybrid.read(channel)
     assert (
         saved.identity.variant == "Hybrid BLE"
-        and saved.identity.version == "0.1.0-alpha.6"
+        and saved.identity.version == "0.1.0-alpha.7"
         and saved.schema == 4
     )
     profiles = [bytearray(p) for p in saved.profiles]

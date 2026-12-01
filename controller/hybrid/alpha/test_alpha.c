@@ -15,6 +15,9 @@ uint8_t ha_host_ll_state, ha_host_encryption, ha_host_usb, ha_host_latch,
     host_usb_dinput;
 uint32_t ha_host_connected;
 uint8_t ha_host_cabled;
+uint16_t ha_host_stock_bank;
+uint8_t ha_host_usb_state;
+static unsigned profile_loads;
 static uint8_t flash[2][HA_RECORD_SIZE];
 static int budget = -1, writes, erases;
 static unsigned programmed, checks, notifies, motor_calls;
@@ -60,6 +63,11 @@ void host_flash_write(uint32_t a, uint32_t n, const uint8_t *p) {
   writes++;
 }
 uint8_t stock_is_non_ble(void) { return ha_host_usb; }
+extern uint8_t ha_profile_transport(void);
+void stock_profile_load(void) {
+  ha_host_stock_bank = ha_profile_transport() ? 3 : 1;
+  profile_loads++;
+}
 uint8_t stock_profile_led_slot(void) { return 6; }
 void stock_profile_cycle(void) { checks++; }
 int stock_input_report(void) { return 0; }
@@ -688,6 +696,36 @@ static void arithmetic_tests(void) {
       CHECK(__divsi3(x, y) == x / y && __modsi3(x, y) == x % y);
   }
 }
+static void usb_profile_tests(void) {
+  for (unsigned rear = 0; rear < 2; rear++) {
+    ha_host_usb = rear;
+    ha_host_cabled = 0;
+    ha_host_stock_bank = rear ? 3 : 1;
+    unsigned before = profile_loads;
+    CHECK(ha_profile_transport() == rear);
+    ha_usb_detached();
+    CHECK(profile_loads == before); /* wireless bank untouched */
+    ha_host_cabled = 1;
+    ha_host_usb_state = 0;
+    CHECK(ha_profile_transport() == rear);
+    ha_usb_detached();
+    CHECK(profile_loads ==
+          before); /* charging / enumeration is not wired play */
+    ha_host_usb_state = 2;
+    CHECK(ha_profile_transport() == 1);
+    ha_usb_detached();
+    CHECK(ha_host_stock_bank == 3 && profile_loads == before + !rear);
+    ha_usb_detached();
+    CHECK(profile_loads == before + !rear); /* not reloaded every poll */
+    ha_host_cabled = 0;
+    CHECK(ha_profile_transport() == rear);
+    ha_usb_detached();
+    CHECK(ha_host_stock_bank == (rear ? 3 : 1));
+    CHECK(profile_loads == before + 2 * !rear);
+  }
+  ha_host_usb = 0;
+  ha_host_cabled = 1;
+}
 int main(void) {
   writes = erases = fail_report = 0;
   usb_busy = 0;
@@ -698,6 +736,9 @@ int main(void) {
       host_usb_dinput = 0;
   ha_host_connected = 0;
   ha_host_cabled = 1;
+  ha_host_stock_bank = 3;
+  ha_host_usb_state = 2;
+  profile_loads = 0;
   memset(&ha_host_runtime, 0, sizeof(ha_host_runtime));
   arithmetic_tests();
   journal_tests();
@@ -706,6 +747,7 @@ int main(void) {
   runtime_tests();
   quick_layer_tests();
   management_tests();
+  usb_profile_tests();
   printf("Hybrid alpha: %u checks passed; runtime RAM %zu/%u bytes; no "
          "hardware IO\n",
          checks, sizeof(ha_runtime), HA_RAM_RESERVE);

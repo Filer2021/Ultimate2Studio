@@ -13,6 +13,18 @@ from fake_device import FakeController
 def connection(monkeypatch):
     raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
     fake = FakeController(raw).install(monkeypatch)
+    # The upstream emulator predates Ultimate 2's commit-bank selection command.
+    # Keep its real packet transport for every other operation.
+    receive = d.ConfigDevice.recv
+    monkeypatch.setattr(
+        d.ConfigDevice,
+        "recv",
+        lambda self, cmd, *a, **kw: (
+            (0, b"")
+            if cmd == 0x14 and cmd not in fake.silent
+            else receive(self, cmd, *a, **kw)
+        ),
+    )
     endpoint = d.Endpoint(0x310B, "test", "1", fake.path, fake.js_path)
     monkeypatch.setattr(d, "enumerate_usb", lambda: (endpoint,))
     yield fake, endpoint
@@ -41,6 +53,66 @@ def test_changed_config_refused(connection):
     with pytest.raises(ValueError, match="changed"):
         d.write_record(e, raw, raw)
     assert all(cmd != 6 for cmd, *rest in fake.log)
+
+
+@pytest.mark.parametrize("bank", [1, 3])
+def test_save_selects_loaded_bank_before_first_write(connection, bank):
+    fake, endpoint = connection
+    import struct
+
+    struct.pack_into("<H", fake.cfg, 16, bank)
+    fake.pending[:] = fake.cfg
+    raw, _ = d.read_record(endpoint)
+    ed = Editor()
+    ed.load((raw, 2))
+    ed.doc = config.default_slot(ed.doc, 0, "Bank test")
+    target, _ = ed.encoded()
+    d.write_record(endpoint, raw, target)
+    commands = [cmd for cmd, *_ in fake.log]
+    assert commands.index(0x14) < commands.index(1) < commands.index(6)
+    assert [sub for cmd, sub, *_ in fake.log if cmd == 0x14] == [bank]
+
+
+def test_missing_bank_ack_blocks_all_profile_writes(connection):
+    fake, endpoint = connection
+    raw, theme = d.read_record(endpoint)
+    ed = Editor()
+    ed.load((raw, theme))
+    ed.doc = config.default_slot(ed.doc, 0, "Stop")
+    target, _ = ed.encoded()
+    fake.silent.add(0x14)
+    with pytest.raises(OSError, match="save bank"):
+        d.write_record(endpoint, raw, target)
+    assert not any(cmd in (1, 6) for cmd, *_ in fake.log)
+
+
+def test_import_cannot_redirect_commit_to_another_bank(connection):
+    fake, endpoint = connection
+    raw, _ = d.read_record(endpoint)
+    target = bytearray(raw)
+    target[16:18] = (1).to_bytes(2, "little")
+    with pytest.raises(ValueError, match="loaded settings bank"):
+        d.write_record(endpoint, raw, target)
+    assert not any(cmd in (0x14, 1, 6) for cmd, *_ in fake.log)
+
+
+def test_theme_waits_for_peer_without_repeating_write(connection, monkeypatch):
+    fake, endpoint = connection
+    themes = iter([2, None, 4])
+    monkeypatch.setattr(d.ConfigDevice, "get_theme", lambda self: next(themes))
+    monkeypatch.setattr(d.time, "sleep", lambda _: None)
+    d.set_theme(endpoint, 4)
+    assert sum(cmd == 0x40 for cmd, *_ in fake.log) == 1
+
+
+def test_unconfirmed_theme_still_reports_failure(connection, monkeypatch):
+    fake, endpoint = connection
+    monkeypatch.setattr(d.ConfigDevice, "get_theme", lambda self: 2)
+    ticks = iter([0.0, 1.0])
+    monkeypatch.setattr(d.time, "monotonic", lambda: next(ticks))
+    with pytest.raises(OSError, match="selected lighting theme"):
+        d.set_theme(endpoint, 4)
+    assert sum(cmd == 0x40 for cmd, *_ in fake.log) == 1
 
 
 def test_wrong_logical_pid_and_ambiguous_device(connection):

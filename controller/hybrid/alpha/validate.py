@@ -18,6 +18,24 @@ def validate_rumble_pointer(target, symbols):
         raise ValueError("Rumble callback is outside the reviewed executable cave.")
 
 
+def validate_usb_profile_gates(stock, target, disassembly):
+    # The physical transport accessor and BLE startup must remain stock/community
+    # controlled. Only these three profile calls may use the wired override.
+    for name, address in (("bank", 0xDA3E), ("apply", 0xDABE), ("save", 0xDCEE)):
+        section = re.search(
+            rf"Disassembly of section \.hook_usb_profile_{name}:\n(.*?)(?=\nDisassembly|\Z)",
+            disassembly,
+            re.DOTALL,
+        )
+        if not section or not re.search(
+            rf"\b{address:x}:.*tjl\s+[0-9a-f]+ <ha_profile_transport>", section[1]
+        ):
+            raise ValueError("USB profile gate is missing or mislinked.")
+    start, end = 0xEEF8 - 0x5000, 0xEF14 - 0x5000
+    if stock[start:end] != target[start:end]:
+        raise ValueError("The physical BLE/2.4G transport accessor was modified.")
+
+
 def validate(root, source, stock_path, patch_path, compiler):
     sys.path.insert(0, str(root))
     from studio import firmware as fw
@@ -51,6 +69,7 @@ def validate(root, source, stock_path, patch_path, compiler):
     )
     validate_rumble_pointer(target, symbols)
     disassembly = (elf.parent / "patch.dis").read_text()
+    validate_usb_profile_gates(stock, target, disassembly)
     match = re.search(
         r"^[0-9a-f]+ <studio_usb_out>:\n(.*?)(?=\n[0-9a-f]+ <|\Z)",
         disassembly,
@@ -69,6 +88,8 @@ def validate(root, source, stock_path, patch_path, compiler):
         "stack_reserved": True,
         "irq_queues_only": True,
         "rumble_callback_resolved": True,
+        "usb_profile_gates_resolved": True,
+        "physical_transport_accessor_preserved": True,
         "supervisor_stack_bytes": 1568,
         "single_frame_limit": 600,
         "hardware_tested": False,

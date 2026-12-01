@@ -117,7 +117,7 @@ def integrate(source, build_id):
     management = replace(
         management,
         "1u, 0u, 1u, 0u, 1u, /* Wireless model, 0.1.0 development build 1 */",
-        "1u, 0u, 1u, 0u, 6u, /* Wireless model, 0.1.0 alpha build 6 */",
+        "1u, 0u, 1u, 0u, 7u, /* Wireless model, 0.1.0 alpha build 7 */",
     )
     management = replace(
         management,
@@ -197,7 +197,30 @@ s2_phy_update_dispatch:
 """,
     )
     (p / "hooks.s").write_text(hooks)
+    # Exact v1.10 calls to the transport accessor within profile operations.
+    # Do not alter the accessor globally: BLE initialization must follow the
+    # physical switch, including when a USB cable is later detached.
+    with (p / "hooks.s").open("a") as out:
+        for name in ("bank", "apply", "save"):
+            out.write(
+                f'\n    .section .hook_usb_profile_{name}, "ax"\n    tjl ha_profile_transport\n'
+            )
     ld = (p / "link.ld").read_text()
+    ld = replace(
+        ld,
+        "        *elite.o(.text .text.*)",
+        "        *(.cave_elite.usb)\n        *elite.o(.text .text.*)",
+    )
+    profile_hooks = (("bank", 0xDA3E), ("apply", 0xDABE), ("save", 0xDCEE))
+    ld = replace(
+        ld,
+        "    /* Reserve 160 bytes",
+        "".join(
+            f"    .hook_usb_profile_{name} 0x{address:08x} : {{ *(.hook_usb_profile_{name}) }}\n"
+            for name, address in profile_hooks
+        )
+        + "    /* Reserve 160 bytes",
+    )
     ld = replace(
         ld,
         ".elite_stack_top 0x000000d4 : { LONG(elite_map_ram) }",
@@ -225,6 +248,19 @@ s2_phy_update_dispatch:
         b,
         '".elite_stack_top": 0x00D4',
         '".elite_stack_top": 0x00D4, ".hook_hybrid_profile": 0x06E8',
+    )
+    b = replace(
+        b,
+        '    "stock_is_non_ble": 0x0EEF8,',
+        '    "stock_is_non_ble": 0x0EEF8,\n    "stock_profile_load": 0x0DA3C,',
+    )
+    b = replace(
+        b,
+        "ELITE_HOOK_STOCK = {",
+        "ELITE_HOOK_STOCK = {\n"
+        '    ".hook_usb_profile_bank": "01 90 5b 9a",\n'
+        '    ".hook_usb_profile_apply": "01 90 1b 9a",\n'
+        '    ".hook_usb_profile_save": "01 90 03 99",',
     )
     b = replace(
         b,
@@ -264,5 +300,14 @@ s2_phy_update_dispatch:
         text,
         '    (".hook_usb_out", 0x13B0E, 4),',
         '    (".hook_usb_out", 0x13B0E, 4),\n    (".hook_studio_config_out", 0x13B52, 4),\n    (".hook_hybrid_profile", 0x056E8, 4),',
+    )
+    text = replace(
+        text,
+        "PATCH_SECTIONS: list[tuple[str, int, int]] = [",
+        "PATCH_SECTIONS: list[tuple[str, int, int]] = [\n"
+        + "".join(
+            f'    (".hook_usb_profile_{name}", 0x{address:05X}, 4),\n'
+            for name, address in profile_hooks
+        ),
     )
     boot.write_text(text)

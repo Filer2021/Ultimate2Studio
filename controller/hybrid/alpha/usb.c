@@ -5,20 +5,35 @@
 extern int stock_usb_ep4_send(const uint8_t *, uint32_t, uint8_t);
 extern int stock_usb_config_send(const uint8_t *, uint32_t, uint8_t);
 extern void stock_usb_aux_out(const uint8_t *, uint32_t);
+extern uint8_t stock_is_non_ble(void);
+extern void stock_profile_load(void);
 #ifdef HOST_TEST
 extern uint8_t host_usb_dinput;
 extern uint8_t ha_host_cabled;
+extern uint8_t ha_host_usb_state;
+extern uint16_t ha_host_stock_bank;
 #define USB_DINPUT host_usb_dinput
 #define CONNECTED ha_host_cabled
+#define PROFILE_BANK ha_host_stock_bank
+#define USB_STATE ha_host_usb_state
 #define BUSY 0
 #else
 #define USB_DINPUT (*(volatile uint8_t *)0x0084651bu)
 #define CONNECTED ((*(volatile uint8_t *)0x00800598u) & 2u)
+#define PROFILE_BANK (*(volatile uint16_t *)0x008466dcu)
+#define USB_STATE (*(volatile uint8_t *)0x00846519u)
 /* The stock config sender otherwise spins waiting for endpoint 2/4 to be idle.
  */
 #define BUSY                                                                   \
   ((*(volatile uint8_t *)0x00800122u) || (*(volatile uint8_t *)0x00800124u))
 #endif
+/* Only the stock profile load/apply/cycle call sites use this override. Keep
+ * the real transport accessor intact for BLE startup, pairing and USB detach.
+ * This fits the unused tail of the existing Elite code cave, without new RAM.
+ */
+__attribute__((section(".cave_elite.usb"))) uint8_t ha_profile_transport(void) {
+  return CONNECTED && USB_STATE == 2u ? 1u : stock_is_non_ble();
+}
 int studio_usb_out(const uint8_t *p, uint32_t n) {
   if (n < 4 || p[0] != 0x81 || p[1] != 'U' || p[2] != '2' || p[3] != 'S')
     return 0;
@@ -60,6 +75,12 @@ void ha_usb_service(void) {
   }
 }
 void ha_usb_detached(void) {
+  /* Reload Windows on USB enumeration and Android on returning to Bluetooth.
+   * The real transport accessor still governs wireless/charging-only use.
+   * This runs in the main loop, not IRQ, and never commits either record.
+   */
+  if (PROFILE_BANK != (ha_profile_transport() ? 3u : 1u))
+    stock_profile_load();
   if (!CONNECTED && HA->magic == HA_INIT_MAGIC) {
     HA->usb_pending = 0;
     HA->staging_valid = 0;

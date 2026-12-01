@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 UPSTREAM = ROOT / "controller/upstream"
 PIN = "981188b7044a1e8a1315e0fee195683ee29588ee"
-VERSION = "0.1.0-alpha.6"
+VERSION = "0.1.0-alpha.7"
 
 
 def prepare(output):
@@ -150,6 +150,7 @@ def main():
         "source_sha256": digest,
         "build_id": digest[:16],
         "protocol": 1,
+        "minimum_studio": "0.3.4",
         "patch": patch.name,
         "patch_sha256": hashlib.sha256(patch.read_bytes()).hexdigest(),
         "image_sha256": doc["patched_image_sha256"],
@@ -183,6 +184,7 @@ def main():
             "hold-button stick mouse",
             "20-5100 mouse counts per second",
             "wired configuration",
+            "one Windows profile bank for configured USB in either rear-switch position",
         ],
         "exclusions": [
             "receiver Hybrid",

@@ -7,6 +7,10 @@ def enable(boot):
     boot.PATCH_SECTION_MAP[".hook_studio_config_out"] = (0x13B52, 4)
     # Pinned relocated matrix task: profile-button release handler.
     boot.PATCH_SECTION_MAP[".hook_hybrid_profile"] = (0x056E8, 4)
+    # Exact stock v1.10 profile load/apply/save transport gates. USB uses one
+    # Windows profile bank; the original BLE transport accessor is untouched.
+    for name, address in (("bank", 0xDA3E), ("apply", 0xDABE), ("save", 0xDCEE)):
+        boot.PATCH_SECTION_MAP[f".hook_usb_profile_{name}"] = (address, 4)
 
 
 def broken_bluetooth_callback(patch):

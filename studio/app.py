@@ -640,7 +640,7 @@ class Window(QMainWindow):
             return
         theme = (
             self.editor.wanted_theme
-            if self.editor_section == "RGB Lighting"
+            if (self.editor_section == "RGB Lighting" and not self.editor.deleted_slots)
             or self.editor.wanted_theme != self.editor.theme
             else None
         )

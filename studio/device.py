@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import os
 import select
+import struct
+import time
 
 from ultimate2 import config, discovery
 from ultimate2.device import Device
@@ -143,6 +145,15 @@ class ConfigDevice(Device):
             if not os.read(self.fd, 64):
                 raise IOError("The controller disconnected.")
 
+    def select_stock_bank(self, mode):
+        # Stock v1.10 0x11c10: this selects the destination of CMD_COMMIT;
+        # it does not reload RAM or change the physical input/connection mode.
+        if mode not in (1, 3):
+            raise ValueError("This settings bank cannot be saved safely.")
+        self.send(0x14, sub=mode)
+        if self.recv(0x14) is None:
+            raise IOError("The controller did not confirm the profile save bank.")
+
 
 def select_endpoint(endpoints):
     # Gamepad endpoints take priority over an idle receiver. Either transport can expose 310b.
@@ -244,6 +255,16 @@ def write_record(endpoint, original, wanted):
             )
         span = config.changed_span(original, wanted)
         if span:
+            mode = struct.unpack_from("<H", original, 16)[0]
+            if struct.unpack_from("<H", wanted, 16)[0] != mode:
+                raise ValueError(
+                    "Import profiles into the loaded settings bank; do not change its mode."
+                )
+            dev.select_stock_bank(mode)
+            if dev.read_config() != original:
+                raise ValueError(
+                    "The on-device profile changed while selecting its save bank. Reload it."
+                )
             try:
                 dev.write_config(wanted, *span)
             except BaseException:
@@ -270,8 +291,17 @@ def set_theme(endpoint, theme):
     with session(endpoint) as dev:
         check_peer(dev, endpoint)
         dev.set_theme(theme)
-        if dev.get_theme() != theme:
-            raise IOError("The controller did not confirm the selected lighting theme.")
+        # The command ACK precedes the LED peer's asynchronous UART response.
+        # Retry only readback, never the write or the profile commit.
+        deadline = time.monotonic() + 0.8
+        while True:
+            if dev.get_theme() == theme:
+                return
+            if time.monotonic() >= deadline:
+                raise IOError(
+                    "The controller did not confirm the selected lighting theme."
+                )
+            time.sleep(0.05)
 
 
 def version(info):

@@ -1,5 +1,11 @@
 # Project and firmware distribution
 
+## Local Studio 0.3.4 / Hybrid alpha.7
+
+Studio now selects the loaded settings bank explicitly before stock profile commits and refuses an unacknowledged selection. The stock protocol's separate read-bank and commit-bank choices could otherwise save a BT-side draft into the Windows bank while RAM readback appeared correct. A two-bank simulated device checks that deleting a profile preserves the other bank. Lighting confirmation polls the LED peer briefly without resending writes; deleting an unchanged-theme profile no longer reapplies its animation unnecessarily.
+
+Alpha.7 uses the existing USB/2.4G (Windows) record for configured USB in either rear-switch position, including hot-plug. It restores the physical wireless bank after unplugging and does not change power-only charging, BLE identity or the rumble format. Old BT-side profiles remain stored, with no automatic merge or deletion. Moving the switch may still cause the stock reconnect. Three exact profile call sites require Studio 0.3.4's installer allowlist. Source, compiled patch and sanitized provenance are prepared locally; publishing remains pending authenticated GitHub access. Hardware validation is pending, and no installation or settings write was performed by the agent.
+
 The public project is [Filer2021/Ultimate2Studio](https://github.com/Filer2021/Ultimate2Studio). Start with the [CachyOS / Arch installation guide](install-arch.md). Studio 0.3.3 keeps Hybrid editing inside a dedicated sidebar page below Customize. Drafts survive navigation, and Reload/Import/Export/Save share one fixed bottom bar. Read/save still requires normal direct USB.
 
 ## Three firmware sources
