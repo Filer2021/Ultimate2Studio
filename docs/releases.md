@@ -2,9 +2,9 @@
 
 ## Current recommendation
 
-**Studio 0.4.0** is the app release for Arch-based desktops. **Hybrid 0.1.0-beta.2** is the recommended firmware beta following the owner's Linux acceptance on 2026-12-01. Its tested application SHA-256 remains `c8087f3d87d447ddb916d44b8cd12855b606113cac601a53f9bdde643f70f714`. Promotion changes catalog status, not firmware bytes. Other operating systems remain unqualified.
+**Studio 0.4.1** is the app release for Arch-based desktops. **Hybrid 0.1.0-beta.2** is the recommended firmware beta following the owner's Linux acceptance on 2026-12-01. Its tested application SHA-256 remains `c8087f3d87d447ddb916d44b8cd12855b606113cac601a53f9bdde643f70f714`. Promotion changes catalog status, not firmware bytes. Other operating systems remain unqualified.
 
-[Install Studio](install-arch.md) · [0.4.0 release notes](releases/v0.4.0.md) · [Recovery](recovery.md)
+[Install Studio](install-arch.md) · [0.4.1 release notes](releases/v0.4.1.md) · [Recovery](recovery.md)
 
 ## App releases and updates
 

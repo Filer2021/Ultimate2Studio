@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Package a committed Studio release with both pinned submodules, offline."""
+
 import argparse
 import ast
 import gzip
@@ -12,67 +13,137 @@ import sys
 import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = 'Ultimate2Studio-linux.tar.gz'
+ARCHIVE = "Ultimate2Studio-linux.tar.gz"
 
 
 def git(*args, cwd=None):
-    return subprocess.check_output(['git', *args], cwd=cwd or ROOT)
+    return subprocess.check_output(["git", *args], cwd=cwd or ROOT)
 
 
 def add_archive(output, repo, revision, prefix, seen):
-    with tarfile.open(fileobj=io.BytesIO(git('archive', revision, cwd=repo))) as source:
+    with tarfile.open(fileobj=io.BytesIO(git("archive", revision, cwd=repo))) as source:
         for item in source:
             if item.isdir():
                 continue
             if not item.isfile():
-                raise ValueError(f'Release sources contain an unsupported link: {item.name}')
-            item.name = 'Ultimate2Studio/' + prefix + item.name
+                raise ValueError(
+                    f"Release sources contain an unsupported link: {item.name}"
+                )
+            item.name = "Ultimate2Studio/" + prefix + item.name
             if item.name in seen:
-                raise ValueError('Duplicate release file')
+                raise ValueError("Duplicate release file")
             seen.add(item.name)
             item.uid = item.gid = item.mtime = 0
-            item.uname = item.gname = ''
+            item.uname = item.gname = ""
             output.addfile(item, source.extractfile(item))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--revision', default='HEAD')
-    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument("--revision", default="HEAD")
+    parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    commit = git('rev-parse', args.revision).decode().strip()
-    source = git('show', commit + ':studio/__init__.py').decode()
-    version = next(ast.literal_eval(node.value) for node in ast.parse(source).body
-                   if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'VERSION' for t in node.targets))
-    upstreams = json.loads(git('show', commit + ':upstreams.json'))
-    marker = {'schema': 1, 'version': version, 'revision': commit, 'upstreams': upstreams}
+    commit = git("rev-parse", args.revision).decode().strip()
+    source = git("show", commit + ":studio/__init__.py").decode()
+    version = next(
+        ast.literal_eval(node.value)
+        for node in ast.parse(source).body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "VERSION" for t in node.targets)
+    )
+    upstreams = json.loads(git("show", commit + ":upstreams.json"))
+    marker = {
+        "schema": 1,
+        "version": version,
+        "revision": commit,
+        "upstreams": upstreams,
+    }
     args.output.mkdir(parents=True, exist_ok=True)
     archive = args.output / ARCHIVE
-    with archive.open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as compressed:
-        with tarfile.open(fileobj=compressed, mode='w') as tar:
+    with (
+        archive.open("wb") as raw,
+        gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as compressed,
+    ):
+        with tarfile.open(fileobj=compressed, mode="w") as tar:
             seen = set()
-            add_archive(tar, ROOT, commit, '', seen)
+            add_archive(tar, ROOT, commit, "", seen)
             for path, upstream in upstreams.items():
-                line = git('ls-tree', commit, path).decode().split()
-                if line[:2] != ['160000', 'commit'] or line[2] != upstream['commit']:
-                    raise ValueError('Submodule does not match upstreams.json')
-                add_archive(tar, ROOT / path, upstream['commit'], path + '/', seen)
-            body = (json.dumps(marker, indent=2) + '\n').encode()
-            item = tarfile.TarInfo('Ultimate2Studio/.studio-release.json')
+                line = git("ls-tree", commit, path).decode().split()
+                if line[:2] != ["160000", "commit"] or line[2] != upstream["commit"]:
+                    raise ValueError("Submodule does not match upstreams.json")
+                add_archive(tar, ROOT / path, upstream["commit"], path + "/", seen)
+            # A release has no .git directories. Preserve the pinned upstream
+            # history as data so its firmware selector also works offline.
+            upstream = upstreams["controller/upstream"]["commit"]
+            repository = ROOT / "controller/upstream"
+            community = []
+            order = {
+                sha: i
+                for i, sha in enumerate(
+                    git("rev-list", upstream, cwd=repository).decode().splitlines()
+                )
+            }
+            for variant in ("switch2", "switch1"):
+                path = f"dist/u2w-v1.10-{variant}.patch.json"
+                for line in (
+                    git(
+                        "log",
+                        "--format=%H%x09%cs%x09%s",
+                        upstream,
+                        "--",
+                        path,
+                        cwd=repository,
+                    )
+                    .decode()
+                    .splitlines()
+                ):
+                    sha, date, title = line.split("\t", 2)
+                    payload = git("show", f"{sha}:{path}", cwd=repository)
+                    community.append(
+                        dict(
+                            variant=variant,
+                            commit=sha,
+                            date=date,
+                            title=title,
+                            payload=payload.decode(),
+                            sha256=hashlib.sha256(payload).hexdigest(),
+                        )
+                    )
+            community.sort(key=lambda value: (order[value["commit"]], value["variant"]))
+            body = (json.dumps(dict(schema=1, entries=community)) + "\n").encode()
+            item = tarfile.TarInfo("Ultimate2Studio/firmware/community-catalog.json")
+            item.mode, item.size = 0o644, len(body)
+            tar.addfile(item, io.BytesIO(body))
+            body = (json.dumps(marker, indent=2) + "\n").encode()
+            item = tarfile.TarInfo("Ultimate2Studio/.studio-release.json")
             item.mode, item.size = 0o644, len(body)
             tar.addfile(item, io.BytesIO(body))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    manifest = dict(schema=1, version=version, target='arch-linux', revision=commit,
-                    archive=ARCHIVE, sha256=digest, size=archive.stat().st_size)
-    (args.output / 'studio-update.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    for source, name in [('packaging/Install-Ultimate2Studio.sh', 'Install-Ultimate2Studio.sh'),
-                         ('studio/app_updates.py', 'studio-installer.py')]:
-        (args.output / name).write_bytes(git('show', commit + ':' + source))
-    sums = '\n'.join(hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name
-                     for p in sorted(args.output.iterdir()) if p.is_file() and p.name != 'SHA256SUMS')
-    (args.output / 'SHA256SUMS').write_text(sums + '\n')
+    manifest = dict(
+        schema=1,
+        version=version,
+        target="arch-linux",
+        revision=commit,
+        archive=ARCHIVE,
+        sha256=digest,
+        size=archive.stat().st_size,
+    )
+    (args.output / "studio-update.json").write_text(
+        json.dumps(manifest, indent=2) + "\n"
+    )
+    for source, name in [
+        ("packaging/Install-Ultimate2Studio.sh", "Install-Ultimate2Studio.sh"),
+        ("studio/app_updates.py", "studio-installer.py"),
+    ]:
+        (args.output / name).write_bytes(git("show", commit + ":" + source))
+    sums = "\n".join(
+        hashlib.sha256(p.read_bytes()).hexdigest() + "  " + p.name
+        for p in sorted(args.output.iterdir())
+        if p.is_file() and p.name != "SHA256SUMS"
+    )
+    (args.output / "SHA256SUMS").write_text(sums + "\n")
     print(json.dumps(manifest, indent=2))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

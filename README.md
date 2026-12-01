@@ -2,7 +2,7 @@
 
 Configure your **8BitDo Ultimate 2 Wireless** on Linux: lighting, button mappings, stick/trigger ranges, vibration, live input tests and guided firmware backup/install/restore.
 
-**Studio 0.4.0** adds simple Arch installation and one-button app updates. **Hybrid 0.1.0-beta.2** is the recommended beta, accepted by the owner after Linux testing. Stock and ClosetPie107 community firmware are supported too. This project targets the Xbox-layout **Ultimate 2 Wireless**, not the similarly named Ultimate 2 Bluetooth.
+**Studio 0.4.1** adds simple Arch installation and one-button app updates. **Hybrid 0.1.0-beta.2** is the recommended beta, accepted by the owner after Linux testing. Stock and ClosetPie107 community firmware are supported too. This project targets the Xbox-layout **Ultimate 2 Wireless**, not the similarly named Ultimate 2 Bluetooth.
 
 ## Install on CachyOS, Arch or EndeavourOS
 
@@ -17,7 +17,7 @@ Configure your **8BitDo Ultimate 2 Wireless** on Linux: lighting, button mapping
 
 The installer includes system dependencies, device permissions and the launcher. It performs the normal full Arch update and asks for your administrator password where needed. Studio runs as your normal user. No Git/submodule setup or firmware compiler is required. Installation never flashes a controller.
 
-[Detailed installation, repair and removal](docs/install-arch.md) · [Release notes](docs/releases/v0.4.0.md)
+[Detailed installation, repair and removal](docs/install-arch.md) · [Release notes](docs/releases/v0.4.1.md)
 
 ## Updates
 

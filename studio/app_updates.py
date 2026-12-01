@@ -299,7 +299,14 @@ def smoke(root, log=print):
         [
             str(root / ".venv/bin/python"),
             "-c",
-            "from PySide6 import QtWidgets; import hidraw, evdev; from studio import app, published_firmware; published_firmware._catalog((published_firmware.ROOT / 'firmware/catalog-v1.json').read_bytes())",
+            "import os, tempfile; "
+            "data=tempfile.TemporaryDirectory(prefix='studio-smoke-'); "
+            "os.environ.update(QT_QPA_PLATFORM='offscreen',XDG_DATA_HOME=data.name,XDG_CONFIG_HOME=data.name); "
+            "from PySide6.QtWidgets import QApplication; import hidraw, evdev; "
+            "from studio import app; app.devices.enumerate_usb=lambda:(); "
+            "q=QApplication([]); w=app.Window(); w.timer.stop(); w.app_update_timer.stop(); "
+            "[(w.go(page),q.processEvents()) for page in app.SECTIONS]; "
+            "assert w.versions; w.close(); q.processEvents(); data.cleanup()",
         ],
         cwd=root,
         log=log,
