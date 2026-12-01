@@ -37,7 +37,7 @@ The release packer reads committed Git trees, verifies each gitlink against `ups
 
 ## Firmware sources
 
-**Community** reads ClosetPie107's revision history, newest first. **Official** uses 8BitDo's controller catalog and direct downloads; only the exact reviewed stock v1.10 image is currently installable. **Studio Hybrid** uses the repository's `firmware/catalog-v1.json`. Private backups remain a separate recovery source.
+**Community** reads ClosetPie107's revision history, newest first. **Official** uses 8BitDo's controller catalog and direct downloads; only the exact reviewed stock v1.10 image is currently installable. **Studio Hybrid** uses the repository's `firmware/catalog-v1.json`. Private backups remain a separate recovery source. New patches and supported metadata corrections use **Refresh Studio firmware from GitHub**, independently of app releases. [Catalog workflow](firmware-catalog.md).
 
 Each Studio firmware entry pins the Wireless-controller target, immutable artifact commit, patch SHA-256, reconstructed application SHA-256, source hash, minimum Studio version and offline validation flags. The catalog separately records owner testing, compatibility limitations and the recommendation; original offline provenance remains unchanged. Monotonic status revisions allow a newer cached or bundled correction to revoke an older testing claim as well as promote one. Failed refreshes retain the last verified catalog. Refreshing never installs firmware.
 

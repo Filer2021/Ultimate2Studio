@@ -1036,3 +1036,24 @@ def test_firmware_compatibility_warning_is_visible_without_blocking_linux_build(
     assert any('tested on Linux.' in text for text in texts)
     assert not any('tested on Linux and Windows' in text for text in texts)
     assert win.target == build.key and not win.manager.plan
+
+
+def test_catalog_refresh_replaces_notes_in_open_window_without_app_update(win, monkeypatch):
+    from dataclasses import replace
+    from studio import published_firmware
+    from studio.published_firmware import PublishedBuild
+    from PySide6.QtWidgets import QLabel
+    before = PublishedBuild('same-patch', '0.1.0-beta.3', 'c'*16, 'd'*64, True, True, '0.4.2', tested_platforms=('Linux',), compatibility_note='Initial note')
+    after = replace(before, compatibility_note='New online note: Windows generic HID and reconnect failures.')
+    win.studio_builds = [before]
+    win.firmware_source = 'studio'
+    win.firmware_choice = before.key
+    win.go('Firmware')
+    monkeypatch.setattr(published_firmware, 'refresh', lambda _: [after])
+    monkeypatch.setattr(win, 'busy', lambda title, fn, done: done(fn(lambda _: None)))
+    monkeypatch.setattr(win, 'install_app_update', lambda: pytest.fail('Catalog refresh must not update the app'))
+    monkeypatch.setattr(win, 'install', lambda: pytest.fail('Catalog refresh must not install firmware'))
+    win.refresh_studio()
+    texts = [w.text() for w in win.scroll.widget().findChildren(QLabel)]
+    assert after.compatibility_note in texts and before.compatibility_note not in texts
+    assert win.current == 'Firmware' and win.target == before.key and not win.manager.plan

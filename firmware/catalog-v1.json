@@ -50,8 +50,8 @@
         ],
         "scope": "Correction to the initial acceptance: Linux Hybrid works on the owner\u2019s Manjaro setup. Windows USB works, but Bluetooth Hybrid has incorrect/overlapping gamepad inputs and keyboard/mouse stop after reconnect. iPhone Hybrid gamepad input and reconnect work in the tested game and browser; no vibration observed in JellyCar Worlds. This does not qualify iPhone keyboard/mouse or rumble."
       },
-      "status_revision": 2,
-      "compatibility_note": "Linux: owner-tested on one Manjaro setup. Windows Bluetooth Hybrid: incorrect gamepad inputs and reconnect failures reported. iPhone: gamepad input/reconnect reported working; keyboard/mouse and rumble unqualified."
+      "status_revision": 3,
+      "compatibility_note": "Linux: owner-tested on one Manjaro setup. Windows Bluetooth: generic HID (045e:0b05), no XInput slots; incorrect input on first pairing and all reports stop after reconnect. iPhone: gamepad/reconnect work in the tested apps; keyboard/mouse and rumble unqualified."
     },
     {
       "version": "0.1.0-beta.2",

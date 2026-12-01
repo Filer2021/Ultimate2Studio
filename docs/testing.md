@@ -1,5 +1,13 @@
 # Test plan and validation record
 
+## Online metadata and Windows investigation — 2026-12-02
+
+The supplied private Windows diagnostic JSON was parsed with its UTF-8 BOM handled. It shows Windows 11 build 26300 / Realtek Bluetooth 5, generic HID with 39-byte input and 9-byte output, all four XInput slots returning 1167, and no collector errors. The owner independently confirms bad input in `joy.cpl` as well as the browser and no reports after reconnect. The private JSON is not published. This report does not capture raw HID or Bluetooth subscription traffic.
+
+**221 application tests pass.** Catalog status revision 3 adds that information without changing Studio VERSION, firmware artifacts or offline provenance. Regression checks cover a metadata-only refresh reusing the exact cached patch (only the catalog fetched), and replacing compatibility notes in an already open Firmware page without app/firmware installation.
+
+The new pinned upstream Elite-modern Windows path was reviewed as a potential downstream port. The [isolated probe](../controller/hybrid/windows/README.md) was compiled twice: main cave 12,436/12,224 bytes, rejected by the original guard, no install artifact retained. No controller was opened or flashed. The probe does not implement subscription persistence or prove Windows input/rumble behavior. Maintained firmware sources, masks, descriptors and existing build remain unchanged.
+
 ## Studio 0.4.4 compatibility correction
 
 **219 application tests pass.** Status revisions allow newer cached or bundled metadata to withdraw an older acceptance claim. Tests cover both directions, equal revisions preferring refreshed metadata, full hardware-acceptance revocation, legacy promotion fallback, invalid status fields and visible in-app limitations without starting a firmware install. The Windows diagnostic script parses with the official PowerShell parser and its C# definitions compile on Linux; Windows API calls were not executed here. The script neither captures desktop input nor sends controller output. Firmware source, patch and image bytes are unchanged.

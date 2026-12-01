@@ -268,3 +268,23 @@ def test_invalid_compatibility_status_is_rejected(release, field, value):
     catalog['releases'][0][field] = value
     with pytest.raises(ValueError, match='entry'):
         feed._catalog(json.dumps(catalog))
+
+
+def test_metadata_only_refresh_updates_info_without_app_or_patch_update(release, monkeypatch):
+    catalog, patch = release
+    entry = catalog['releases'][0]
+    entry.update(owner_tested_linux=True, status_revision=2, compatibility_note='Initial report')
+    requests = []
+    def read(url, maximum):
+        requests.append(url)
+        return json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch
+    monkeypatch.setattr(feed, '_read', read)
+    first = feed.refresh(lambda _: None)[0]
+    version = feed.VERSION
+    requests.clear()
+    entry.update(status_revision=3, compatibility_note='Windows: generic HID, no XInput; reconnect reports stop.')
+    second = feed.refresh(lambda _: None)[0]
+    assert requests == [feed.CATALOG_URL]
+    assert second.key == first.key and second.image_sha256 == first.image_sha256
+    assert second.compatibility_note == entry['compatibility_note']
+    assert first.compatibility_note != second.compatibility_note and feed.VERSION == version

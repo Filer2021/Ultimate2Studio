@@ -155,6 +155,8 @@ Already using beta.3 successfully on Linux? This compatibility correction change
 
 Studio checks for app releases at startup and offers **Settings → Update and restart**. Downloads are verified, a separate installation is tested before activation, and the previous app is retained for rollback. Firmware has a separate refresh/install workflow. **An app update never installs firmware automatically.**
 
+**New firmware or revised firmware information does not normally require updating Studio.** In **Firmware → Studio Hybrid**, choose **Refresh Studio firmware from GitHub**. Studio downloads the current [firmware catalog](firmware/catalog-v1.json), verifies its patch files and updates the list in the open window. Version/status information and compatibility notes come from that catalog. Refreshing does not reflash anything. A Studio update is needed when a firmware feature introduces a new configuration protocol/editor or device identity that the app must support, or when fixing an app bug. [Catalog and publishing details](docs/firmware-catalog.md).
+
 | Component | Current status |
 | --- | --- |
 | Studio desktop application | Linux; Arch-based installer available |
