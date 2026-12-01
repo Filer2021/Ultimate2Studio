@@ -32,24 +32,8 @@ int ha_link_ready(uint8_t state, uint8_t encryption) {
   return (state & 8u) != 0 && encryption == 5u;
 }
 #define READY ha_link_ready(LL_STATE, ENCRYPTION)
-static void diagnostic_snapshot(void) {
-  ha_diagnostics *d = &HA->diagnostics;
-  d->ll_state = LL_STATE;
-  d->encryption = ENCRYPTION;
-  d->app_connected = APP_CONNECTED != 0;
-  d->control = HA->control;
-  d->protocol = HA->protocol;
-  d->subscriptions = (HA->cccd_pad[0] & 1u) | ((HA->cccd_key[0] & 1u) << 1) |
-                     ((HA->cccd_mouse[0] & 1u) << 2);
-  d->tick = TICK;
-}
 static int send(uint16_t handle, const uint8_t *data, int n) {
-  HA->diagnostics.attempts++;
-  int rc = stock_gatt_notify(0x40, handle, data, n);
-  HA->diagnostics.last_result = (uint8_t)rc;
-  if (rc == 0)
-    HA->diagnostics.queued++;
-  return rc;
+  return stock_gatt_notify(0x40, handle, data, n);
 }
 void ha_reload(void) {
   ha_get_profile(HA->active, &HA->profile);
@@ -61,12 +45,14 @@ void ha_reload(void) {
   ha_zero(&HA->tx, sizeof(HA->tx));
   HA->motion[0] = HA->motion[1] = 0;
   HA->tick = TICK;
+  HA->light_bank = HA->active;
+  HA->light_applied = 255;
 }
 void ha_init(void) {
   ha_zero(HA, sizeof(*HA));
   HA->magic = HA_INIT_MAGIC;
   HA->control = 1;
-  HA->protocol = 1;
+  HA->light_current = 255;
   HA->active = ha_initial();
   HA->battery = stock_get_battery_pct();
   HA->last_battery = 255;
@@ -76,18 +62,18 @@ void ha_ensure(void) {
   if (HA->magic != HA_INIT_MAGIC)
     ha_init();
 }
-static int active(void) {
+int ha_active(void) {
   return !S2_STOCK_BT && !stock_is_non_ble() && !USB_ACTIVE;
 }
 void ha_profile_cycle(void) {
-  if (active()) {
+  if (ha_active()) {
     HA->active = (HA->active + 1) % 3;
     ha_reload();
   } else
     stock_profile_cycle();
 }
 uint8_t ha_profile_led(void) {
-  return active() ? HA->active : stock_profile_led_slot();
+  return ha_active() ? HA->active : stock_profile_led_slot();
 }
 static int notify(void *ctx, uint8_t id, const uint8_t *data, unsigned n) {
   (void)ctx;
@@ -101,14 +87,12 @@ static int notify(void *ctx, uint8_t id, const uint8_t *data, unsigned n) {
   return send(HA_MOUSE_HANDLE, data, (int)n);
 }
 int ha_capture(const uint8_t *stock, unsigned n) {
-  HA->diagnostics.captures++;
-  HA->diagnostics.last_length = (uint8_t)n;
-  diagnostic_snapshot();
   if (n != 33)
     return 0;
   if (HA->quick_dirty)
     ha_reload();
-  uint8_t ready = READY && HA->control == 1 && HA->protocol == 1;
+  /* Neither HID service offers Boot Protocol; both use Report Protocol. */
+  uint8_t ready = READY && HA->control == 1;
   if (ready != HA->link_ready) {
     HA->link_ready = ready;
     ha_reload();
@@ -116,18 +100,17 @@ int ha_capture(const uint8_t *stock, unsigned n) {
   uint8_t axes[4], tr[2] = {stock[6], stock[5]};
   ha_copy(axes, stock + 1, 4);
   ha_output out;
-  HA->diagnostics.physical = ha_physical(RAW, axes, tr);
+  uint32_t physical = ha_physical(RAW, axes, tr);
   unsigned source = HA->quick_activation & 0x7f;
   uint32_t trigger = source ? 1u << (source - 1) : 0;
-  if (!(HA->diagnostics.physical & trigger))
+  if (!(physical & trigger))
     HA->quick_blocked = 0;
-  uint8_t quick =
-      ready && !HA->quick_blocked && (HA->diagnostics.physical & trigger) != 0;
+  uint8_t quick = ready && !HA->quick_blocked && (physical & trigger) != 0;
   ha_profile effective;
   ha_effective(&effective, &HA->profile, &HA->quick, HA->quick_activation,
                quick);
-  ha_step(&HA->mapper, &effective, HA->active + (quick ? 3 : 0),
-          HA->diagnostics.physical, ready, &out);
+  ha_step(&HA->mapper, &effective, HA->active + (quick ? 3 : 0), physical,
+          ready, &out);
   if (quick)
     HA->mapper.blocked &= ~trigger;
   if (out.motion_reset || out.release) {
@@ -148,13 +131,13 @@ int ha_capture(const uint8_t *stock, unsigned n) {
       ((HA->cccd_key[0] & 1) ? 1 : 0) | ((HA->cccd_mouse[0] & 1) ? 2 : 0);
   int result = 0;
   if (HA->cccd_pad[0] & 1) {
-    uint8_t report[33];
-    ha_pack(report, &out, stock, &effective);
-    report[13] = (stock[13] & 0x80) | HA->battery;
-    result = send(HA_PAD_HANDLE, report, 33);
+    uint8_t native[33], report[38];
+    extern void elite_pack_report(uint8_t[38], const uint8_t[33]);
+    ha_pack(native, &out, stock, &effective);
+    elite_pack_report(report, native);
+    result = send(HA_PAD_HANDLE, report, 38);
   }
-  /* SDL probes the first packet for native capabilities. Send the native
-   * gamepad first; keyboard Report 6 is padded to avoid its legacy 9B path. */
+  /* Gamepad and desktop inputs belong to separate HID services. */
   ha_transmit(&HA->tx, &out, available, notify, 0);
   return result;
 }
@@ -179,7 +162,7 @@ int ha_rumble(void *packet) {
   uint8_t motors[2];
   if (HA->magic != HA_INIT_MAGIC || !READY)
     return 0;
-  if (S2_STOCK_BT >= S2_BT_ELITE_LATCH) {
+  if (!S2_STOCK_BT || S2_STOCK_BT >= S2_BT_ELITE_LATCH) {
     if (!elite_decode_rumble(p, motors))
       return 0;
   } else {
@@ -195,8 +178,7 @@ int ha_rumble(void *packet) {
   return 0;
 }
 void ha_loop(void) {
-  HA->diagnostics.loops++;
-  diagnostic_snapshot();
+  ha_lighting_loop();
   if (HA->rumbling == 2) {
     stock_set_rumble(HA->rumble_left, HA->rumble_right, 0);
     HA->rumbling = 1;

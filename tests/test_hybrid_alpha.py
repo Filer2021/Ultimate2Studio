@@ -83,6 +83,7 @@ def firmware(tmp_path_factory):
                     "usb.c",
                     "alpha_hid.c",
                     "math.c",
+                    "lighting.c",
                 )
             ],
             str(ALPHA / "test_alpha.c"),
@@ -113,8 +114,8 @@ def test_all_buttons_profiles_and_stick_mouse_save_through_real_c(channel, tmp_p
     saved = hybrid.read(channel)
     assert (
         saved.identity.variant == "Hybrid BLE"
-        and saved.identity.version == "0.1.0-alpha.7"
-        and saved.schema == 4
+        and saved.identity.version == "0.1.0-alpha.8"
+        and saved.schema == 5
     )
     profiles = [bytearray(p) for p in saved.profiles]
     profiles[0][:4] = bytes((2, 0x28, 0, 0))
@@ -226,13 +227,59 @@ def test_hold_mouse_round_trip_and_legacy_firmware_guard(channel):
     result = hybrid.write(channel, saved, profiles, saved.initial)
     assert result.profiles[0][120:124] == bytes((2, 255, 12, 21))
     exported = hybrid.export(result)
-    assert exported["schema"] == 4
+    assert exported["schema"] == 5
     assert hybrid.imported(exported) == (result.profiles, result.initial)
     bad = bytearray(profiles[0])
     for activation in (0, 23, 127, 128, 255):
         bad[123] = activation
         with pytest.raises(ValueError, match="stick"):
             hybrid.validate_profile(bad)
+
+
+def test_three_lighting_profiles_save_without_changing_mappings(channel):
+    import struct
+
+    saved = hybrid.read(channel)
+    assert saved.schema == 5 and saved.lighting == (bytes(128),) * 3
+    lights = [bytearray(hybrid.factory_lighting()) for _ in range(3)]
+    struct.pack_into("<I", lights[0], 4, 0x123456)
+    lights[1][25] = 4
+    for i in range(24):
+        struct.pack_into("<I", lights[1], 32 + 4 * i, 0x102030 + i)
+    lights[2][25] = 5
+    result = hybrid.write(
+        channel, saved, saved.profiles, saved.initial, lighting=lights
+    )
+    assert result.lighting == tuple(bytes(p) for p in lights)
+    assert (
+        result.profiles == saved.profiles
+        and result.quick_profiles == saved.quick_profiles
+    )
+    assert result.quick_activation == saved.quick_activation
+    document = hybrid.export(result)
+    assert hybrid.imported_lighting(document) == result.lighting
+    with pytest.raises(ValueError, match="changed"):
+        hybrid.write(channel, saved, saved.profiles, saved.initial, lighting=lights)
+
+
+def test_lighting_codec_matches_real_c_validator(firmware):
+    import random
+
+    source = bytearray(hybrid.factory_lighting())
+    rng = random.Random(1045)
+    for _ in range(300):
+        candidate = bytearray(source)
+        candidate[rng.randrange(128)] = rng.randrange(256)
+        raw = (ctypes.c_uint8 * 128).from_buffer_copy(candidate)
+        c_valid = bool(firmware.ha_light_valid(raw))
+        try:
+            hybrid.validate_lighting(candidate)
+            py_valid = True
+        except ValueError:
+            py_valid = False
+        assert c_valid == py_valid
+    with pytest.raises(ValueError, match="three"):
+        hybrid.imported_lighting({"schema": 5, "lighting": [bytes(128).hex()]})
 
 
 def test_schema_two_read_import_and_editor_compatibility(channel, monkeypatch):

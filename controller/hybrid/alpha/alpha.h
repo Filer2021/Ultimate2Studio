@@ -9,8 +9,9 @@
 #define HA_PROFILE_SIZE 128u
 #define HA_LEGACY_WIRE_SIZE 394u
 #define HA_WIRE_SIZE 781u
+#define HA_LIGHT_WIRE_SIZE 1165u
 #define HA_TRIGGER_OFFSET 776u
-#define HA_RECORD_SIZE (108u + HA_WIRE_SIZE)
+#define HA_RECORD_SIZE (108u + HA_LIGHT_WIRE_SIZE)
 #define HA_MARKER 0x48u
 #define HA_RAM_ADDRESS 0x00847da0u
 #define HA_RAM_RESERVE 448u
@@ -52,27 +53,27 @@ typedef struct {
       last_result, last_length;
 } ha_diagnostics;
 typedef struct {
-  ha_profile profile;
-  /* USB staging and Bluetooth Quick Layer are mutually exclusive. */
-  union {
-    ha_profile staging;
-    ha_profile quick;
-  };
   ha_state mapper;
   ha_tx tx;
   int32_t motion[2];
   uint32_t tick, rumble_tick, magic;
   uint16_t staging_crc;
   uint8_t cccd_pad[2], cccd_key[2], cccd_mouse[2], cccd_bat[2], cccd_service[2];
-  uint8_t control, protocol, battery, last_battery, active, staging_slot,
+  uint8_t control, battery, last_battery, active, staging_slot,
       staging_valid;
   uint8_t rumbling, link_ready;
   uint8_t uploaded[16]; /* One bit for each staged profile byte. */
   uint8_t usb_packet[64];
   volatile uint8_t usb_pending;
-  ha_diagnostics diagnostics;
   uint8_t quick_activation, quick_blocked, quick_dirty;
   uint8_t rumble_left, rumble_right;
+  uint8_t light_bank, light_applied, light_theme, light_current;
+  ha_profile profile;
+  /* USB staging and Bluetooth Quick Layer are mutually exclusive. */
+  union {
+    ha_profile staging;
+    ha_profile quick;
+  };
 } ha_runtime;
 typedef char ha_ram_fits[sizeof(ha_runtime) <= HA_RAM_RESERVE ? 1 : -1];
 #ifdef HOST_TEST
@@ -88,6 +89,10 @@ uint16_t ha_crc(const uint8_t *, unsigned);
 uint16_t ha_crc_step(uint16_t, const uint8_t *, unsigned);
 int ha_profile_valid(const ha_profile *);
 int ha_quick_valid(const ha_profile *);
+int ha_light_valid(const ha_profile *);
+void ha_lighting_loop(void);
+int ha_active(void);
+void ha_profile_packet(uint8_t, uint8_t *, uint16_t, void *, uint16_t);
 void ha_effective(ha_profile *, const ha_profile *, const ha_profile *, uint8_t,
                   uint8_t);
 int ha_profile_for_schema(const ha_profile *, unsigned);
@@ -117,14 +122,17 @@ int ha_management(const uint8_t *, uint32_t, uint8_t *);
 /* Journal functions: zero writes on reads. Save uses old CRC as a
  * compare-and-swap. */
 uint16_t ha_get_profile(unsigned, ha_profile *);
+uint16_t ha_current_crc(void);
 int ha_save_profile(unsigned, uint16_t, const ha_profile *);
 int ha_save_initial(unsigned, uint16_t);
 uint8_t ha_initial(void);
 uint8_t ha_get_quick(unsigned);
 int ha_save_quick(unsigned, uint16_t, uint8_t);
-#define HA_REPORT_MAP_SIZE 198u
+#define HA_REPORT_MAP_SIZE 113u
+#define HA_AUX_MAP_SIZE 98u
+extern const uint8_t ha_aux_map[HA_AUX_MAP_SIZE];
 extern const uint8_t ha_report_map[HA_REPORT_MAP_SIZE];
-#define HA_PAD_HANDLE 0x1du
-#define HA_KEY_HANDLE 0x21u
-#define HA_MOUSE_HANDLE 0x25u
+#define HA_PAD_HANDLE 0x1bu
+#define HA_KEY_HANDLE 0x29u
+#define HA_MOUSE_HANDLE 0x2du
 #endif

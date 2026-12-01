@@ -561,6 +561,36 @@ def hybrid_snapshot():
     )
 
 
+def test_hybrid_profile_lighting_has_four_modes_and_keeps_drafts(win, monkeypatch):
+    from dataclasses import replace
+    from studio import hybrid
+    from studio.hybrid_page import HybridPage
+    from studio.widgets import LedRing
+
+    snapshot = replace(hybrid_snapshot(), schema=5, lighting=(bytes(128),) * 3)
+    page = HybridPage(win, None, snapshot)
+    assert not page.dirty()  # Rendering factory colors never edits the saved bytes.
+    assert page.normal_lighting.theme.count() == 4
+    assert not page.findChildren(type(page.normal_lighting.theme), "quickLightingTheme")
+    page.normal_lighting.theme.setCurrentIndex(page.normal_lighting.theme.findData(4))
+    QApplication.processEvents()
+    assert page.lighting[0][25] == 4 and page.dirty()
+    rings = page.normal_lighting.body.findChildren(LedRing)
+    assert len(rings) == 2
+    rings[0].colorChanged.emit(3, "#12abcd")
+    assert page.normal_lighting.rgb(32 + 4 * 3) == "#12abcd"
+    edited = bytes(page.lighting[0])
+    page.selector.setCurrentIndex(1)
+    assert page.lighting[1] == bytes(128)
+    page.normal_lighting.theme.setCurrentIndex(page.normal_lighting.theme.findData(5))
+    page.selector.setCurrentIndex(0)
+    assert bytes(page.lighting[0]) == edited and page.lighting[1][25] == 5
+    assert (
+        hybrid.export(snapshot, lighting=page.lighting)["lighting"][0] == edited.hex()
+    )
+    page.deleteLater()
+
+
 def test_hybrid_page_is_embedded_and_navigation_retains_draft(win, monkeypatch):
     from PySide6.QtWidgets import QDialog
     from PySide6.QtGui import QCloseEvent

@@ -34,6 +34,22 @@ def validate_usb_profile_gates(stock, target, disassembly):
     start, end = 0xEEF8 - 0x5000, 0xEF14 - 0x5000
     if stock[start:end] != target[start:end]:
         raise ValueError("The physical BLE/2.4G transport accessor was modified.")
+    # The packet adapter deliberately specializes this sole call's arguments.
+    if target[0xDBDA - 0x5000 : 0xDBE0 - 0x5000] != bytes.fromhex("10 a0 a4 a2 2d 0b"):
+        raise ValueError("Stock lighting packet is not command 16 / 164 bytes.")
+    if not re.search(r"\bdbe0:.*tjl\s+[0-9a-f]+ <ha_profile_packet>", disassembly):
+        raise ValueError("Default/Hybrid lighting packet adapter is mislinked.")
+    lighting = re.search(
+        r"<ha_lighting_loop>:\n(.*?)(?=\n[0-9a-f]+ <|\Z)", disassembly, re.DOTALL
+    )
+    if not lighting or ".word\t0x0000fce1" not in lighting[1]:
+        raise ValueError(
+            "Lighting acknowledgment callback lacks the required Thumb bit."
+        )
+    if target[0xFCE0 - 0x5000 : 0xFCE2 - 0x5000] != bytes.fromhex("70 07"):
+        raise ValueError(
+            "Stock lighting no-op callback does not match the reviewed body."
+        )
 
 
 def validate(root, source, stock_path, patch_path, compiler):
@@ -90,6 +106,7 @@ def validate(root, source, stock_path, patch_path, compiler):
         "rumble_callback_resolved": True,
         "usb_profile_gates_resolved": True,
         "physical_transport_accessor_preserved": True,
+        "lighting_packet_gate_resolved": True,
         "supervisor_stack_bytes": 1568,
         "single_frame_limit": 600,
         "hardware_tested": False,

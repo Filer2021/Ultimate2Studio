@@ -1,5 +1,15 @@
 # Test plan and validation record
 
+## Studio 0.3.5 / Hybrid alpha.8
+
+The owner confirms alpha.7's unified USB profiles work with either rear-switch position. They report intermittent stale blue/pink colors on Default. Alpha.8 has not been installed by the agent; its physical input, RGB, Steam, Windows and Apple behavior remain pending.
+
+The actual Hybrid C tests cover every interruption byte during the first schema-4 lighting migration, retain all six mapping records and triggers, check unchanged source-sector bytes, verify Default's initialized 24-byte prefix, cleared gyro/unused fields and explicit factory Dynamic palette (also for untouched Hybrid lighting), and ensure Quick Layer presses issue no animation writes. They also exercise ordered RGB/theme delivery while the stock UART retry descriptor is busy. Elite and native motor decoding, queued application and watchdog stop remain exercised. Native alpha.6/.7 direct-rumble support stays covered with its saved 198-byte descriptor fixture.
+
+Python tests save/read/export/import three lighting records through the real C management handlers; compare the Python and C RGB validators; preserve unrelated mappings; reject stale snapshots; and verify Elite Report 3 plus explicit stop for left, right and both motors, including short-write failures. GUI tests verify four lighting modes, two LED rings, separate per-profile drafts, and no artificial dirty state when viewing factory colors. These are software checks, not hardware acceptance.
+
+Independent image validation binds the new adapter to the exact stock command-16/164-byte call, checks the lighting acknowledgment callback's Thumb bit, retains rumble-pointer and protected-peer validation, and simulates a full stock restoration. The two independent final builds produced application SHA-256 `e1e33b1150cc9e23642b9b524fd7dd423a604f24764bf4bd1886fe2acf511228`. The host C suite passed **259,063 checks** with ASan/UBSan; the Python suite passed **136 tests**. The RGB UI was also rendered offscreen; actual desktop scaling and the controller's colors still need owner confirmation.
+
 ## Studio 0.3.4 / Hybrid alpha.7 USB profiles
 
 The simulated two-bank stock device has independent Android and Windows records and one shared RAM buffer. Its default commit destination is Windows even when Android was read. Tests delete a profile from either bank through the real Studio packet client, then check both persistent records, including the untouched other bank. Separate checks reject a missing bank acknowledgment and imported mode changes before any profile bytes or commit are sent. Lighting confirmation tests cover delayed peer responses with one write only.

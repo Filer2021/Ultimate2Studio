@@ -1,4 +1,4 @@
-"""Regression checks for native report decoding and old-linker callback GC."""
+"""Regression checks for Elite parity, separate HID services and callback GC."""
 
 import re
 import runpy
@@ -20,8 +20,17 @@ def descriptor(name):
     return bytes(int(v, 16) for v in re.findall(r"0x[0-9a-f]+", source))
 
 
-def test_native_descriptor_report_lengths_and_steam_legacy_packet_avoidance():
-    data = descriptor("ha_report_map")
+@pytest.mark.parametrize(
+    "name,apps,totals_expected,length",
+    [
+        ("ha_report_map", [(1, 5)], {(1, 0x80): 38 * 8, (3, 0x90): 8 * 8}, 113),
+        ("ha_aux_map", [(1, 6), (1, 2)], {(6, 0x80): 9 * 8, (7, 0x80): 4 * 8}, 98),
+    ],
+)
+def test_two_hid_maps_do_not_mix_gamepad_and_desktop_inputs(
+    name, apps, totals_expected, length
+):
+    data = descriptor(name)
     report = size = count = depth = 0
     totals = {}
     page = usage = 0
@@ -53,19 +62,17 @@ def test_native_descriptor_report_lengths_and_steam_legacy_packet_avoidance():
             key = (report, tag)
             totals[key] = totals.get(key, 0) + size * count
         assert depth >= 0
-    assert not depth and collections == [(1, 5), (1, 6), (1, 2)]
-    assert totals == {
-        (1, 0x80): 33 * 8,
-        (5, 0x90): 4 * 8,
-        (6, 0x80): 9 * 8,
-        (7, 0x80): 4 * 8,
-    }
-    assert all(
-        bits // 8 + 1 != 9
-        for (report, direction), bits in totals.items()
-        if direction == 0x80
-    )
-    assert len(data) == 198
+    assert not depth and collections == apps
+    assert totals == totals_expected and len(data) == length
+
+
+def test_gamepad_map_is_byte_identical_to_community_home_x():
+    src = (ROOT / "controller/upstream/patches/u2w/elite.c").read_text()
+    text = src.split("static const uint8_t elite_hid_map[113] = {", 1)[1].split(
+        "};", 1
+    )[0]
+    values = bytes(int(v, 16) for v in re.findall(r"0x[0-9a-f]+", text))
+    assert descriptor("ha_report_map") == values
 
 
 def test_linker_discarded_callback_is_rejected_even_without_undefined_symbols():

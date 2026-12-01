@@ -1,5 +1,11 @@
 # Project and firmware distribution
 
+## Local Studio 0.3.5 / Hybrid alpha.8
+
+This experimental release adds per-profile Hybrid lighting and replaces Home+Y's native gamepad identity with a two-service Elite-compatible Hybrid. Keyboard/mouse and the gamepad use separate report maps; Report 3 provides the Elite rumble payload and Studio sends an explicit stop. Native Home+B, community Home+X, receiver operation and alpha.7's unified USB bank are retained. The Default profile packet now initializes previously stale gyro/RGB fields and sends explicit factory teal/pink Dynamic colors, bypassing the LED peer's saved palette fallback. The old Android settings bank is preserved because it remains data used by Bluetooth.
+
+Quick Layers keep their profile's lighting; the existing LED processor persists animation commands, so an animation change on every hold/release is not offered. Schema 5 migrates existing mappings/bonds on changed saves and stores three RGB records. Use a complete pre-install backup for an old-alpha settings restore. The private developer tracing service is removed to recover space; regular Controller diagnostics remain. This is prepared locally with offline validation and requires fresh Hybrid discovery/pairing and physical qualification. GitHub publication remains pending authenticated access.
+
 ## Local Studio 0.3.4 / Hybrid alpha.7
 
 Studio now selects the loaded settings bank explicitly before stock profile commits and refuses an unacknowledged selection. The stock protocol's separate read-bank and commit-bank choices could otherwise save a BT-side draft into the Windows bank while RAM readback appeared correct. A two-bank simulated device checks that deleting a profile preserves the other bank. Lighting confirmation polls the LED peer briefly without resending writes; deleting an unchanged-theme profile no longer reapplies its animation unnecessarily.

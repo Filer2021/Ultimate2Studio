@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 UPSTREAM = ROOT / "controller/upstream"
 PIN = "981188b7044a1e8a1315e0fee195683ee29588ee"
-VERSION = "0.1.0-alpha.7"
+VERSION = "0.1.0-alpha.8"
 
 
 def prepare(output):
@@ -78,6 +78,7 @@ def tests(source, output):
             "usb.c",
             "alpha_hid.c",
             "math.c",
+            "lighting.c",
         )
     ]
     args += [str(HERE / "test_alpha.c"), "-o", str(target)]
@@ -150,7 +151,7 @@ def main():
         "source_sha256": digest,
         "build_id": digest[:16],
         "protocol": 1,
-        "minimum_studio": "0.3.4",
+        "minimum_studio": "0.3.5",
         "patch": patch.name,
         "patch_sha256": hashlib.sha256(patch.read_bytes()).hexdigest(),
         "image_sha256": doc["patched_image_sha256"],
@@ -184,6 +185,8 @@ def main():
             "hold-button stick mouse",
             "20-5100 mouse counts per second",
             "wired configuration",
+            "three RGB profiles: Dynamic, Hotwheel, Custom rings, Off",
+            "Elite-compatible gamepad plus separate keyboard/mouse HID service",
             "one Windows profile bank for configured USB in either rear-switch position",
         ],
         "exclusions": [
@@ -191,6 +194,7 @@ def main():
             "USB Hybrid",
             "gyro mouse",
             "certified Windows/Apple compatibility",
+            "Quick Layer lighting overrides",
         ],
     }
     (output / "build.json").write_text(json.dumps(metadata, indent=2) + "\n")

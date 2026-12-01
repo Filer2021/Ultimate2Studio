@@ -56,7 +56,7 @@ def draw(layout, edition, connection):
                     ),
                     (
                         "Home + Y",
-                        "Hybrid · gamepad plus keyboard/mouse mappings. Replaces Nintendo Bluetooth in this alpha.",
+                        "Hybrid · alpha.8 uses an Elite-compatible gamepad plus separate keyboard/mouse input. Alpha.6/.7 use native HID. Replaces Nintendo Bluetooth.",
                     ),
                     (
                         "Home + direction",

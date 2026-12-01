@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "alpha.h"
+#ifdef HOST_TEST
 void ha_zero(void *p, unsigned n) {
   for (unsigned i = 0; i < n; i++)
     ((uint8_t *)p)[i] = 0;
@@ -8,6 +9,12 @@ void ha_copy(void *p, const void *q, unsigned n) {
   for (unsigned i = 0; i < n; i++)
     ((uint8_t *)p)[i] = ((const uint8_t *)q)[i];
 }
+#else
+/* Same ABI and bounds as these byte loops. Reuse the exact stock memcpy
+ * symbol instead of duplicating it in the constrained executable cave. */
+extern void stock_memset(void *, unsigned, unsigned);
+void ha_zero(void *p, unsigned n) { stock_memset(p, 0, n); }
+#endif
 uint16_t ha_crc_step(uint16_t crc, const uint8_t *p, unsigned n) {
   for (unsigned i = 0; i < n; i++) {
     crc ^= (uint16_t)p[i] << 8;
@@ -55,7 +62,7 @@ static int ha_validate(const ha_profile *p, unsigned quick) {
 int ha_profile_valid(const ha_profile *p) { return ha_validate(p, 0); }
 int ha_quick_valid(const ha_profile *p) { return ha_validate(p, 1); }
 int ha_profile_for_schema(const ha_profile *p, unsigned schema) {
-  if ((schema != 2 && schema != 3 && schema != 4) || !ha_profile_valid(p))
+  if ((schema < 2 || schema > 5) || !ha_profile_valid(p))
     return 0;
   if (schema == 2)
     for (unsigned s = 0; s < 2; s++)

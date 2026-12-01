@@ -383,6 +383,83 @@ def test_dinput_rumble_sends_stop_even_after_short_write(
     ]
 
 
+@pytest.mark.parametrize("motor", ["left", "right", "both"])
+@pytest.mark.parametrize("short_write", [False, True])
+def test_elite_hybrid_rumble_uses_report_three_and_always_stops(
+    monkeypatch, motor, short_write
+):
+    import os
+
+    endpoint = d.Endpoint(
+        0x0B05, "bt", "bt", "", "", "bluetooth", "8BitDo Hybrid", 0x045E
+    )
+    monkeypatch.setattr(d, "enumerate_usb", lambda: (endpoint,))
+    monkeypatch.setattr(d, "dinput_rumble_path", lambda e: None)
+    monkeypatch.setattr(d, "hybrid_rumble_path", lambda e: "/test/hidraw")
+    monkeypatch.setattr(d.time, "sleep", lambda _: None)
+    monkeypatch.setattr(os, "open", lambda *args: 777)
+    monkeypatch.setattr(os, "close", lambda fd: None)
+    packets = []
+
+    def write(fd, data):
+        assert fd == 777
+        packets.append(data)
+        return 1 if short_write and len(packets) == 1 else len(data)
+
+    monkeypatch.setattr(os, "write", write)
+    if short_write:
+        with pytest.raises(OSError, match="completely"):
+            d.test_rumble(endpoint, motor)
+    else:
+        d.test_rumble(endpoint, motor)
+    assert packets == [
+        bytes(
+            (
+                3,
+                15,
+                0,
+                0,
+                45 if motor in ("left", "both") else 0,
+                45 if motor in ("right", "both") else 0,
+                255,
+                0,
+                1,
+            )
+        ),
+        bytes((3, 15, 0, 0, 0, 0, 0, 0, 1)),
+    ]
+
+
+def test_elite_hybrid_rumble_rejects_the_keyboard_mouse_service(monkeypatch, tmp_path):
+    from pathlib import Path
+    import re
+    from ultimate2 import discovery
+
+    root = tmp_path / "sys"
+    hid = root / "devices/virtual/misc/uhid/0005:045E:0B05.1234"
+    hid.mkdir(parents=True)
+    raw = root / "class/hidraw/hidraw9"
+    raw.mkdir(parents=True)
+    (raw / "device").symlink_to(hid, target_is_directory=True)
+    source = (
+        Path(__file__).resolve().parents[1] / "controller/hybrid/alpha/hid.c"
+    ).read_text()
+
+    def descriptor(name):
+        text = source.split(f"const uint8_t {name}[] = {{", 1)[1].split("};", 1)[0]
+        return bytes(int(v, 16) for v in re.findall(r"0x[0-9a-f]+", text))
+
+    monkeypatch.setattr(discovery, "SYS", str(root))
+    monkeypatch.setattr(discovery, "DEV", str(tmp_path / "dev"))
+    endpoint = d.Endpoint(
+        0x0B05, hid.name, hid.name, "", "", "bluetooth", "8BitDo Hybrid", 0x045E
+    )
+    (hid / "report_descriptor").write_bytes(descriptor("ha_report_map"))
+    assert d.hybrid_rumble_path(endpoint) == str(tmp_path / "dev/hidraw9")
+    (hid / "report_descriptor").write_bytes(descriptor("ha_aux_map"))
+    assert d.hybrid_rumble_path(endpoint) is None
+
+
 def test_hybrid_bluetooth_rumble_requires_new_exact_descriptor(monkeypatch, tmp_path):
     from pathlib import Path
     import re
@@ -394,12 +471,9 @@ def test_hybrid_bluetooth_rumble_requires_new_exact_descriptor(monkeypatch, tmp_
     raw = root / "class/hidraw/hidraw9"
     raw.mkdir(parents=True)
     (raw / "device").symlink_to(hid, target_is_directory=True)
-    source = (
-        (Path(__file__).resolve().parents[1] / "controller/hybrid/alpha/hid.c")
-        .read_text()
-        .split("= {", 1)[1]
+    descriptor = bytes.fromhex(
+        (Path(__file__).parent / "fixtures/hybrid-native-report-map.hex").read_text()
     )
-    descriptor = bytes(int(v, 16) for v in re.findall(r"0x[0-9a-f]+", source))
     (hid / "report_descriptor").write_bytes(descriptor)
     monkeypatch.setattr(discovery, "SYS", str(root))
     monkeypatch.setattr(discovery, "DEV", str(tmp_path / "dev"))

@@ -6,6 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QGroupBox,
+    QScrollArea,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -19,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from . import hybrid, management
 from .hybrid_controls import ProfileEditor, assignment, stick_description
+from .hybrid_lighting import LightingEditor, THEMES
 from .widgets import ComboBox as QComboBox
 
 
@@ -58,6 +61,9 @@ class HybridPage(QWidget):
             )
         ]
         self.quick_activation = list(snapshot.quick_activation)
+        self.lighting = [
+            bytearray(p) for p in (snapshot.lighting or self.default_lighting())
+        ]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         toolbar = QHBoxLayout()
@@ -97,6 +103,29 @@ class HybridPage(QWidget):
         self.quick_editor = ProfileEditor(snapshot.schema, quick=True)
         self.views.addTab(self.editor, "Normal")
         self.views.addTab(self.quick_editor, "Quick Layer")
+        lighting_scroll = QScrollArea()
+        lighting_scroll.setWidgetResizable(True)
+        lighting_body = QWidget()
+        lighting_layout = QVBoxLayout(lighting_body)
+        self.normal_lighting = LightingEditor()
+        for title, editor in (("Profile lighting", self.normal_lighting),):
+            group = QGroupBox(title)
+            box = QVBoxLayout(group)
+            box.addWidget(editor)
+            lighting_layout.addWidget(group)
+        lighting_layout.addWidget(QLabel("Quick Layers keep their profile’s lighting."))
+        lighting_layout.addStretch()
+        lighting_scroll.setWidget(lighting_body)
+        self.views.addTab(lighting_scroll, "Lighting")
+        self.normal_lighting.changed.connect(self.lighting_changed)
+        if snapshot.schema < 5:
+            self.normal_lighting.setEnabled(False)
+            lighting_layout.insertWidget(
+                0,
+                QLabel(
+                    "Hybrid lighting requires alpha.8 or later. Install it, then reload Hybrid Settings."
+                ),
+            )
         self.editor.changed.connect(self.normal_changed)
         self.quick_editor.changed.connect(self.draft_changed)
         self.quick_enabled.toggled.connect(self.quick_changed)
@@ -136,13 +165,23 @@ class HybridPage(QWidget):
                 or tuple(hybrid.inherited_profile() for _ in range(3))
             )
             or tuple(self.quick_activation) != self.snapshot.quick_activation
+            or tuple(bytes(p) for p in self.lighting)
+            != (self.snapshot.lighting or self.default_lighting())
         )
+
+    @staticmethod
+    def default_lighting():
+        return tuple(hybrid.default_lighting() for i in range(3))
+
+    def lighting_changed(self):
+        self.draft_changed()
 
     def select(self, index):
         self.slot = index
         self.draw()
 
     def draw(self):
+        self.normal_lighting.load(self.lighting[self.slot])
         self.editor.load(self.profiles[self.slot])
         self.quick_editor.load(
             self.quick_profiles[self.slot],
@@ -297,6 +336,9 @@ class HybridPage(QWidget):
             )
         ]
         self.quick_activation = list(snapshot.quick_activation)
+        self.lighting = [
+            bytearray(p) for p in (snapshot.lighting or self.default_lighting())
+        ]
         self.start.setCurrentIndex(self.initial)
         self.draw()
         self.feedback.setText("Hybrid settings read and verified.")
@@ -348,8 +390,18 @@ class HybridPage(QWidget):
                 else hybrid.inherited_profile()
             )
             or self.quick_activation[i] != self.snapshot.quick_activation[i]
+            or (
+                self.snapshot.schema >= 5
+                and bytes(self.lighting[i]) != self.snapshot.lighting[i]
+            )
         ]
         details = []
+        if self.snapshot.schema >= 5:
+            for index, raw in enumerate(self.lighting):
+                if bytes(raw) != self.snapshot.lighting[index]:
+                    details.append(
+                        f"Profile {index + 1} lighting: {THEMES.get(raw[25], 'Factory teal / pink')} · colors / speed saved with this profile"
+                    )
         for index in range(3):
             before, after = self.snapshot.profiles[index], profiles[index]
             for row, name in enumerate(hybrid.BUTTONS):
@@ -394,10 +446,10 @@ class HybridPage(QWidget):
         if len(details) > 12:
             review += f"\n…and {len(details) - 12} more changes shown in the editor."
         if not self.ask(
-            "Save Hybrid mappings",
+            "Save Hybrid settings",
             f"Save profiles {', '.join(changed) or '(unchanged)'}; start with profile {self.initial + 1}?\n\n"
             + review
-            + "\n\nThe previous mappings will be backed up on this computer.",
+            + "\n\nThe previous Hybrid settings will be backed up on this computer.",
         ):
             return
 
@@ -410,6 +462,7 @@ class HybridPage(QWidget):
                     self.initial,
                     quick,
                     self.quick_activation,
+                    self.lighting if self.snapshot.schema >= 5 else None,
                 )
 
         self.work(
@@ -436,6 +489,7 @@ class HybridPage(QWidget):
                             self.initial,
                             self.quick_profiles,
                             self.quick_activation,
+                            self.lighting if self.snapshot.schema >= 5 else None,
                         ),
                         indent=2,
                     )
@@ -450,9 +504,11 @@ class HybridPage(QWidget):
         )
         if path:
             try:
-                profiles, initial, quick, activation = hybrid.imported_layers(
-                    json.loads(Path(path).read_text())
-                )
+                document = json.loads(Path(path).read_text())
+                profiles, initial, quick, activation = hybrid.imported_layers(document)
+                lights = hybrid.imported_lighting(document)
+                if lights and self.snapshot.schema < 5:
+                    raise ValueError("Hybrid lighting requires alpha.8 or later.")
                 for profile in profiles:
                     hybrid.validate_profile(profile, self.snapshot.schema)
                 if self.snapshot.schema < 4 and (
@@ -463,6 +519,8 @@ class HybridPage(QWidget):
                 self.profiles = [bytearray(p) for p in profiles]
                 self.quick_profiles = [bytearray(p) for p in quick]
                 self.quick_activation = list(activation)
+                if lights:
+                    self.lighting = [bytearray(p) for p in lights]
                 self.initial = initial
                 self.start.setCurrentIndex(initial)
                 self.draw()

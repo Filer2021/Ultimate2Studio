@@ -2,6 +2,7 @@
 
 import json
 import secrets
+import struct
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -119,10 +120,44 @@ class Snapshot:
     schema: int = 2
     quick_profiles: tuple[bytes, ...] = ()
     quick_activation: tuple[int, ...] = (0, 0, 0)
+    lighting: tuple[bytes, ...] = ()
+
+
+def default_lighting():
+    return bytes(128)
+
+
+def factory_lighting():
+    flag = 0x20200911
+    raw = bytearray(
+        struct.pack("<III", flag, 0x260032, 0x084E50)
+        + struct.pack("<IIIB3x", flag, 0xCC6200, 0xCC0000, 7)
+        + struct.pack("<I24I", flag, *([0x7E3200] * 24))
+    )
+    raw[25] = 2
+    return bytes(raw)
+
+
+def validate_lighting(raw):
+    raw = bytes(raw)
+    if len(raw) == 128 and raw[25] == 0:
+        return raw
+    if (
+        len(raw) != 128
+        or raw[25] not in (0, 2, 3, 4, 5)
+        or not 1 <= raw[24] <= 15
+        or raw[26:28] != bytes(2)
+        or any(
+            struct.unpack_from("<I", raw, off)[0] != 0x20200911 for off in (0, 12, 28)
+        )
+        or any(raw[i * 4 + 3] for i in range(32) if i not in (0, 3, 6, 7))
+    ):
+        raise ValueError("Invalid Hybrid lighting settings.")
+    return raw
 
 
 def validate_profile(raw, schema=4, *, quick=False):
-    if schema not in (2, 3, 4):
+    if schema not in (2, 3, 4, 5):
         raise ValueError("Unsupported Hybrid mapping format.")
     if len(raw) != 128:
         raise ValueError("A Hybrid profile must be exactly 128 bytes.")
@@ -165,7 +200,7 @@ def validate_profile(raw, schema=4, *, quick=False):
 
 def _state(channel):
     raw = channel.query(10)
-    if len(raw) != 5 or raw[2] >= 3 or raw[3] >= 3 or raw[4] not in (2, 3, 4):
+    if len(raw) != 5 or raw[2] >= 3 or raw[3] >= 3 or raw[4] not in (2, 3, 4, 5):
         raise ValueError("Unsupported Hybrid alpha state.")
     return int.from_bytes(raw[:2], "little"), raw[2], raw[3], raw[4]
 
@@ -178,7 +213,11 @@ def _profile(channel, index, crc, schema=4):
         if len(reply) != count + 2 or int.from_bytes(reply[:2], "little") != crc:
             raise ValueError("Hybrid settings changed during the read. Reload them.")
         data.extend(reply[2:])
-    return validate_profile(data, schema, quick=index >= 3)
+    return (
+        validate_lighting(data)
+        if index >= 6
+        else validate_profile(data, schema, quick=index >= 3)
+    )
 
 
 def read(channel):
@@ -202,16 +241,34 @@ def read(channel):
         if len(answer) != 5 or int.from_bytes(answer[:2], "little") != crc:
             raise ValueError("Quick Layer settings changed during the read. Reload.")
         activations = tuple(validate_activation(v) for v in answer[2:])
+    lighting = (
+        tuple(_profile(channel, i + 6, crc, schema) for i in range(3))
+        if schema >= 5
+        else ()
+    )
     state = _state(channel)
     if state[:2] != (crc, initial) or state[3] != schema:
         raise ValueError("Hybrid settings changed. Reload them.")
     return Snapshot(
-        identity, crc, initial, active, profiles, schema, quick_profiles, activations
+        identity,
+        crc,
+        initial,
+        active,
+        profiles,
+        schema,
+        quick_profiles,
+        activations,
+        lighting,
     )
 
 
 def export(
-    snapshot, profiles=None, initial=None, quick_profiles=None, quick_activation=None
+    snapshot,
+    profiles=None,
+    initial=None,
+    quick_profiles=None,
+    quick_activation=None,
+    lighting=None,
 ):
     document = {
         "format": "ultimate2-hybrid",
@@ -239,6 +296,11 @@ def export(
                 else snapshot.quick_activation
             )
         ]
+    if snapshot.schema >= 5:
+        values = snapshot.lighting if lighting is None else lighting
+        if len(values) != 3:
+            raise ValueError("Each Hybrid layer needs lighting settings.")
+        document["lighting"] = [validate_lighting(v).hex() for v in values]
     return document
 
 
@@ -246,7 +308,7 @@ def imported(document):
     if (
         not isinstance(document, dict)
         or document.get("format") != "ultimate2-hybrid"
-        or document.get("schema") not in (2, 3, 4)
+        or document.get("schema") not in (2, 3, 4, 5)
         or type(document.get("initial")) is not int
         or not 0 <= document["initial"] < 3
         or len(document.get("profiles", ())) != 3
@@ -258,8 +320,23 @@ def imported(document):
     ), document["initial"]
 
 
+def imported_lighting(document):
+    if document.get("schema", 0) < 5:
+        return ()
+    values = document.get("lighting")
+    if not isinstance(values, list) or len(values) != 3:
+        raise ValueError("Expected lighting for each of the three Hybrid profiles.")
+    return tuple(validate_lighting(bytes.fromhex(v)) for v in values)
+
+
 def write(
-    channel, saved, profiles, initial, quick_profiles=None, quick_activation=None
+    channel,
+    saved,
+    profiles,
+    initial,
+    quick_profiles=None,
+    quick_activation=None,
+    lighting=None,
 ):
     if len(profiles) != 3 or not 0 <= initial < 3:
         raise ValueError("Invalid Hybrid profiles.")
@@ -270,6 +347,13 @@ def write(
     quick_activation = tuple(
         quick_activation if quick_activation is not None else saved.quick_activation
     )
+    lighting = tuple(saved.lighting if lighting is None else lighting)
+    if saved.schema < 5 and lighting != saved.lighting:
+        raise ValueError("Hybrid lighting requires alpha.8 or later.")
+    if saved.schema >= 5:
+        if len(lighting) != 3:
+            raise ValueError("Each Hybrid layer needs lighting settings.")
+        lighting = tuple(validate_lighting(v) for v in lighting)
     if saved.schema < 4:
         if (
             quick_profiles != saved.quick_profiles
@@ -292,10 +376,15 @@ def write(
         or current.schema != saved.schema
         or current.quick_profiles != saved.quick_profiles
         or current.quick_activation != saved.quick_activation
+        or current.lighting != saved.lighting
     ):
         raise ValueError("Hybrid firmware or settings changed. Reload before saving.")
-    wanted = profiles + (quick_profiles if saved.schema >= 4 else ())
-    before = saved.profiles + (saved.quick_profiles if saved.schema >= 4 else ())
+    wanted = profiles + (quick_profiles if saved.schema >= 4 else ()) + lighting
+    before = (
+        saved.profiles
+        + (saved.quick_profiles if saved.schema >= 4 else ())
+        + saved.lighting
+    )
     changed = [i for i in range(len(wanted)) if wanted[i] != before[i]]
     if (
         not changed
@@ -351,6 +440,7 @@ def write(
         or result.initial != initial
         or result.quick_profiles != quick_profiles
         or result.quick_activation != quick_activation
+        or result.lighting != lighting
     ):
         raise OSError("Hybrid settings readback differs. Reload settings.")
     return result

@@ -24,8 +24,8 @@ Controller combines connection status and diagnostics. Customize combines the fo
 
 ## Focused Hybrid firmware
 
-Native Hybrid alpha.6 is the current direction: after clearing the obsolete Hybrid pairing, the owner confirmed Steam gamepad/keyboard, battery, independent R4 and vibration. They also confirmed all three Studio motor tests (left/right/both) work and stop automatically. The Elite two-service experiment is archived privately and is not being offered for installation. Retain the native format and unchanged schema-4 mappings.
+Native Hybrid alpha.6/.7 are the owner-tested Steam baseline. Alpha.7's unified USB profiles work in both rear-switch positions. The owner subsequently requested better Xbox-style compatibility for other games, so alpha.8 develops an Elite-compatible gamepad service plus separate keyboard/mouse service, retaining rumble and migrating existing mappings into schema 5. Its physical Linux/Steam, Windows and Apple behavior is not yet qualified; native alpha.7 remains a recovery baseline with a complete pre-upgrade backup.
 
 Studio 0.3.2 moves the editor into **Hybrid Settings**, directly below Customize. Drafts survive navigation/disconnection, hardware saves require the same loaded USB connection, and a changed connection requires an explicit reload. Save review/backups/readback remain intact.
 
-The next firmware feature is separate lighting per Hybrid profile, with all four animation choices. Quick Layers should inherit Normal lighting unless the user enables their own lighting override, then restore Normal on release. This has not been implemented in alpha.6. Windows/Apple Hybrid qualification and Debian/Ubuntu packaging remain separate future work.
+Studio 0.3.5 adds separate lighting per Hybrid profile with Dynamic, Hotwheel, Custom LED rings and Off. The owner accepted keeping Quick Layers on their profile's lighting, because the existing LED processor's animation command persists settings to flash. Quick Layer RGB overrides are deferred rather than issuing animation writes on every press/release. Windows/Apple Hybrid qualification and Debian/Ubuntu packaging remain separate future work.

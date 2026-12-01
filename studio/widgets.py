@@ -316,9 +316,7 @@ class LedRing(QWidget):
         self.center = QLabel(side + "\njoystick", self.hub)
         self.center.setAlignment(Qt.AlignCenter)
         self.center.setGeometry(4, 4, 90, 90)
-        self.center.setStyleSheet(
-            "background: transparent; border: none; color: #e9f5f3;"
-        )
+        self.center.setStyleSheet("background: transparent; border: none;")
         for index, value in enumerate(colors):
             w = QPushButton(self)
             w.setFixedSize(28, 28)

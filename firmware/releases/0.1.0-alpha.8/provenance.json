@@ -1,0 +1,238 @@
+{
+  "version": "0.1.0-alpha.8",
+  "target": "ultimate2-wireless-controller",
+  "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+  "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+  "patch_sha256": "45482ea7f8c435b59b7693306185963dec9fdfa04218e18666f8dcbbd274ddef",
+  "image_sha256": "e1e33b1150cc9e23642b9b524fd7dd423a604f24764bf4bd1886fe2acf511228",
+  "source_sha256": "4ee4ce9c159dcf62b31e6293459befa444e2aadf47f5fde6660c814eadbba025",
+  "build_id": "4ee4ce9c159dcf62",
+  "compiler": "tc32-elf-gcc (Telink TC32 version 2.0 build) 4.5.1.tc32-elf-1.5",
+  "sections": [
+    {
+      "name": ".hook_profile_packet",
+      "address": 56288,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_profile_bank",
+      "address": 55870,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_profile_apply",
+      "address": 55998,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_profile_save",
+      "address": 56558,
+      "size": 4
+    },
+    {
+      "name": ".hook_profile_leds",
+      "address": 22484,
+      "size": 4
+    },
+    {
+      "name": ".elite_stack_top",
+      "address": 20692,
+      "size": 4
+    },
+    {
+      "name": ".cave",
+      "address": 41024,
+      "size": 12210
+    },
+    {
+      "name": ".hook_conn_mtu",
+      "address": 54410,
+      "size": 4
+    },
+    {
+      "name": ".hook_conn_param",
+      "address": 54422,
+      "size": 4
+    },
+    {
+      "name": ".hook_disconn",
+      "address": 54506,
+      "size": 4
+    },
+    {
+      "name": ".hook_bt_mac_init",
+      "address": 54640,
+      "size": 4
+    },
+    {
+      "name": ".hook_ble_init",
+      "address": 54670,
+      "size": 4
+    },
+    {
+      "name": ".hook_gatt_init",
+      "address": 54682,
+      "size": 4
+    },
+    {
+      "name": ".hook_smp_init",
+      "address": 54698,
+      "size": 4
+    },
+    {
+      "name": ".hook_adv_data",
+      "address": 54706,
+      "size": 4
+    },
+    {
+      "name": ".hook_scan_rsp",
+      "address": 54714,
+      "size": 4
+    },
+    {
+      "name": ".hook_bond_count",
+      "address": 54718,
+      "size": 4
+    },
+    {
+      "name": ".hook_batt_notify",
+      "address": 54996,
+      "size": 4
+    },
+    {
+      "name": ".hook_input_report",
+      "address": 55002,
+      "size": 4
+    },
+    {
+      "name": ".hook_ble_app_loop",
+      "address": 55116,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_init",
+      "address": 55626,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_poll",
+      "address": 55720,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_vbus",
+      "address": 55746,
+      "size": 4
+    },
+    {
+      "name": ".hook_24g_init",
+      "address": 55788,
+      "size": 4
+    },
+    {
+      "name": ".hook_start_pairing",
+      "address": 57716,
+      "size": 4
+    },
+    {
+      "name": ".hook_elite_notify",
+      "address": 58464,
+      "size": 4
+    },
+    {
+      "name": ".hook_pair_mac_inc",
+      "address": 64176,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_out",
+      "address": 80654,
+      "size": 4
+    },
+    {
+      "name": ".hook_studio_config_out",
+      "address": 80722,
+      "size": 4
+    },
+    {
+      "name": ".hook_hybrid_profile",
+      "address": 22248,
+      "size": 4
+    },
+    {
+      "name": ".hook_conn_interval",
+      "address": 88924,
+      "size": 4
+    },
+    {
+      "name": ".hook_phy_update",
+      "address": 93452,
+      "size": 4
+    },
+    {
+      "name": ".elite_name_ptr",
+      "address": 112156,
+      "size": 4
+    },
+    {
+      "name": ".elite_pnp_ptr",
+      "address": 112420,
+      "size": 4
+    },
+    {
+      "name": ".elite_rumble_ptr",
+      "address": 112880,
+      "size": 4
+    },
+    {
+      "name": ".elite_map_ptr",
+      "address": 112948,
+      "size": 4
+    },
+    {
+      "name": ".wired_dinput_desc",
+      "address": 113804,
+      "size": 145
+    },
+    {
+      "name": ".cave_elite",
+      "address": 116572,
+      "size": 764
+    }
+  ],
+  "ram": {
+    "address": "0x847da0",
+    "reserved": 448,
+    "bss_end": "0x84777d",
+    "svc_stack_available": 1568
+  },
+  "minimum_studio": "0.3.5",
+  "hardware_tested": false,
+  "hardware_evidence": [],
+  "independent_rebuild": true,
+  "source_reference": "Studio 0.3.5 source (this release); source hash identifies the exact alpha inputs",
+  "validation": {
+    "schema": 1,
+    "app_reconstructed": true,
+    "checksums_verified": true,
+    "peer_preserved": true,
+    "no_undefined_symbols": true,
+    "stack_reserved": true,
+    "irq_queues_only": true,
+    "rumble_callback_resolved": true,
+    "usb_profile_gates_resolved": true,
+    "physical_transport_accessor_preserved": true,
+    "lighting_packet_gate_resolved": true,
+    "supervisor_stack_bytes": 1568,
+    "single_frame_limit": 600,
+    "hardware_tested": false,
+    "application_sha256": "e1e33b1150cc9e23642b9b524fd7dd423a604f24764bf4bd1886fe2acf511228",
+    "sector_simulation": {
+      "sector_count": 12,
+      "header_last": true,
+      "protected_bytes_identical": true,
+      "stock_round_trip_identical": true,
+      "hardware_tested": false
+    }
+  }
+}

@@ -92,7 +92,15 @@ def integrate(source, build_id):
     (p / "s2_state.h").write_text(header)
     original = (p / "sw1_proto.c").read_text()
     (p / "sw1_proto.c").write_text(persistence(original))
-    for name in ("alpha.h", "mapper.c", "runtime.c", "management.c", "usb.c", "math.c"):
+    for name in (
+        "alpha.h",
+        "mapper.c",
+        "runtime.c",
+        "management.c",
+        "usb.c",
+        "math.c",
+        "lighting.c",
+    ):
         shutil.copyfile(HERE / name, p / name)
     shutil.copyfile(HERE / "gatt.c", p / "sw1_gatt.c")
     shutil.copyfile(HERE / "hid.c", p / "alpha_hid.c")
@@ -117,7 +125,7 @@ def integrate(source, build_id):
     management = replace(
         management,
         "1u, 0u, 1u, 0u, 1u, /* Wireless model, 0.1.0 development build 1 */",
-        "1u, 0u, 1u, 0u, 7u, /* Wireless model, 0.1.0 alpha build 7 */",
+        "1u, 0u, 1u, 0u, 8u, /* Wireless model, 0.1.0 alpha build 8 */",
     )
     management = replace(
         management,
@@ -138,7 +146,7 @@ def integrate(source, build_id):
         "/* Hooked at 0xd59a",
         '__attribute__((section(".cave.init")))\nvoid ble_init_hook(void) { stock_ll_init_slave(); ha_init(); }',
     )
-    c = replace(c, "mac[1] ^= 0x08u;", "mac[1] ^= 0x04u;")
+    c = replace(c, "mac[1] ^= 0x08u;", "mac[1] ^= 0x10u;")
     c = replace(
         c,
         "if (!S2_STOCK_BT && S2_STATE->q_count > 0u) {\n        sw1_flush_pending_replies();\n    }",
@@ -166,6 +174,13 @@ def integrate(source, build_id):
         "    extern int studio_usb_out(const uint8_t *, uint32_t);\n    if (studio_usb_out(buf, len)) return;\n    stock_usb_out(buf, len);",
     )
     (p / "csa2.c").write_text(c)
+    elite = (p / "elite.c").read_text()
+    elite = replace(
+        elite,
+        "static const uint8_t elite_hid_map[113]",
+        "const uint8_t ha_report_map[113]",
+    )
+    (p / "elite.c").write_text(elite.replace("elite_hid_map", "ha_report_map"))
     hooks = (p / "hooks.s").read_text()
     hooks = replace(
         hooks,
@@ -201,11 +216,19 @@ s2_phy_update_dispatch:
     # Do not alter the accessor globally: BLE initialization must follow the
     # physical switch, including when a USB cable is later detached.
     with (p / "hooks.s").open("a") as out:
+        out.write(
+            '\n    .section .hook_profile_packet, "ax"\n    tjl ha_profile_packet\n'
+        )
         for name in ("bank", "apply", "save"):
             out.write(
                 f'\n    .section .hook_usb_profile_{name}, "ax"\n    tjl ha_profile_transport\n'
             )
     ld = (p / "link.ld").read_text()
+    ld = replace(
+        ld,
+        "    /* Reserve 160 bytes",
+        "    .hook_profile_packet 0x0000dbe0 : { *(.hook_profile_packet) }\n    /* Reserve 160 bytes",
+    )
     ld = replace(
         ld,
         "        *elite.o(.text .text.*)",
@@ -256,8 +279,19 @@ s2_phy_update_dispatch:
     )
     b = replace(
         b,
+        '    "stock_profile_load": 0x0DA3C,',
+        '    "stock_profile_load": 0x0DA3C,\n    "stock_profile_apply": 0x0DAB4,\n    "stock_uart_command": 0x1045C,',
+    )
+    b = replace(
+        b,
+        '    "stock_profile_apply": 0x0DAB4,',
+        '    "stock_profile_apply": 0x0DAB4,\n    "ha_copy": 0x135F0,\n    "stock_memset": 0x135DC,',
+    )
+    b = replace(
+        b,
         "ELITE_HOOK_STOCK = {",
         "ELITE_HOOK_STOCK = {\n"
+        '    ".hook_profile_packet": "02 90 3c 9c",\n'
         '    ".hook_usb_profile_bank": "01 90 5b 9a",\n'
         '    ".hook_usb_profile_apply": "01 90 1b 9a",\n'
         '    ".hook_usb_profile_save": "01 90 03 99",',
@@ -280,12 +314,12 @@ s2_phy_update_dispatch:
     b = replace(
         b,
         "    objs: list[str] = []",
-        '    sources += ("mapper.c", "runtime.c", "management.c", "studio_management.c", "usb.c", "alpha_hid.c", "math.c")\n    objs: list[str] = []',
+        '    sources = ("elite.c", "alpha_all.c")\n    objs: list[str] = []',
     )
     b = replace(
         b,
         '"-fno-jump-tables", "-ffunction-sections"',
-        '"-fno-jump-tables", "-Wframe-larger-than=600", "-ffunction-sections"',
+        '"-fno-jump-tables", "-fno-tree-pre", "-Wframe-larger-than=600", "-ffunction-sections"',
     )
     b = replace(b, '"--no-check-sections"]', '"--no-check-sections", "--gc-sections"]')
     b = replace(
@@ -294,6 +328,24 @@ s2_phy_update_dispatch:
         'ld_cmd += objs + [run([gcc, "-print-libgcc-file-name"]).strip(), "-o", str(elf)]',
     )
     (p / "build.py").write_text(b)
+    (p / "alpha_all.c").write_text(
+        "".join(
+            f'#include "{name}.c"\n'
+            for name in (
+                "csa2",
+                "sw1_gatt",
+                "sw1_proto",
+                "mapper",
+                "runtime",
+                "management",
+                "studio_management",
+                "usb",
+                "alpha_hid",
+                "math",
+                "lighting",
+            )
+        )
+    )
     boot = source / "tools/u2w_boot.py"
     text = boot.read_text()
     text = replace(
@@ -305,6 +357,7 @@ s2_phy_update_dispatch:
         text,
         "PATCH_SECTIONS: list[tuple[str, int, int]] = [",
         "PATCH_SECTIONS: list[tuple[str, int, int]] = [\n"
+        '    (".hook_profile_packet", 0x0DBE0, 4),\n'
         + "".join(
             f'    (".hook_usb_profile_{name}", 0x{address:05X}, 4),\n'
             for name, address in profile_hooks

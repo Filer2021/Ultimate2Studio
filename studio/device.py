@@ -340,8 +340,7 @@ def hybrid_rumble_path(endpoint):
     if (
         endpoint is None
         or endpoint.transport != "bluetooth"
-        or endpoint.vid != 0x2DC8
-        or endpoint.pid != 0x6012
+        or (endpoint.vid, endpoint.pid) not in ((0x2DC8, 0x6012), (0x045E, 0x0B05))
     ):
         return None
     marker = bytes.fromhex("750895028103190029a4150026a400750895068100")
@@ -353,23 +352,39 @@ def hybrid_rumble_path(endpoint):
         try:
             desc = (hid / "report_descriptor").read_bytes()
             if (
-                len(desc) == 198
+                (endpoint.vid, endpoint.pid) == (0x2DC8, 0x6012)
+                and len(desc) == 198
                 and marker in desc
                 and bytes.fromhex("8505150026ff00750895049102") in desc
             ):
+                candidates.append(str(Path(discovery.DEV) / node.name))
+            elif (
+                (endpoint.vid, endpoint.pid) == (0x045E, 0x0B05)
+                and "8bitdo hybrid" in endpoint.name.lower()
+                and len(desc) == 113
+                and bytes.fromhex("85030970750895089102") in desc
+                and b"\x09\x06\xa1\x01" not in desc
+                and b"\x09\x02\xa1\x01" not in desc
+            ):
+                # Only the separate, gamepad-only Elite HID service. The
+                # keyboard/mouse service has a different 98-byte descriptor.
                 candidates.append(str(Path(discovery.DEV) / node.name))
         except OSError:
             continue
     return candidates[0] if len(candidates) == 1 else None
 
 
-def test_dinput_rumble(path, motor):
+def test_dinput_rumble(path, motor, *, elite=False):
     import os
     import time
 
     left = 45 if motor in ("left", "both") else 0
     right = 45 if motor in ("right", "both") else 0
-    report = bytes((5, left, right, 0, 0))
+    report = (
+        bytes((3, 15, 0, 0, left, right, 255, 0, 1))
+        if elite
+        else bytes((5, left, right, 0, 0))
+    )
     fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
     try:
         if os.write(fd, report) != len(report):
@@ -377,7 +392,9 @@ def test_dinput_rumble(path, motor):
         time.sleep(0.35)
     finally:
         try:
-            stop = bytes((5, 0, 0, 0, 0))
+            stop = (
+                bytes((3, 15, 0, 0, 0, 0, 0, 0, 1)) if elite else bytes((5, 0, 0, 0, 0))
+            )
             if os.write(fd, stop) != len(stop):
                 raise IOError(
                     "The DInput stop-vibration report was not completely sent."
@@ -413,7 +430,9 @@ def test_rumble(endpoint, motor):
         raise ValueError("The gamepad connection changed. Refresh and try again.")
     hid_path = dinput_rumble_path(endpoint) or hybrid_rumble_path(endpoint)
     if hid_path:
-        test_dinput_rumble(hid_path, motor)
+        test_dinput_rumble(
+            hid_path, motor, elite=(endpoint.vid, endpoint.pid) == (0x045E, 0x0B05)
+        )
         return
     pad = InputDevice(endpoint.input)
     effect_id = None

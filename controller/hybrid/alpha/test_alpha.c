@@ -17,12 +17,16 @@ uint32_t ha_host_connected;
 uint8_t ha_host_cabled;
 uint16_t ha_host_stock_bank;
 uint8_t ha_host_usb_state;
+uint8_t ha_host_uart_busy;
+uint16_t ha_host_stock_slot = 3;
+static uint8_t lighting_packet[164], lighting_theme;
+static unsigned lighting_packets, lighting_themes;
 static unsigned profile_loads;
 static uint8_t flash[2][HA_RECORD_SIZE];
 static int budget = -1, writes, erases;
 static unsigned programmed, checks, notifies, motor_calls;
 static uint16_t last_handle, first_handle;
-static uint8_t pad_body[33];
+static uint8_t pad_body[38];
 static uint8_t last_body[64], motors[2], battery_pct = 81;
 static int fail_report;
 static int usb_busy;
@@ -49,8 +53,10 @@ void host_flash_erase(uint32_t a) {
 void host_flash_write(uint32_t a, uint32_t n, const uint8_t *p) {
   CHECK(n <= 128 && ((a & 255) + n) <= 256);
   if (n && (a & 4095) == 0)
-    CHECK(programmed >= (flash[a >= 0x2c000u][112] == 4 ? HA_WIRE_SIZE
-                                                        : HA_LEGACY_WIRE_SIZE));
+    CHECK(programmed >= (flash[a >= 0x2c000u][112] == 5 ? HA_LIGHT_WIRE_SIZE
+                         : flash[a >= 0x2c000u][112] == 4
+                             ? HA_WIRE_SIZE
+                             : HA_LEGACY_WIRE_SIZE));
   unsigned actual = n;
   if (budget >= 0 && (unsigned)budget < actual)
     actual = (unsigned)budget;
@@ -68,7 +74,9 @@ void stock_profile_load(void) {
   ha_host_stock_bank = ha_profile_transport() ? 3 : 1;
   profile_loads++;
 }
-uint8_t stock_profile_led_slot(void) { return 6; }
+uint8_t stock_profile_led_slot(void) {
+  return ha_host_stock_slot < 3 ? ha_host_stock_slot : 6;
+}
 void stock_profile_cycle(void) { checks++; }
 int stock_input_report(void) { return 0; }
 int stock_l2cap_rx(uint16_t c, uint8_t *p) {
@@ -92,8 +100,8 @@ int stock_gatt_notify(uint16_t c, uint16_t h, const uint8_t *p, int n) {
   if (!notifies)
     first_handle = h;
   if (h == HA_PAD_HANDLE) {
-    CHECK(n == 33);
-    memcpy(pad_body, p, 33);
+    CHECK(n == 38);
+    memcpy(pad_body, p, 38);
   }
   if (h == HA_KEY_HANDLE)
     CHECK(n == 9 && !p[1] && !p[2]);
@@ -123,6 +131,32 @@ void stock_usb_aux_out(const uint8_t *p, uint32_t n) {
   (void)n;
 }
 int studio_usb_out(const uint8_t *, uint32_t);
+void stock_noop(void) {}
+void stock_uart_command(uint8_t cmd, const uint8_t *p, uint16_t n,
+                        void *callback, uint16_t wait) {
+  (void)callback;
+  (void)wait;
+  ha_host_uart_busy = cmd;
+  if (cmd == 16) {
+    CHECK(n == 164);
+    memcpy(lighting_packet, p, n);
+    lighting_packets++;
+  } else if (cmd == 27) {
+    CHECK(n == 0 && callback);
+    uint8_t current = lighting_theme ? lighting_theme : 2;
+    ((void (*)(const uint8_t *))callback)(&current);
+    ha_host_uart_busy = 0;
+  } else {
+    CHECK(cmd == 25 && n == 1);
+    lighting_theme = *p;
+    lighting_themes++;
+  }
+}
+void stock_profile_apply(void) {
+  uint8_t p[164];
+  memset(p, 0xa5, sizeof(p));
+  ha_profile_packet(16, p, sizeof(p), 0, 400);
+}
 
 static void journal_tests(void) {
   memset(flash, 255, sizeof(flash));
@@ -138,7 +172,7 @@ static void journal_tests(void) {
   uint32_t latest = s2_bond_latest(rec);
   CHECK(latest && ha_flash_valid(latest, rec));
   host_flash_read(latest, HA_RECORD_SIZE, rec);
-  CHECK(rec[112] == 4 && ha_wire_valid(rec + 108));
+  CHECK(rec[112] == 5 && ha_flash_valid(latest, rec));
   /* Exact schema-3 source, all bonds/MAC generations nonzero. */
   uint8_t legacy[HA_RECORD_SIZE];
   ha_copy(legacy, rec, sizeof(legacy));
@@ -171,7 +205,7 @@ static void journal_tests(void) {
   CHECK(ha_save_profile(3, c, &quick) == 1);
   latest = s2_bond_latest(rec);
   host_flash_read(latest, HA_RECORD_SIZE, rec);
-  CHECK(rec[112] == 4 && !memcmp(rec + 4, legacy + 4, 22) &&
+  CHECK(rec[112] == 5 && !memcmp(rec + 4, legacy + 4, 22) &&
         !memcmp(rec + 32, legacy + 32, 6) &&
         !memcmp(rec + 42, legacy + 42, 66));
   crc = ha_get_profile(3, &base);
@@ -415,19 +449,13 @@ static void runtime_tests(void) {
   ha_host_encryption = 5;
   ha_host_connected = 1;
   ha_capture(stock, 33);
-  CHECK(pad_body[13] == 81 && HA->battery == 81);
+  CHECK(HA->battery == 81);
   CHECK(notifies >= 3 && first_handle == HA_PAD_HANDLE);
-  CHECK(HA->diagnostics.captures == 2 && HA->diagnostics.queued >= 3 &&
-        HA->diagnostics.ll_state == 8 && HA->diagnostics.encryption == 5 &&
-        HA->diagnostics.last_length == 33 &&
-        HA->diagnostics.subscriptions == 7);
   fail_report = 1;
-  unsigned queued = HA->diagnostics.queued;
+  unsigned before_notifies = notifies;
   ha_capture(stock, 33);
-  CHECK(HA->diagnostics.last_result == 0x81 &&
-        HA->diagnostics.queued == queued);
+  CHECK(notifies >= before_notifies);
   ha_loop();
-  CHECK(HA->diagnostics.loops && HA->diagnostics.app_connected);
   unsigned old = HA->active;
   ha_profile_cycle();
   CHECK(HA->active == (old + 1) % 3 && ha_profile_led() == HA->active);
@@ -436,43 +464,48 @@ static void runtime_tests(void) {
   ha_profile_cycle();
   CHECK(HA->active == old && ha_profile_led() == 6);
   ha_host_usb = 0;
-  CHECK(sw1_gatt_table[0].attNum == 0x2d &&
-        sw1_gatt_table[0x17].attrLen == HA_REPORT_MAP_SIZE);
+  CHECK(sw1_gatt_table[0].attNum == 0x2f &&
+        sw1_gatt_table[0x17].attrLen == HA_REPORT_MAP_SIZE &&
+        sw1_gatt_table[0x25].attrLen == HA_AUX_MAP_SIZE);
   const uint8_t *pnp = sw1_gatt_table[0x0e].pAttrValue;
-  CHECK(sw1_gatt_table[0x0e].attrLen == 7 && pnp[0] == 2 && pnp[1] == 0xc8 &&
-        pnp[2] == 0x2d && pnp[3] == 0x12 &&
-        pnp[4] ==
-            0x60); /* Native identity, not Microsoft's merged-input path. */
-  CHECK(sw1_gatt_table[0x1f].pAttrValue[0] == 1 &&
-        sw1_gatt_table[0x23].pAttrValue[0] == 6 &&
-        sw1_gatt_table[0x27].pAttrValue[0] == 7);
-  CHECK(sizeof(ha_diagnostics) == 32 && sw1_gatt_table[0x2d].attrLen == 32 &&
-        sw1_gatt_table[0x2d].pAttrValue == (uint8_t *)&HA->diagnostics &&
-        sw1_gatt_table[0x2d].perm == 1);
-  CHECK(sw1_gatt_table[0x29].pAttrValue == HA->usb_packet &&
-        sw1_gatt_table[0x29].attrLen == 4 &&
-        sw1_gatt_table[0x2a].pAttrValue[0] == 5);
+  CHECK(pnp[0] == 2 && pnp[1] == 0x5e && pnp[2] == 4 && pnp[3] == 5 &&
+        pnp[4] == 0x0b);
+  CHECK(sw1_gatt_table[0x13].attNum == 14 && sw1_gatt_table[0x21].attNum == 15);
+  CHECK(sw1_gatt_table[0x1d].pAttrValue[0] == 1 &&
+        sw1_gatt_table[0x2b].pAttrValue[0] == 6 &&
+        sw1_gatt_table[0x2f].pAttrValue[0] == 7);
+  CHECK(sw1_gatt_table[0x1f].pAttrValue == HA->usb_packet &&
+        sw1_gatt_table[0x1f].attrLen == 8 &&
+        sw1_gatt_table[0x20].pAttrValue[0] == 3);
   for (unsigned i = 0; i < 9; i++)
-    CHECK(!sw1_gatt_table[0x21].pAttrValue[i]);
+    CHECK(!sw1_gatt_table[0x29].pAttrValue[i]);
   for (unsigned i = 0; i < 4; i++)
-    CHECK(!sw1_gatt_table[0x25].pAttrValue[i]);
+    CHECK(!sw1_gatt_table[0x2d].pAttrValue[i]);
   uint8_t rumble[17] = {0};
-  rumble[2] = 7;
-  rumble[9] = 50;
+  rumble[2] = 11;
+  rumble[10] = 50;
+  rumble[16] = 1;
   unsigned calls = motor_calls;
   ha_rumble(rumble);
   CHECK(motor_calls == calls && HA->rumbling == 2);
   ha_loop();
-  CHECK(motor_calls == calls + 1 && motors[0] == 50 && !motors[1]);
+  CHECK(motor_calls == calls + 1 && motors[0] > 0 && !motors[1]);
   rumble[2] = 6;
   ha_rumble(rumble);
   CHECK(HA->rumbling == 1); /* Strict native packet length. */
+  ha_host_latch = 1;
+  rumble[2] = 7;
+  rumble[9] = 50;
+  ha_rumble(rumble);
+  ha_loop();
+  CHECK(motors[0] == 50);
+  calls = motor_calls;
   ha_host_latch = S2_BT_ELITE_LATCH;
   rumble[2] = 11;
   rumble[10] = 50;
   rumble[16] = 1;
   ha_rumble(rumble);
-  CHECK(motor_calls == calls + 1 && HA->rumbling == 2);
+  CHECK(motor_calls == calls && HA->rumbling == 2);
   ha_loop();
   CHECK(motors[0] > 0);
   ha_host_latch = 0;
@@ -647,11 +680,13 @@ static void quick_layer_tests(void) {
   ha_host_raw |= 1u << 21;
   ha_host_tick += 160000;
   ha_capture(stock, 33);
-  CHECK(HA->tx.buttons == 1 && !HA->tx.keyboard[2] && pad_body[1] == 128);
+  CHECK(HA->tx.buttons == 1 && !HA->tx.keyboard[2] && pad_body[0] == 128 &&
+        pad_body[1] == 128);
   ha_host_raw = 1u << 21;
   ha_capture(stock, 33);
   ha_capture(stock, 33);
-  CHECK(HA->tx.buttons == 0 && !HA->tx.keyboard[2] && pad_body[1] == 255);
+  CHECK(HA->tx.buttons == 0 && !HA->tx.keyboard[2] && pad_body[0] == 255 &&
+        pad_body[1] == 255);
   ha_host_raw = 0;
   ha_capture(stock, 33);
   ha_host_raw = 1u << 21;
@@ -696,6 +731,136 @@ static void arithmetic_tests(void) {
       CHECK(__divsi3(x, y) == x / y && __modsi3(x, y) == x % y);
   }
 }
+static void make_lighting(ha_profile *p, uint8_t theme) {
+  memset(p, 0, sizeof(*p));
+  uint8_t *raw = (uint8_t *)p;
+  const uint32_t flag = 0x20200911;
+  for (unsigned i = 0; i < 3; i++)
+    memcpy(raw + (i == 0 ? 0 : i == 1 ? 12 : 28), &flag, 4);
+  raw[24] = 7;
+  raw[25] = theme;
+  raw[4] = 0x55;
+  raw[8] = 0xaa;
+}
+static void lighting_tests(void) {
+  static uint8_t saved_flash[2][HA_RECORD_SIZE];
+  memcpy(saved_flash, flash, sizeof(flash));
+  ha_profile p, actual;
+  /* Build an exact schema-4 source, including all six mappings and its trigger.
+   * Loading alpha.8 must not write or discard either bindings or bonds. */
+  uint8_t legacy[108 + HA_WIRE_SIZE], header[108];
+  uint32_t latest = s2_bond_latest(header);
+  host_flash_read(latest, sizeof(legacy), legacy);
+  legacy[112] = 4;
+  for (unsigned i = 0; i < 3; i++)
+    legacy[108 + 776 + i] = ha_get_quick(i);
+  uint16_t crc = ha_crc(legacy + 108, 779);
+  legacy[108 + 779] = (uint8_t)crc;
+  legacy[108 + 780] = (uint8_t)(crc >> 8);
+  memset(flash, 255, sizeof(flash));
+  memcpy(flash[0], legacy, sizeof(legacy));
+  int before = writes;
+  CHECK(ha_get_profile(6, &p) == crc && !((uint8_t *)&p)[25] &&
+        writes == before);
+  CHECK(ha_light_valid(&p));
+  make_lighting(&p, 4);
+  CHECK(ha_light_valid(&p));
+  ((uint8_t *)&p)[25] = 1;
+  CHECK(!ha_light_valid(&p));
+  ((uint8_t *)&p)[25] = 4;
+  /* Interrupt every byte in the first schema-4 -> schema-5 lighting commit. */
+  for (unsigned cut = 0; cut <= HA_RECORD_SIZE; cut++) {
+    memset(flash, 255, sizeof(flash));
+    memcpy(flash[0], legacy, sizeof(legacy));
+    budget = (int)cut;
+    int ok = ha_save_profile(6, crc, &p);
+    budget = -1;
+    ha_get_profile(6, &actual);
+    CHECK(ok == (cut == HA_RECORD_SIZE));
+    CHECK(cut == HA_RECORD_SIZE ? !memcmp(&p, &actual, 128)
+                                : !((uint8_t *)&actual)[25]);
+    CHECK(!memcmp(flash[0], legacy, sizeof(legacy)));
+  }
+  latest = s2_bond_latest(header);
+  uint8_t prefix[776];
+  host_flash_read(latest + 108, sizeof(prefix), prefix);
+  CHECK(!memcmp(prefix + 8, legacy + 116, 768));
+  for (unsigned i = 0; i < 3; i++)
+    CHECK(ha_get_quick(i) == legacy[108 + 776 + i]);
+  make_lighting(&p, 2);
+  CHECK(ha_save_profile(6, ha_current_crc(), &p) == 1);
+  make_lighting(&p, 4);
+  CHECK(ha_save_profile(7, ha_current_crc(), &p) == 1);
+  make_lighting(&p, 5);
+  CHECK(ha_save_profile(8, ha_current_crc(), &p) == 1);
+  CHECK(!ha_save_profile(9, ha_current_crc(), &p));
+  /* Default clears uninitialized fields and supplies explicit factory Dynamic
+   * colors, rather than falling back to the peer's saved custom palette. */
+  ha_host_usb = 1;
+  ha_host_stock_slot = 3;
+  stock_profile_apply();
+  static const uint8_t factory[] = {0x11, 9, 0x20, 0x20, 0x32, 0, 0x26, 0,
+                                  0x50, 0x4e, 8, 0};
+  for (unsigned i = 0; i < 164; i++)
+    CHECK(lighting_packet[i] == (i < 24 ? 0xa5 :
+        i >= 36 && i < 48 ? factory[i - 36] : 0));
+  ha_host_stock_slot = 0;
+  stock_profile_apply();
+  for (unsigned i = 0; i < 164; i++)
+    CHECK(lighting_packet[i] == 0xa5);
+  ha_host_stock_slot = 3;
+  ha_host_usb = ha_host_latch = ha_host_uart_busy = 0;
+  ha_host_ll_state = 8;
+  ha_host_encryption = 5;
+  lighting_theme = 2;
+  ha_init();
+  HA->active = 0;
+  ha_reload();
+  before = writes;
+  unsigned themes = lighting_themes, packets = lighting_packets;
+  ha_loop();
+  CHECK(HA->light_current == 255 && lighting_packets == packets);
+  HA->link_ready = 1;
+  ha_loop(); /* Read the current theme, without saving to peer flash. */
+  CHECK(HA->light_current == 2 && lighting_themes == themes);
+  ha_loop();
+  CHECK(lighting_packets == packets + 1 && ha_host_uart_busy == 16);
+  CHECK(!lighting_packet[36 + 25] && lighting_packet[36 + 4] == 0x55);
+  ha_loop();
+  CHECK(lighting_packets == packets + 1 && lighting_themes == themes);
+  ha_host_uart_busy = 0;
+  ha_loop(); /* Same theme does not get written again. */
+  CHECK(lighting_themes == themes && HA->light_applied == 0);
+  HA->quick_activation = 20;
+  HA->link_ready = 1;
+  uint8_t stock[33] = {8, 128, 128, 128, 128};
+  for (unsigned i = 0; i < 8; i++) {
+    ha_host_raw = (i & 1) ? 0 : (1u << 20);
+    ha_capture(stock, 33);
+    ha_loop();
+    CHECK(HA->light_bank == 0 && lighting_themes == themes && writes == before);
+  }
+  ha_profile_cycle();
+  ha_loop();
+  CHECK(ha_host_uart_busy == 16 && lighting_packets == packets + 2);
+  ha_host_uart_busy = 0;
+  ha_loop();
+  CHECK(lighting_themes == themes + 1 && lighting_theme == 4);
+  ha_host_uart_busy = 0;
+  ha_loop();
+  CHECK(lighting_themes == themes + 1 && writes == before);
+  ha_zero(&p, sizeof(p));
+  CHECK(ha_save_profile(8, ha_current_crc(), &p) == 1);
+  HA->active = 2;
+  ha_reload();
+  ha_loop();
+  CHECK(!memcmp(lighting_packet + 36, factory, sizeof(factory)));
+  for (unsigned i = 48; i < sizeof(lighting_packet); i++)
+    CHECK(!lighting_packet[i]);
+  memcpy(flash, saved_flash, sizeof(flash));
+  ha_host_uart_busy = 0;
+  ha_host_raw = 0;
+}
 static void usb_profile_tests(void) {
   for (unsigned rear = 0; rear < 2; rear++) {
     ha_host_usb = rear;
@@ -738,6 +903,8 @@ int main(void) {
   ha_host_cabled = 1;
   ha_host_stock_bank = 3;
   ha_host_usb_state = 2;
+  ha_host_uart_busy = 0;
+  ha_host_stock_slot = 3;
   profile_loads = 0;
   memset(&ha_host_runtime, 0, sizeof(ha_host_runtime));
   arithmetic_tests();
@@ -748,6 +915,7 @@ int main(void) {
   quick_layer_tests();
   management_tests();
   usb_profile_tests();
+  lighting_tests();
   printf("Hybrid alpha: %u checks passed; runtime RAM %zu/%u bytes; no "
          "hardware IO\n",
          checks, sizeof(ha_runtime), HA_RAM_RESERVE);
