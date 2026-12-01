@@ -1,5 +1,13 @@
 # Test plan and validation record
 
+## Community Windows baseline accepted — 2026-12-02
+
+The owner’s two new reports separate the supported community Xbox Series personality from native DInput. Series has a connected XInput slot 0 and 50 recorded state changes; trigger ranges reach 0–255 and sticks move and return near center. The owner confirms correct input, reconnect after a power cycle without re-pairing, and vibration. Native `2dc8:6012` exposes 34-byte input / 5-byte output with no XInput, as expected; the owner describes a single D-pad channel, consistent with a POV hat if its direction values differ. The collector does not capture native input, so D-pad values and native reconnect/rumble are not established by these files.
+
+The installed comparison is unmodified community revision `80fa983b7acfe44ee83dfb2a1b2adf657053edf9`, Switch 2 build / Xbox `series`, image `ac513105e8a1fb4ece8ffc807674572cbfda757a0ca07d1c7ef41dcd838c71f5`. Repeated-read full backup and configuration exports preceded the authorized installation. All 12 programmed sectors and final full-chip readback passed, with every byte outside the application unchanged. Normal USB configuration reads passed afterwards. Private captures, mappings, flash dumps and pairing data remain outside Git.
+
+The standalone Windows collector now includes Series/modern Xbox IDs in its inventory and produces unique labeled/timestamped default filenames. Its parser, C# compilation and pure managed identity filtering are checked on Linux, without invoking Windows DLLs. The originally supplied Windows captures validate the earlier collector’s Windows calls; the updated enumeration branch itself still needs Windows execution. This change does not update Studio or qualify Hybrid beta.3 for Windows. [Detailed evidence and remaining work](windows-bluetooth.md).
+
 ## Online metadata and Windows investigation — 2026-12-02
 
 The supplied private Windows diagnostic JSON was parsed with its UTF-8 BOM handled. It shows Windows 11 build 26300 / Realtek Bluetooth 5, generic HID with 39-byte input and 9-byte output, all four XInput slots returning 1167, and no collector errors. The owner independently confirms bad input in `joy.cpl` as well as the browser and no reports after reconnect. The private JSON is not published. This report does not capture raw HID or Bluetooth subscription traffic.

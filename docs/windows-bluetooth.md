@@ -35,13 +35,13 @@ For a small diagnostic report, download [windows-controller-check.ps1](../script
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows-controller-check.ps1
 ```
 
-The execution-policy option applies to this process only. The script reads controller HID capabilities, relevant driver names, Windows/Bluetooth-adapter details and fifteen seconds of **XInput gamepad state changes**. It saves `Ultimate2Studio-Windows-diagnostics.json` in the current folder. It does not record keyboard/mouse events, device addresses, instance paths or keys; it does not change pairing, drivers, firmware or controller settings and sends no rumble/output commands. No administrator access or Studio installation is required.
+The execution-policy option applies to this process only. The script reads controller HID capabilities, relevant driver names, Windows/Bluetooth-adapter details and fifteen seconds of **XInput gamepad state changes**. It saves a uniquely timestamped `Ultimate2Studio-Windows-<label>-<UTC>.json` in the current folder, so repeated runs retain earlier captures. Use `-CaptureLabel series-first` or `-CaptureLabel series-reconnect` to identify stages, or keep using an explicit `-OutputPath`. It does not record keyboard/mouse events, device addresses, instance paths or keys; it does not change pairing, drivers, firmware or controller settings and sends no rumble/output commands. No administrator access or Studio installation is required.
 
 A connected XInput slot has error **0**; **1167** means no XInput device in that slot. If all four slots remain 1167 while the generic HID gamepad exists, Windows has not exposed that device through this XInput API. This alone does not identify the firmware fix. The expected current HID input lengths, including report IDs, are gamepad **39**, keyboard **10** and mouse **5** bytes; caps may be unavailable for a driver-exclusive collection.
 
 If needed, repeat with `-OutputPath .\hybrid-after-reconnect.json` after powering off/on. Compare with a separately paired **Home + X** startup: fully power off first, hold X while pressing Home, then pair that personality. Do not erase unrelated controller slots or other devices. Home + X uses upstream's retained Elite-format personality; it is a comparison, not a promised Windows fix.
 
-The script’s PowerShell syntax and C# interop definitions have been compiled on Linux. Actual Windows DLL calls and report collection still require Windows testing.
+The script’s PowerShell syntax and C# interop definitions have been compiled on Linux. The original collector has now executed successfully on the owner’s Windows 11 PC. Newer ID-filter changes are syntax/interop-compiled and their managed identity classification is tested on Linux; their Windows enumeration behavior remains to be checked.
 
 ## Source audit so far
 
@@ -68,3 +68,27 @@ The reconnect issue remains separate: Hybrid clears its CCCDs and has no durable
 ### Size measurement before a Windows candidate
 
 The [isolated size probe](../controller/hybrid/windows/README.md) copies the maintained sources to a private temporary directory and substitutes the pinned upstream modern descriptor, matching identity and 19-byte Hybrid body. It retains the existing Home+B/Home+X paths. Two local runs measured **12,436 main-cave bytes against a 12,224-byte limit**, an overflow of **212 bytes**, before adding the subscription repair. The target guard rejected it; no installable patch was retained. This is a measured straightforward-port cost, not a conclusion that the hardware cannot support Windows Hybrid. Optimization and complete firmware validation are required before offering a candidate.
+
+
+## Community baseline accepted on Windows 11 — 2026-12-02
+
+For this comparison the controller was installed with the unmodified upstream **Switch 2 build**, revision `80fa983b7acfe44ee83dfb2a1b2adf657053edf9`, Xbox choice **series** (`045e:0b13`), application SHA-256 `ac513105e8a1fb4ece8ffc807674572cbfda757a0ca07d1c7ef41dcd838c71f5`. Studio 0.4.4 intentionally blocks this newer patch layout, so the comparison used the pinned upstream flasher with Studio’s existing Linux hidraw transport adapter and all upstream checks intact; no recovery/force override was used. This does not expand Studio’s installer allowlist. Before installation, three Normal/Quick mapping pairs, hold buttons, three RGB records, startup profile and full onboard configuration/shared tuning were exported privately and checked. A complete 512 KiB flash backup was read twice and verified on disk. The upstream dry run and 12 sector readbacks passed; a final full-chip comparison showed every byte outside the application unchanged. A subsequent normal USB check detected `2dc8:310b` and read the 1,592-byte configuration. Its original BT-switch Android bank (mode 1) is expected in this unmodified community build. Original Hybrid exports, full flash and rollback patch remain private; no backups or diagnostic attachments are published.
+
+The owner then supplied two diagnostic reports from Windows 11 Home build 26300 / Realtek Bluetooth 5:
+
+| Capture | Evidence |
+| --- | --- |
+| File (2), community Xbox Series | XInput slot **0** is connected (error **0**) throughout 50 recorded state changes. Both triggers span 0–255; both sticks change across their signed ranges and return near neutral. The owner reports correct browser-tester input and confirms successful power-off/on reconnect without re-pairing **and vibration**. |
+| File (3), community native DInput | Native `2dc8:6012` HID gamepad, **34-byte input / 5-byte output**, no collector errors and no connected XInput slot, as expected. The owner reports most controls working, with D-pad directions shown on one channel. This file contains no native HID input samples. Native reconnect/rumble acceptance is not inferred from the Xbox-mode confirmation. |
+
+The original collector filters HID/PnP identities for `045e:0b05` and 8BitDo only. It therefore omits the newer Series identity from its HID-node/driver inventory in file (2); the empty HID list does **not** establish a missing interface or driver. The XInput state capture is independent of this filter and is valid. The updated standalone collector covers `0b05`, `0b13` and `0b22` and uses timestamped, labeled output by default. This does not require a Studio update.
+
+A single D-pad channel is a normal **POV/hat** representation if each direction produces its own value and release returns to neutral. [Microsoft’s DirectInput description](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee416627(v=vs.85)) represents a hat by one angular value, not four mandatory button fields. If every direction produces the identical value, that would need investigation. These reports do not distinguish those cases; no D-pad firmware fix is claimed.
+
+The owner also reports the same three lighting profiles cycling across USB, receiver and both Bluetooth personalities in this community build, matching their regular USB/receiver colors. This establishes the reported **lighting/profile selection**, not full button-mapping, analog-tuning or gyro parity. They report that regular Native/Elite Bluetooth in the older Studio Hybrid build lacks this behavior. That difference is a separate follow-up, with exact cause not yet established.
+
+### What this closes, and what remains
+
+The tested controller, Windows laptop and Bluetooth adapter can provide native XInput, input, rumble and reconnect using the newer community Series personality. There is no evidence here of a fundamental hardware barrier to Windows Bluetooth XInput. This does **not** qualify the older Hybrid beta.3, a two-service Hybrid port, or the separate Elite-modern personality on this laptop. The Hybrid Windows warning remains in place.
+
+The next isolated Hybrid experiment should begin with the exact working **Series** identity/descriptor/packet layout, add keyboard/mouse through the separate HID service, and initially omit other Bluetooth personalities as authorized for the test build. Independent paddle forwarding is not part of the Series gamepad report; keyboard/mouse mappings for the physical extras are a separate feature that can be retained. Reconnect must restore the actual per-bond notification subscriptions after encryption. The working community baseline should remain available for comparison; original Hybrid maps are backed up. No further firmware installation or settings change occurred while reviewing these two reports.

@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [ValidateRange(0, 60)][int]$Seconds = 15,
-    [string]$OutputPath = (Join-Path (Get-Location) 'Ultimate2Studio-Windows-diagnostics.json')
+    [string]$OutputPath = '',
+    [ValidatePattern('^[A-Za-z0-9_-]{1,40}$')][string]$CaptureLabel = 'capture'
 )
 $ErrorActionPreference = 'Stop'
 if ([Environment]::OSVersion.Platform -ne 'Win32NT') {
@@ -13,6 +14,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 public static class StudioWindowsReadOnly {
+    public static bool IsTargetController(int vid, int pid) {
+        return vid==0x2dc8 || (vid==0x045e && (pid==0x0b05 || pid==0x0b13 || pid==0x0b22));
+    }
     [StructLayout(LayoutKind.Sequential)]
     struct Device { public IntPtr handle; public uint type; }
     [StructLayout(LayoutKind.Sequential)]
@@ -45,7 +49,7 @@ public static class StudioWindowsReadOnly {
                 Marshal.WriteInt32(info,32); uint n=32;
                 if(Info(nodes[i].handle,0x2000000b,info,ref n)==uint.MaxValue)continue;
                 int vid=Marshal.ReadInt32(info,8),pid=Marshal.ReadInt32(info,12);
-                if(vid!=0x2dc8 && !(vid==0x045e && pid==0x0b05))continue;
+                if(!IsTargetController(vid,pid))continue;
                 var row=new Dictionary<string,object>();
                 row["node"]=result.Count+1;
                 row["vid"]=vid.ToString("x4");row["pid"]=pid.ToString("x4");
@@ -90,8 +94,13 @@ public static class StudioWindowsReadOnly {
     }
 }
 '@
+if ([string]::IsNullOrWhiteSpace($OutputPath)) {
+    $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
+    $OutputPath = Join-Path (Get-Location) "Ultimate2Studio-Windows-$CaptureLabel-$stamp.json"
+}
 $report = [ordered]@{
     schema = 1
+    capture_label = $CaptureLabel
     collected_utc = [DateTime]::UtcNow.ToString('o')
     scope = 'Read-only PnP/HID capabilities and XInput states. No keyboard/mouse capture; no controller output, firmware, pairing or driver changes. No device addresses or instance paths are saved.'
     os = $null
@@ -107,7 +116,7 @@ try {
         $_.PNPClass -eq 'Bluetooth' -and $_.PNPDeviceID -match '^(USB|PCI)\\'
     } | Select-Object Name,Manufacturer,Service,Status)
     $report.controller_drivers = @(Get-CimInstance Win32_PnPSignedDriver | Where-Object {
-        $_.DeviceID -match '(?i)(045e.*0b05|2dc8)'
+        $_.DeviceID -match '(?i)(045e.*(?:0b05|0b13|0b22)|2dc8)'
     } | Select-Object DeviceName,DriverProviderName,DriverVersion,InfName)
 } catch { $report.errors += 'PnP inventory: ' + $_.Exception.Message }
 try { $report.hid_nodes = @([StudioWindowsReadOnly]::HidNodes()) }
