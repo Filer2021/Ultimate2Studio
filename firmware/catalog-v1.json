@@ -40,7 +40,17 @@
       "artifact_revision": "71189a76870bf7343e5a6c11c3f4a984701c7a30",
       "patch": "firmware/releases/0.1.0-beta.3/hybrid-0.1.0-beta.3.patch.json",
       "minimum_studio": "0.4.2",
-      "owner_tested_linux": false
+      "owner_tested_linux": true,
+      "owner_tested_windows": true,
+      "recommendation": "recommended-stable-beta",
+      "owner_acceptance": {
+        "date": "2026-12-01",
+        "platforms": [
+          "Linux",
+          "Windows"
+        ],
+        "scope": "Owner reports Hybrid beta.3 working as intended on Linux and Windows. Recommendation promotion preserves the tested firmware image; this is owner-reported hardware acceptance."
+      }
     },
     {
       "version": "0.1.0-beta.2",

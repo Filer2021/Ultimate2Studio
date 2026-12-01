@@ -29,12 +29,15 @@ class PublishedBuild:
     compatible: bool
     minimum_studio: str
     issue: str = ""
+    tested_platforms: tuple[str, ...] = ()
 
     @property
     def label(self):
         status = self.issue or (
             (
-                "Recommended beta · Linux tested"
+                "Recommended stable beta · "
+                + " + ".join(self.tested_platforms or ("Linux",))
+                + " tested"
                 if "-beta." in self.version
                 else "Owner-tested on Linux"
             )
@@ -110,6 +113,7 @@ def _catalog(raw):
                 entry.get("patch", ""),
             )
             or type(entry.get("owner_tested_linux")) is not bool
+            or type(entry.get("owner_tested_windows", False)) is not bool
         ):
             raise ValueError("Invalid Studio firmware entry.")
         for field in ("patch_sha256", "image_sha256", "source_sha256"):
@@ -192,6 +196,8 @@ def builds():
                 previous is None
                 or entry["owner_tested_linux"]
                 and not previous["owner_tested_linux"]
+                or entry.get("owner_tested_windows", False)
+                and not previous.get("owner_tested_windows", False)
             ):
                 by_hash[entry["patch_sha256"]] = entry
         entries = list(by_hash.values())
@@ -227,6 +233,14 @@ def builds():
                 not issue and _version(VERSION) >= _version(entry["minimum_studio"]),
                 entry["minimum_studio"],
                 issue,
+                tuple(
+                    name
+                    for name, field in (
+                        ("Linux", "owner_tested_linux"),
+                        ("Windows", "owner_tested_windows"),
+                    )
+                    if entry.get(field, False)
+                ),
             )
         )
     return sorted(

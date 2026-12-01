@@ -1,17 +1,21 @@
-# Hybrid 0.1.0-beta.1 — preserved modes and feature-first Studio
+# Studio Hybrid 0.1.0-beta.3 — stable beta
 
-## Beta.3 preview: vertical scroll wheel
+**Current status (2026-12-01): owner-tested on Linux and Windows.** Beta.3 is the recommended stable beta. This promotion retains the tested application SHA-256 `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`; an existing beta.3 installation needs no reflash. Studio 0.4.3 displays both tested platforms. Apple hosts remain unqualified. Historical sections below describe the evidence available for each earlier release.
 
-Requires Studio **0.4.2**. Either stick can use mode 4, vertical wheel output. In a PL-held Quick Layer, set left stick to pointer and right stick to vertical scroll. Up scrolls up, down scrolls down, and X is ignored. Rate is 1–255 wheel steps/s at full tilt (start at 10–12); deadzone remains configurable. Normal restores gamepad sticks when PL is released. Mouse buttons remain available while scrolling.
+This is a downstream modification of [ClosetPie107's MIT-licensed community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware), preserving its notices and attribution. See the [visual introduction and current installation guide](../../../README.md).
+
+## Beta.3: vertical scroll wheel
+
+Requires Studio **0.4.2 or later**. Either stick can use mode 4, vertical wheel output. In a PL-held Quick Layer, set left stick to pointer and right stick to vertical scroll. Up scrolls up, down scrolls down, and X is ignored. Rate is 1–255 wheel steps/s at full tilt (start at 10–12); deadzone remains configurable. Normal restores gamepad sticks when PL is released. Mouse buttons remain available while scrolling.
 
 The existing four-byte mouse report already declared Wheel; its last byte now carries queued vertical motion. GATT descriptors, exposed RAM addresses and identities remain byte-identical to alpha.9/beta.2. No re-pairing is required solely for beta.3. API/export format 6 advertises the new behavior, while journal layout 5 and 128-byte mappings remain unchanged. Existing configurations load without an automatic migration write. Older firmware rejects a saved wheel behavior; keep the full pre-beta.3 backup for downgrade/recovery.
 
 Runtime is 424/448 bytes, confirmed with both host and TC32 layouts. Static offset guards and independent GATT parity checks preserve host-visible fields despite the additional wheel state. Main cave use is 12,204/12,224 bytes and secondary use 768/768. A bounded profile-cycle expression avoids pulling in an unused modulo helper; compact defaults are checked against every original byte. All connection/input modes, Quick Layers, RGB and vibration paths remain.
 
-Tests exercise pointer + wheel together, Y-only behavior, deadzone, both directions, 1/128/255 steps/s, fractional accumulation, simultaneous clicks, bounded reports, failed-notify retry, new subscriptions, release and profile reset. Two independently built images match SHA-256 `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a` (build `e8115fd1de6d8b68`). Protected-region checks and byte-identical stock restoration simulation pass. The C suite passes 261,351 checks with ASan/UBSan. This is offline evidence; physical scroll/motion/rumble acceptance is pending. Beta.2 remains the recommended tested beta until beta.3 is physically accepted.
+Tests exercise pointer + wheel together, Y-only behavior, deadzone, both directions, 1/128/255 steps/s, fractional accumulation, simultaneous clicks, bounded reports, failed-notify retry, new subscriptions, release and profile reset. Two independently built images match SHA-256 `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a` (build `e8115fd1de6d8b68`). Protected-region checks and byte-identical stock restoration simulation pass. The C suite passes 261,351 checks with ASan/UBSan. These are offline checks, separate from the owner’s subsequent Linux and Windows acceptance. The catalog records that acceptance without rewriting the original build provenance.
 
 
-## Beta.2: shared hardware tuning
+## Historical beta.2: shared hardware tuning
 
 Studio **0.3.8 or later** and firmware **0.1.0-beta.2** reuse the existing USB / receiver onboard tuning for the matching Hybrid Profile 1, 2 or 3. There is no extra tuning record in the Hybrid journal. **Customize and Hybrid Settings both edit these same saved values**:
 
@@ -33,7 +37,9 @@ The final build uses **12,218 / 12,224** main-cave bytes, **768 / 768** secondar
 **Recommended beta: owner accepted on Linux on 2026-12-01.** The owner reports the tested functions working; the same compiled image is retained. Windows and Apple host qualification remains pending. Host C tests exercise profile selection, exact tuning copies, separate RGB, native mapping/macro suppression, USB restoration and no automatic tuning flash writes. The independently audited stock ABI is pinned by hashes. This does not prove every physical stick/trigger option or motor response. When checking a different controller or setup, test one conspicuous dead zone and reduced motor strength in both modes, all three matching profiles, Quick Layers, USB hot-plug, and the existing native/Elite Bluetooth modes. Keep the full pre-update backup. Do not treat the build as qualified for Windows or Apple hosts yet.
 
 
-**First beta candidate; offline validated, physical acceptance pending.** The owner requested retaining all current modes and dropping gyro routing if it requires sacrificing working features. This build keeps native Home+B, Xbox-compatible Home+X, Hybrid Home+Y, Bluetooth slots, USB/receiver modes, rumble, schema-5 Normal/Quick mappings, RGB profiles and the alpha.9 USB handoff fix. Its Bluetooth attribute values, runtime pointers and report maps are independently compared with alpha.9. No new pairing is required when upgrading from alpha.9; Bluetooth identity/map and journal schema are unchanged.
+## Historical beta.1: preserved modes and cleanup
+
+**First beta candidate; offline validated, physical acceptance pending at that release.** The owner requested retaining all current modes and dropping gyro routing if it requires sacrificing working features. This build keeps native Home+B, Xbox-compatible Home+X, Hybrid Home+Y, Bluetooth slots, USB/receiver modes, rumble, schema-5 Normal/Quick mappings, RGB profiles and the alpha.9 USB handoff fix. Its Bluetooth attribute values, runtime pointers and report maps are independently compared with alpha.9. No new pairing is required when upgrading from alpha.9; Bluetooth identity/map and journal schema are unchanged.
 
 Safe cleanup shares Studio's existing CCITT CRC implementation with the journal and reuses identical name/zero bytes in the GATT data. This saves **80 bytes**, reducing the main cave to **12,130 / 12,224 bytes**, with **764 / 768** in the secondary cave and **412 / 448** runtime RAM. Bootloader, LED-peer firmware, calibration and native profile sectors remain protected. No flash area or mode was sacrificed. The beta identity uses the high bit of the existing development byte (129 = beta.1); Studio **0.3.7** recognizes it while retaining alpha compatibility.
 
@@ -45,7 +51,7 @@ The tabs do not imply full stock-settings parity. **Independent Hybrid analog st
 
 The isolated [motion prototype](../motion/README.md) implements relative gyro mouse and gyro-to-either-stick math, with clean hold/release/reconnect barriers. It is **not linked into this firmware** and produces no flashable artifact. The core alone measures **366 TC32 bytes** without configuration storage/integration, against **94 main-cave bytes free** after cleanup. The owner chose to keep all modes rather than fit gyro by removing features. Gyro is excluded from beta.1; no claim is made that the controller hardware cannot support it. Bench calibration, physical axes and end-to-end firmware integration remain unqualified.
 
-## Install and qualify
+## Historical beta.1 install and qualification procedure
 
 1. Save/export drafts and reopen Studio to load **0.3.7**. In Firmware use **Reload local builds** and select **0.1.0-beta.1**. The binary changes are cleanup/versioning; updating Studio alone provides the new editor layout.
 2. Follow the normal wired-bootloader backup/validation and separate install confirmation. The agent does not flash automatically. Keep a complete backup and exported Hybrid settings.

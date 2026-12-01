@@ -76,13 +76,13 @@ def draw(layout, edition, connection):
             box = card(layout, "Hybrid compatibility")
             box.addWidget(
                 label(
-                    "Current Hybrid beta uses an Xbox Elite-compatible gamepad service and a separate keyboard/mouse service, as introduced in alpha.8. Native alpha.6/.7 remain earlier builds. The owner reports working input, battery, extra buttons and rumble on their setup. Browser mapping or vibration can differ from Steam and Studio. Windows and Apple qualification remain separate."
+                    "Current Hybrid beta uses an Xbox Elite-compatible gamepad service and a separate keyboard/mouse service, as introduced in alpha.8. Native alpha.6/.7 remain earlier builds. Hybrid beta.3 is owner-tested on Linux and Windows. Browser mapping or vibration can differ from Steam and Studio. Apple host qualification remains pending."
                 )
             )
             box = card(layout, "Edit Hybrid mappings")
             box.addWidget(
                 label(
-                    "Connect by normal USB and load Hybrid Settings. Choose a profile at the top, then Lighting, Buttons & keys, Sticks, Mouse, Triggers or Profiles. For mappings, use the second row to choose Normal or While holding. Enable Quick Layer and choose its hold button there; unchanged controls inherit Normal. Mouse speed reaches 5,100 counts/s. Lighting is shared by both layers. Reload, Import and Export are at the top; Save is at the bottom. Reconnect and review keeps a draft if the saved baseline still matches. Gyro routing and separate Hybrid analog/motor adjustments are not implemented. Pairing refresh is needed when moving from the native alpha.6/.7 report map to alpha.8 or later; alpha.9 to beta.1 keeps the same Bluetooth map and identities. Hardware power, pairing and startup shortcuts remain available."
+                    "Connect by normal USB and load Hybrid Settings. Choose a profile at the top, then Lighting, Buttons & keys, Sticks / triggers, Mouse, Motion / vibration or Profiles. For mappings, use the second row to choose Normal or While holding. Enable Quick Layer and choose its hold button there; unchanged controls inherit Normal. Mouse speed reaches 5,100 counts/s. Lighting is shared by both layers. Reload, Import and Export are at the top; Save is at the bottom. Reconnect and review keeps a draft if the saved baseline still matches. Stick / trigger ranges and motor settings reuse the matching onboard profile; edits in Customize and Hybrid Settings affect both. Normal and Quick Layer share this tuning and RGB. Beta.3 adds Y-only stick scrolling: for example, hold PL to use the left stick as a pointer and right stick as the wheel. Gyro routing is not included. Pairing refresh is needed when moving from the native alpha.6/.7 report map to alpha.8 or later; alpha.9 to beta.1 keeps the same Bluetooth map and identities. Hardware power, pairing and startup shortcuts remain available."
                 )
             )
             return

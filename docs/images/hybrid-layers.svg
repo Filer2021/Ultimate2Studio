@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="545" viewBox="0 0 1200 545" role="img" aria-labelledby="title description">
+<title id="title">Three Hybrid profiles, each with Normal and a held Quick Layer</title><desc id="description">The physical profile button cycles profiles 1, 2 and 3. Each profile has a Normal mapping and one Quick Layer activated by holding a chosen button. Releasing the button returns to Normal. RGB and hardware tuning are shared within a profile.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#58dac1"/></marker></defs>
+<style>text{font-family:Inter,Segoe UI,DejaVu Sans,sans-serif;fill:#e8f5f3}.muted{fill:#a9c6ce}.accent{fill:#66e1c9}.title{font-size:31px;font-weight:700}.heading{font-size:23px;font-weight:650}.body{font-size:18px}.small{font-size:15px}</style>
+<rect width="1200" height="545" rx="22" fill="#10232e"/>
+<text x="36" y="48" class="title">Three profiles. A held Quick Layer in each.</text>
+<text x="36" y="81" class="body muted">Tap the physical profile button:  1 → 2 → 3 → 1</text>
+<rect x="36" y="112" width="360" height="360" rx="14" fill="#142d39" stroke="#58dac1"/>
+<text x="58" y="147" class="heading">PROFILE 1</text>
+<rect x="54" y="164" width="324" height="94" rx="10" fill="#203e4b" stroke="#3a5b69"/>
+<text x="70" y="196" class="heading">NORMAL</text>
+<text x="70" y="225" class="small muted">Gamepad + your chosen mappings</text>
+<path d="M140 267 V307" fill="none" stroke="#58dac1" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M290 307 V267" fill="none" stroke="#58dac1" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="151" y="289" class="small accent">Hold PL</text>
+<text x="299" y="292" class="small muted">Release</text>
+<rect x="54" y="317" width="324" height="134" rx="10" fill="#173e48" stroke="#3b7d82"/>
+<text x="70" y="350" class="heading">QUICK LAYER</text>
+<text x="70" y="379" class="body">Left stick → pointer</text>
+<text x="70" y="405" class="body">Right stick Y → scroll wheel</text>
+<text x="70" y="431" class="small accent">L4 / R4 → left / right click</text>
+<rect x="420" y="112" width="360" height="360" rx="14" fill="#142d39" stroke="#bc9ef4"/>
+<text x="442" y="147" class="heading">PROFILE 2</text>
+<rect x="438" y="164" width="324" height="94" rx="10" fill="#203e4b" stroke="#3a5b69"/>
+<text x="454" y="196" class="heading">NORMAL</text>
+<text x="454" y="225" class="small muted">Gamepad + your chosen mappings</text>
+<path d="M524 267 V307" fill="none" stroke="#58dac1" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M674 307 V267" fill="none" stroke="#58dac1" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="535" y="289" class="small accent">Hold PR</text>
+<text x="683" y="292" class="small muted">Release</text>
+<rect x="438" y="317" width="324" height="134" rx="10" fill="#173e48" stroke="#3b7d82"/>
+<text x="454" y="350" class="heading">QUICK LAYER</text>
+<text x="454" y="380" class="body">Your alternate mappings</text>
+<text x="454" y="409" class="small muted">Example hold button: PR</text>
+<text x="454" y="434" class="small accent">Choose the hold button per profile.</text>
+<rect x="804" y="112" width="360" height="360" rx="14" fill="#142d39" stroke="#f2ba77"/>
+<text x="826" y="147" class="heading">PROFILE 3</text>
+<rect x="822" y="164" width="324" height="94" rx="10" fill="#203e4b" stroke="#3a5b69"/>
+<text x="838" y="196" class="heading">NORMAL</text>
+<text x="838" y="225" class="small muted">Gamepad + your chosen mappings</text>
+<path d="M908 267 V307" fill="none" stroke="#58dac1" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M1058 307 V267" fill="none" stroke="#58dac1" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="919" y="289" class="small accent">Hold L4</text>
+<text x="1067" y="292" class="small muted">Release</text>
+<rect x="822" y="317" width="324" height="134" rx="10" fill="#173e48" stroke="#3b7d82"/>
+<text x="838" y="350" class="heading">QUICK LAYER</text>
+<text x="838" y="380" class="body">Your alternate mappings</text>
+<text x="838" y="409" class="small muted">Example hold button: L4</text>
+<text x="838" y="434" class="small accent">Choose the hold button per profile.</text>
+<text x="36" y="510" class="body muted">Each profile keeps its own RGB. Normal and Quick Layer share that profile’s RGB and hardware tuning.</text>
+</svg>

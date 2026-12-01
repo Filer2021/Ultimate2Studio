@@ -1,6 +1,14 @@
 # Test plan and validation record
 
-## Studio 0.4.2 / Hybrid beta.3 preview
+## Studio 0.4.3 / Hybrid beta.3 stable-beta promotion
+
+On **2026-12-01**, the owner reported that their testing on **Linux and Windows** showed everything working as intended. Beta.3 is therefore promoted to the recommended stable beta. This is owner-reported physical acceptance, separate from the automated checks below; no exhaustive per-host/game or Apple qualification is implied. The compiled image, patch and source hashes are unchanged. Application SHA-256 remains `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`. Original offline provenance is retained; the catalog records acceptance separately.
+
+The complete application suite passes **208 tests**. Catalog/hash/layout validation passes for every published patch; README local links and SVG XML are checked. Firmware artifacts match the previous release byte for byte. The existing C core checks exercised by the application tests still pass **261,351 checks** with runtime RAM at 424/448 bytes.
+
+Studio 0.4.3 shows both tested platforms and retains this promotion when a cached catalog has older testing metadata. Documentation screenshots render the actual application with isolated demonstration data and hardware/network polling disabled. Diagrams are original SVGs. Their settings are illustrations, not reads from a private controller. No firmware, saved profile or Bluetooth pairing was changed while producing this release.
+
+## Historical Studio 0.4.2 / Hybrid beta.3 preview
 
 **207 application tests** pass. New checks cover a tested Hybrid default selection that does not prefer a newer untested preview, retained stock selection, stale cached metadata, independent pointer/scroll speed units, Quick Layer round-tripping, old-firmware gating, and saving/exporting/importing wheel mappings through the real C protocol. The startup regression is covered by opening every page from a complete release bundle without Git history or hardware access.
 

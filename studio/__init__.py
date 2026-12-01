@@ -12,4 +12,4 @@ for source in (FIRMWARE / "tools", BACKEND / "src"):
             "Initialize the source dependencies with git submodule update --init"
         )
     sys.path.insert(0, str(source))
-VERSION = "0.4.2"
+VERSION = "0.4.3"

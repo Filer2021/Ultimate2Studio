@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Generate original SVG illustrations for the README; no external images."""
+from html import escape
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'docs/images';OUT.mkdir(exist_ok=True)
+
+def start(height,title,description):
+    return [f'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="{height}" viewBox="0 0 1200 {height}" role="img" aria-labelledby="title description">',
+      f'<title id="title">{escape(title)}</title><desc id="description">{escape(description)}</desc>',
+      '<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#58dac1"/></marker></defs>',
+      '<style>text{font-family:Inter,Segoe UI,DejaVu Sans,sans-serif;fill:#e8f5f3}.muted{fill:#a9c6ce}.accent{fill:#66e1c9}.title{font-size:31px;font-weight:700}.heading{font-size:23px;font-weight:650}.body{font-size:18px}.small{font-size:15px}</style>',
+      f'<rect width="1200" height="{height}" rx="22" fill="#10232e"/>']
+
+def text(s,x,y,value,kind='body',anchor=None):
+    s.append(f'<text x="{x}" y="{y}" class="{kind}"'+(f' text-anchor="{anchor}"' if anchor else '')+f'>{escape(value)}</text>')
+
+def rect(s,x,y,w,h,fill='#193541',stroke='#355564',radius=14):
+    s.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{fill}" stroke="{stroke}"/>')
+
+def arrow(s,path):
+    s.append(f'<path d="{path}" fill="none" stroke="#58dac1" stroke-width="3" marker-end="url(#arrow)"/>')
+
+s=start(420,'Studio Hybrid: one Bluetooth connection, three kinds of input','An Ultimate 2 Wireless controller running Studio Hybrid provides an Xbox Elite-compatible gamepad, keyboard keys and mouse pointer, click and wheel input over Bluetooth.')
+text(s,36,49,'One controller. Three kinds of input.','title')
+text(s,36,81,'Studio Hybrid over Bluetooth · Start with Home + Y','body muted')
+s.append('<path d="M103 161 Q120 137 158 144 L324 144 Q358 140 379 167 L408 275 Q416 320 386 324 Q367 326 339 280 L140 280 Q111 327 91 324 Q64 319 72 279Z" fill="#294956" stroke="#88aab7" stroke-width="2"/>')
+for x,y,c in [(150,196,'#58dac1'),(281,250,'#d879cf')]:
+    s.append(f'<circle cx="{x}" cy="{y}" r="30" fill="#132c38" stroke="{c}" stroke-width="4"/><circle cx="{x}" cy="{y}" r="15" fill="#365c69"/>')
+s.append('<path d="M176 236h15v-15h15v15h15v15h-15v15h-15v-15h-15z" fill="#86a4af"/>')
+for x,y,t in [(335,178,'Y'),(355,198,'B'),(335,218,'A'),(315,198,'X')]:
+    s.append(f'<circle cx="{x}" cy="{y}" r="12" fill="#132c38" stroke="#6c919f"/>')
+    text(s,x,y+5,t,'small','middle')
+s.append('<circle cx="242" cy="185" r="10" fill="#58dac1"/><rect x="232" y="207" width="20" height="8" rx="3" fill="#8baab6"/>')
+text(s,240,359,'Ultimate 2 Wireless','heading','middle')
+text(s,240,385,'Your saved mappings run on the controller','small muted','middle')
+arrow(s,'M430 229 H540 V142 H660')
+arrow(s,'M540 229 H660')
+arrow(s,'M540 229 V316 H660')
+text(s,540,195,'Bluetooth','small accent','middle')
+for y,title,subtitle in [(104,'GAMEPAD','Xbox Elite-compatible controls'),(191,'KEYBOARD','Keys and shortcuts from mapped buttons'),(278,'MOUSE','Pointer, left/right clicks and vertical wheel')]:
+    rect(s,684,y,478,72)
+    text(s,706,y+28,title,'heading')
+    text(s,706,y+54,subtitle,'small muted')
+text(s,1162,389,'USB and receiver keep their existing gamepad modes.','small muted','end')
+(OUT/'hybrid-inputs.svg').write_text('\n'.join(s+['</svg>'])+'\n')
+
+s=start(545,'Three Hybrid profiles, each with Normal and a held Quick Layer','The physical profile button cycles profiles 1, 2 and 3. Each profile has a Normal mapping and one Quick Layer activated by holding a chosen button. Releasing the button returns to Normal. RGB and hardware tuning are shared within a profile.')
+text(s,36,48,'Three profiles. A held Quick Layer in each.','title')
+text(s,36,81,'Tap the physical profile button:  1 → 2 → 3 → 1','body muted')
+for i,(x,color,hold) in enumerate([(36,'#58dac1','PL'),(420,'#bc9ef4','PR'),(804,'#f2ba77','L4')],1):
+    rect(s,x,112,360,360,'#142d39',color)
+    text(s,x+22,147,f'PROFILE {i}','heading')
+    rect(s,x+18,164,324,94,'#203e4b','#3a5b69',10)
+    text(s,x+34,196,'NORMAL','heading')
+    text(s,x+34,225,'Gamepad + your chosen mappings','small muted')
+    arrow(s,f'M{x+104} 267 V307')
+    arrow(s,f'M{x+254} 307 V267')
+    text(s,x+115,289,f'Hold {hold}','small accent')
+    text(s,x+263,292,'Release','small muted')
+    rect(s,x+18,317,324,134,'#173e48','#3b7d82',10)
+    text(s,x+34,350,'QUICK LAYER','heading')
+    if i==1:
+        text(s,x+34,379,'Left stick → pointer','body')
+        text(s,x+34,405,'Right stick Y → scroll wheel','body')
+        text(s,x+34,431,'L4 / R4 → left / right click','small accent')
+    else:
+        text(s,x+34,380,'Your alternate mappings','body')
+        text(s,x+34,409,f'Example hold button: {hold}','small muted')
+        text(s,x+34,434,'Choose the hold button per profile.','small accent')
+text(s,36,510,'Each profile keeps its own RGB. Normal and Quick Layer share that profile’s RGB and hardware tuning.','body muted')
+(OUT/'hybrid-layers.svg').write_text('\n'.join(s+['</svg>'])+'\n')
+print('Rendered two original SVG diagrams.')

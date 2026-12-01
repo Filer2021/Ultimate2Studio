@@ -1,69 +1,176 @@
 # Ultimate 2 Studio
 
-Configure your **8BitDo Ultimate 2 Wireless** on Linux: lighting, button mappings, stick/trigger ranges, vibration, live input tests and guided firmware backup/install/restore.
+**A Linux desktop app for managing the 8BitDo Ultimate 2 Wireless, with optional Bluetooth Hybrid firmware.**
 
-**Studio 0.4.2** adds simple Arch installation and one-button app updates. **Hybrid 0.1.0-beta.2** is the recommended beta, accepted by the owner after Linux testing. Stock and ClosetPie107 community firmware are supported too. This project targets the Xbox-layout **Ultimate 2 Wireless**, not the similarly named Ultimate 2 Bluetooth.
+Configure your controller, see live input, edit RGB lighting and profiles, test vibration, and back up, install or restore firmware from one graphical interface.
 
-## Install on CachyOS, Arch or EndeavourOS
+**Current app: Studio 0.4.3 · Recommended firmware: Hybrid 0.1.0-beta.3, stable beta.** The owner reports the Hybrid firmware working as intended on **Linux and Windows**. Studio itself currently runs on Linux, with an installer for Arch-based desktops.
 
-1. Open [the latest release](https://github.com/Filer2021/Ultimate2Studio/releases/latest) and download **Install-Ultimate2Studio.sh** under Assets.
-2. Run it from your normal desktop account:
+[Install Studio](#install-on-linux) · [How Hybrid works](#what-is-hybrid-mode) · [Profiles and Quick Layers](#profiles-and-quick-layers) · [Recovery guide](docs/recovery.md)
+
+> **Built on open-source community work.** Studio Hybrid is a downstream modification of [ClosetPie107’s 8BitDo Ultimate 2 Wireless custom-firmware project](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). Studio’s configuration backend builds on [Miguel Sanz’s Linux configurator](https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux). Their work is credited below and their original license notices are retained.
+
+![Studio’s Controller page, showing live stick and button input plus motor tests with demonstration data](docs/images/studio-controller.png)
+
+*Studio screenshot with demonstration settings; no private controller data is shown.*
+
+## What does Studio do?
+
+| Page | What you can do |
+| --- | --- |
+| **Controller** | See connection status, live buttons, sticks and triggers, battery where exposed, and test vibration motors. |
+| **Customize** | Edit regular onboard profiles: button mappings, lighting, stick/trigger ranges, options and motor strength. |
+| **Hybrid Settings** | Configure Bluetooth Hybrid profiles, keyboard/mouse assignments, stick pointer/scroll behavior and held Quick Layers. |
+| **Firmware** | Browse official, community or Studio Hybrid builds; back up and validate before installing; restore stock or a private backup. |
+| **Controller Guide** | Look up Home/button combinations, Bluetooth slots and profile controls. |
+| **Settings** | Update the Studio app, return to a previous app version and change appearance. |
+
+You can use Studio with supported stock or community firmware for normal controller configuration. Installing Hybrid is optional.
+
+## Three firmware choices
+
+| Firmware | Source and purpose |
+| --- | --- |
+| **Official 8BitDo** | Original vendor firmware, including reviewed official downloads and stock restoration. Currently, only the exact reviewed **v1.10** image can be installed. |
+| **ClosetPie107 community firmware** | The upstream open-source patches, including their Nintendo-compatible Bluetooth support, connection/mode work and persistent mode memory. Choose this to use the upstream firmware unchanged. |
+| **Studio Hybrid** | Our modified build of that community project. It replaces the **Switch-compatible Bluetooth personality on Home + Y** with gamepad + keyboard + mouse output, and adds configurable Hybrid profiles and Quick Layers. |
+
+The target is the **Xbox-layout 8BitDo Ultimate 2 Wireless**. The similarly named **Ultimate 2 Bluetooth** is different hardware. Studio does not flash the receiver.
+
+## What is Hybrid mode?
+
+![Hybrid connects the controller by Bluetooth and provides Xbox Elite-compatible gamepad controls, keyboard keys and mouse pointer, clicks and wheel](docs/images/hybrid-inputs.svg)
+
+With Studio Hybrid installed, set the rear switch to **BT**, power the controller off, then hold **Y** while pressing **Home**. Pair it through your host’s Bluetooth settings if needed.
+
+Hybrid lets the same controller provide:
+
+- **Gamepad controls** using an Xbox Elite-compatible Bluetooth report format.
+- **Keyboard keys and shortcuts** assigned to controller buttons.
+- **Mouse input:** stick-driven pointer movement, mouse-button clicks and vertical wheel scrolling.
+
+For example, keep ordinary gamepad controls while making **L4 = Escape** and **R4 = Insert**. Or hold a configured button to temporarily turn the controller into desktop controls. A keyboard/mouse assignment replaces that control’s gamepad output by default; you choose the mappings.
+
+Over Bluetooth, the gamepad uses **Xbox Elite-compatible BLE HID**. XInput is a Windows input API, so the API exposed to an individual game depends on the host’s driver/input stack. Existing **USB and receiver XInput modes** remain available. Hybrid keyboard/mouse output is currently **Bluetooth-only**.
+
+### What changes from the upstream firmware?
+
+| Bluetooth shortcut | ClosetPie107 baseline | Studio Hybrid build |
+| --- | --- | --- |
+| **Home + B** | Native 8BitDo Bluetooth personality | Retained |
+| **Home + X** | Xbox Elite-compatible Bluetooth personality | Retained |
+| **Home + Y** | Switch-compatible Bluetooth personality | Replaced by **Hybrid** |
+
+The upstream Bluetooth-slot system is retained. Hybrid’s mapping layers apply **only in Hybrid mode**; they do not add keyboard/mouse layers to the other Bluetooth personalities. Choose the original community or official firmware if you need the replaced Switch-compatible personality.
+
+## Profiles and Quick Layers
+
+![The profile button cycles profiles 1, 2 and 3. Each has a Normal mapping and a Quick Layer active only while its chosen button is held](docs/images/hybrid-layers.svg)
+
+Hybrid has **three saved profiles**, cycled with the controller’s physical profile button. Each profile contains:
+
+1. **Normal:** your everyday mappings.
+2. **Quick Layer:** alternate mappings active while you hold a button you choose. Release it to return immediately to Normal.
+
+Each profile gets one Quick Layer and its own hold button. You can choose whether that button also sends its normal output. Controls left unchanged in the Quick Layer inherit Normal. The diagram’s PL, PR and L4 choices are examples, not mandatory assignments.
+
+### Example: play normally, hold PL for desktop controls
+
+| Control | Normal | While holding PL |
+| --- | --- | --- |
+| Left stick | Gamepad left stick | Mouse pointer |
+| Right stick | Gamepad right stick | Vertical scroll wheel — **Y only** |
+| L4 | Escape | Left mouse click |
+| R4 | Insert | Right mouse click |
+
+Set this up in **Hybrid Settings → select a profile → Mouse → While holding PL**. Keep the left stick as a pointer, choose **Vertical scroll wheel (Y axis)** for the right stick, and start around **10–12 steps/s**. Configure the clicks in **Buttons & keys**. Review and save the draft.
+
+![Hybrid Settings with a PL-held Quick Layer: left stick moves the pointer and right-stick Y scrolls at 12 steps per second](docs/images/studio-hybrid.png)
+
+*Example configuration rendered in Studio. Existing settings are not replaced with this example automatically.*
+
+### Lighting and hardware tuning
+
+Each Hybrid profile remembers **Dynamic, Hotwheel, Custom LED rings or Off** lighting. Custom mode edits twelve LEDs around each stick, with fill-left, fill-right and fill-both shortcuts. **Normal and Quick Layer share their profile’s RGB**; separate Quick Layer lighting is not implemented.
+
+Hybrid Profile 1/2/3 also reuses the hardware tuning of the matching regular onboard Profile 1/2/3: stick/trigger ranges, inversion/swap options, motor strength and trigger-vibration settings. Edit these in **Customize or Hybrid Settings**; the shared-settings notice explains that saving affects both matching profiles. Hybrid button mappings and RGB remain separate from the regular profile mappings/RGB. The regular onboard profiles themselves are existing controller features.
+
+<details>
+<summary>See the per-LED lighting editor</summary>
+
+![Customize’s lighting editor with two rings of twelve individually editable colored LEDs](docs/images/studio-lighting.png)
+
+*Demonstration colors, not a read from someone’s controller.*
+
+</details>
+
+## Install on Linux
+
+For **CachyOS, Arch Linux and EndeavourOS**, including KDE Plasma desktops:
+
+1. Open [the latest release](https://github.com/Filer2021/Ultimate2Studio/releases/latest).
+2. Download **Install-Ultimate2Studio.sh** under **Assets**.
+3. Run it as your normal desktop user:
 
    ```sh
    bash ~/Downloads/Install-Ultimate2Studio.sh
    ```
 
-3. Follow pacman's prompts, reconnect your controller/receiver, then open **Ultimate 2 Studio** from your application menu.
+4. Follow pacman’s prompts, reconnect your controller/receiver, then open **Ultimate 2 Studio** from your application menu.
 
-The installer includes system dependencies, device permissions and the launcher. It performs the normal full Arch update and asks for your administrator password where needed. Studio runs as your normal user. No Git/submodule setup or firmware compiler is required. Installation never flashes a controller.
+The installer handles dependencies, device permissions and the launcher. It performs the normal full Arch system update and requests administrator access where needed. Studio runs as your normal user. No manual Git checkout, submodule setup or firmware compiler is required. Installing or updating the app does not flash the controller.
 
-[Detailed installation, repair and removal](docs/install-arch.md) · [Release notes](docs/releases/v0.4.2.md)
+[Full installation, update, repair and removal instructions](docs/install-arch.md)
 
-## Updates
+## Connect, configure and save
 
-Studio checks for new app releases at startup. In **Settings**, use **Update and restart** when offered. The update is verified and tested in a separate installation before activation; the previous version is retained for rollback. Save or reload drafts first. Older checkout installations need the new installer once to enable this workflow; their source folders and private data remain intact.
-
-**App updates do not install firmware.** Firmware has its own version selector, refresh, backup/validation and explicit installation action.
-
-## Find the right page
-
-| Page | What it does |
+| Task | Connection to use |
 | --- | --- |
-| **Controller** | Connection state, live buttons/sticks/triggers, battery where exposed and left/right/both motor tests. |
-| **Customize** | Onboard lighting, mappings, stick/trigger tuning, vibration and profiles. |
-| **Hybrid Settings** | Three Bluetooth Hybrid profiles, keyboard/mouse assignments, held Quick Layers and RGB. Matching onboard/Hybrid profiles share hardware tuning, with a clear notice. |
-| **Firmware** | Official, community, recommended Hybrid beta and private backups; guided install/restore. |
-| **Controller Guide** | Home/button shortcuts, input modes, Bluetooth slots and profile-button behavior. |
-| **Settings** | App updates, rollback, appearance and source information. |
+| Regular lighting, mappings and tuning | Normal **USB**, or the **2.4 GHz receiver in XInput** |
+| Read/save Hybrid profiles and Quick Layers | Normal **direct USB** |
+| Use Hybrid gamepad, keyboard and mouse | **Bluetooth, Home + Y** |
+| Live input tests | Supported USB, receiver and Bluetooth modes exposed by Linux |
 
-For ordinary configuration use normal USB or receiver XInput. Hybrid settings are edited over normal direct USB and used over Bluetooth. Live input detection also works in supported DInput and Bluetooth modes, even where configuration access is unavailable.
+Settings are **drafts** until you choose **Save to controller…** and confirm the review. Selecting a profile in the editor chooses what you edit; the physical profile button chooses what is active. Once saved, controller mappings and lighting work without Studio or a background service on the host.
 
-Choose a profile to edit, make draft changes, then **Save to controller…** to review and apply them. Choosing a color alone does not save it. The physical profile button selects the active profile. Custom lighting has two rings of twelve individually editable LEDs, with fill-both/fill-left/fill-right shortcuts. Unneeded onboard profiles can be deleted from the draft and their slots reused.
+## Install firmware and keep a recovery path
 
-An optional **Hybrid beta.3 preview** adds vertical stick scrolling. In a PL-held Quick Layer, use the left stick as the pointer and right-stick Y as the scroll wheel. It requires Studio 0.4.2 and a deliberate firmware update; beta.2 remains the tested default recommendation. [Setup instructions](docs/releases/v0.4.2.md#optional-vertical-scrolling-hybrid-beta3-preview).
+Studio recommends **Hybrid beta.3** as the current stable beta, based on the owner’s Linux and Windows testing. It remains a beta, with the reported test scope recorded separately from automated checks.
 
-## Recommended Hybrid beta
+1. Select the correct **Wireless-controller** firmware build.
+2. Power off. Hold **LB + RB** while plugging a USB data cable directly into the PC, then release.
+3. Choose **Back up and validate** and keep the verified full backup.
+4. Review the result, choose **Install firmware…** and confirm deliberately. Leave the cable connected through complete readback.
+5. Power-cycle afterwards and first check normal USB operation.
 
-Bluetooth **Home + Y** adds an Elite-compatible gamepad plus separate keyboard and mouse HID service. Map buttons to gamepad outputs, keys or mouse buttons; use sticks as a pointer; and configure one held Quick Layer for each of three profiles. Each profile has Dynamic, Hotwheel, Custom-ring or Off lighting. Normal/Quick Layer share hardware tuning and RGB; their button/mouse assignments can differ.
+Stock restoration and private backups use the same reviewed workflow. Firmware is distributed as verified **patch JSON**, not a full proprietary 8BitDo image. Stock images, calibration and pairing data stay in your private data directory.
 
-Stick/trigger ranges, inversion/swap options, motor strengths and trigger vibration settings reuse the matching onboard Profile 1/2/3. They can be edited in either Customize or Hybrid Settings. Mappings/RGB remain independent from regular profiles. Saved controller features keep working without Studio or a background service.
+Already using beta.3 successfully? Its promotion to stable beta changes its testing/recommendation status; **the firmware bytes are unchanged and no reflash is needed**.
 
-Native/Elite Bluetooth, existing USB and receiver modes remain available. Gyro routing, receiver Hybrid and USB Hybrid output are outside this build's scope. The beta has owner-reported Linux acceptance; Windows, iPhone and Apple TV Hybrid qualification remains pending. Bluetooth Xbox-compatible HID is distinct from native USB XInput.
+[Recovery guide](docs/recovery.md) · [Firmware details and limitations](controller/hybrid/alpha/README.md)
 
-[Hybrid details](controller/hybrid/alpha/README.md) · [Validation record](docs/testing.md)
+## Updates and current support
 
-## Firmware and recovery
+Studio checks for app releases at startup and offers **Settings → Update and restart**. Downloads are verified, a separate installation is tested before activation, and the previous app is retained for rollback. Firmware has a separate refresh/install workflow. **An app update never installs firmware automatically.**
 
-Use the firmware selector to choose the **Wireless controller** build. Power off, hold **LB + RB** while inserting a USB data cable directly into the PC, then release. **Back up and validate** must succeed before **Install firmware…** is available. Keep the backup and cable connected through complete readback; power-cycle afterwards and first test normal USB.
+| Component | Current status |
+| --- | --- |
+| Studio desktop application | Linux; Arch-based installer available |
+| Hybrid beta.3 controller firmware | Owner-tested on **Linux and Windows** |
+| iPhone / Apple TV Hybrid use | Not yet qualified |
+| Hybrid output over USB / 2.4 GHz | Not implemented; existing gamepad modes remain |
+| Gyro-to-mouse / gyro routing in Hybrid | Not included |
+| Debian / Ubuntu packaging | Planned |
 
-Stock restoration and existing backups use the same reviewed workflow. The receiver is not flashed. New official/community versions can be listed before their layouts have been reviewed for installation. Old defective alpha builds remain recognized for backup identification and are withdrawn as new install targets.
+A successful owner test is not a promise that every game, browser or driver handles all HID features identically. See the [validation record](docs/testing.md) for automated and physical evidence.
 
-Compiled firmware is distributed as verified patch JSON, not a full proprietary stock image. Controller dumps, calibration and pairing data stay in your private data directory.
+## Credits, source and licenses
 
-[Recovery](docs/recovery.md) · [Firmware distribution and releases](docs/releases.md)
+- **[ClosetPie107 and the upstream firmware contributors](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware):** the community firmware-patch foundation, Bluetooth personalities/slots, Nintendo support and persistent mode work. Studio Hybrid is built from a [pinned upstream baseline](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware/commit/981188b7044a1e8a1315e0fee195683ee29588ee) with our changes applied. We do not claim those upstream features as our invention. [Original MIT license](controller/upstream/LICENSE).
+- **[Miguel Sanz / MiguelSanzBr](https://github.com/MiguelSanzBr/8bitdo-ultimate2-linux):** the Linux configurator and protocol/backend foundation reused by Studio. [Original MIT license](backend/upstream/LICENSE).
+- **Ultimate 2 Studio contributors:** the Studio interface, reviewed firmware-management workflow and downstream Hybrid mapping, Quick Layer, RGB and pointer/scroll additions. [Studio MIT license](LICENSE).
+- **8BitDo:** the original hardware and proprietary stock firmware. This is an independent, unofficial project.
 
-## Development and licensing
+Pinned upstream sources and license notices ship with the app. The screenshot/diagram rendering scripts are in `scripts/render-readme-images` and `scripts/render-readme-diagrams`; screenshots use demonstration settings, and the diagrams are original project illustrations.
 
-The [source installation instructions](docs/install-arch.md#developersource-checkout-installation) retain the Git checkout workflow. The app updater never pulls over or discards developer changes. Ubuntu/Debian packaging is a later task.
-
-Studio is MIT licensed. Pinned dependencies retain the original [configurator notice](backend/upstream/LICENSE) and [ClosetPie107 community firmware notice](controller/upstream/LICENSE). See [architecture](docs/architecture.md), [hardware](docs/hardware.md) and [testing](docs/testing.md).
+[Developer installation](docs/install-arch.md#developersource-checkout-installation) · [Architecture](docs/architecture.md) · [Firmware distribution](docs/releases.md) · [Testing](docs/testing.md)

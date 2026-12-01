@@ -2,9 +2,9 @@
 
 ## Current implementation
 
-Hybrid **0.1.0-alpha.5** adds one held Quick Layer to each of three mapping profiles, with inherited controls and independent keyboard/mouse/gamepad overrides. Studio 0.3.0 edits both layers and downloads versioned patches from the project GitHub catalog. Alpha.3/.4 have owner-reported Linux mouse/keyboard operation, including conditional stick mouse. Alpha.5 has passed offline tests but needs physical acceptance. This is Bluetooth HID, not native Windows XInput; USB remains the configuration route. See [the current alpha guide](../controller/hybrid/alpha/README.md).
+Hybrid **0.1.0-beta.3** is now the recommended stable beta, with owner-reported Linux and Windows acceptance on 2026-12-01. It replaces Home+Y's Switch-compatible Bluetooth personality with an Xbox Elite-compatible BLE gamepad service and a separate keyboard/mouse service. Three profiles each provide Normal mappings, a held Quick Layer and RGB; matching onboard profiles share analog/motor tuning. Either stick supports pointer or vertical scrolling. Configure through direct normal USB in Studio 0.4.2 or later; 0.4.3 displays the tested-platform status. [Current guide](../controller/hybrid/alpha/README.md).
 
-The analysis below records earlier feasibility/model milestones. Statements about an excluded prototype or missing binary describe that historical stage, not the current alpha release.
+The analysis below records earlier feasibility/model milestones. Statements about an excluded prototype, missing binary or pending host tests describe that historical stage, not the current beta release. This is Bluetooth HID; the host input stack determines which API games receive.
 
 ## Historical review before alpha implementation
 

@@ -196,7 +196,7 @@ def test_recommended_beta_sorts_above_earlier_alpha_with_larger_suffix(release, 
     monkeypatch.setattr(feed, '_read', lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else alpha + (b'\n' if '-beta.' in url else b''))
     result = feed.refresh(lambda _: None)
     assert [b.version for b in result] == ['0.1.0-beta.2', '0.1.0-alpha.99']
-    assert 'Recommended beta' in result[0].label
+    assert 'Recommended stable beta' in result[0].label
 
 
 def test_old_cached_catalog_cannot_hide_bundled_tested_recommendation(release,monkeypatch):
@@ -208,3 +208,16 @@ def test_old_cached_catalog_cannot_hide_bundled_tested_recommendation(release,mo
     path=feed.ROOT/'firmware/catalog-v1.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
     result=feed.builds()
     assert result[0].tested and result[0].version=='0.1.0-beta.2'
+
+
+def test_platform_acceptance_label_and_cached_windows_promotion(release,monkeypatch):
+    catalog,patch=release
+    entry=catalog['releases'][0]
+    entry.update(version='0.1.0-beta.3',owner_tested_linux=True,owner_tested_windows=False)
+    monkeypatch.setattr(feed,'_read',lambda url,_:json.dumps(catalog).encode() if url==feed.CATALOG_URL else patch)
+    assert feed.refresh(lambda _:None)[0].tested_platforms==('Linux',)
+    bundled=copy.deepcopy(catalog);bundled['releases'][0]['owner_tested_windows']=True
+    path=feed.ROOT/'firmware/catalog-v1.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
+    result=feed.builds()[0]
+    assert result.tested_platforms==('Linux','Windows')
+    assert 'Recommended stable beta' in result.label and 'Linux + Windows tested' in result.label

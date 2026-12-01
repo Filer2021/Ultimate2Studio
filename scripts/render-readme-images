@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Render documentation screenshots with demo data. Never opens a controller."""
+import os
+from pathlib import Path
+import struct
+import sys
+import tempfile
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp(prefix='studio-doc-config-')
+os.environ['XDG_DATA_HOME'] = tempfile.mkdtemp(prefix='studio-doc-data-')
+from PySide6.QtGui import QColor, QPalette, QFont
+from PySide6.QtWidgets import QApplication
+from studio import BACKEND, device, hybrid, management
+from studio.app import Window
+from studio.hybrid_page import HybridPage
+from ultimate2 import config
+
+device.enumerate_usb = lambda: ()
+device.rumble_supported = lambda _: True
+a = QApplication([])
+a.setStyle('Fusion')
+a.setFont(QFont('DejaVu Sans', 10))
+palette = QPalette()
+for role, color in [(QPalette.Window,'#101e28'),(QPalette.WindowText,'#e7f4f3'),
+    (QPalette.Base,'#172c37'),(QPalette.AlternateBase,'#203d49'),(QPalette.Text,'#e7f4f3'),
+    (QPalette.Button,'#25424e'),(QPalette.ButtonText,'#e7f4f3'),(QPalette.Highlight,'#23ad97'),
+    (QPalette.HighlightedText,'#051c19'),(QPalette.Midlight,'#36535e'),(QPalette.Mid,'#46616b'),
+    (QPalette.Light,'#537783'),(QPalette.Dark,'#0b171e'),(QPalette.ToolTipBase,'#243e48'),
+    (QPalette.ToolTipText,'#f0f8f8')]:
+    palette.setColor(role,QColor(color))
+palette.setColor(QPalette.Disabled,QPalette.Text,QColor('#92abb3'))
+palette.setColor(QPalette.Disabled,QPalette.ButtonText,QColor('#92abb3'))
+a.setPalette(palette)
+a.setStyleSheet((ROOT/'studio/style.qss').read_text())
+w=Window();w.timer.stop();w.app_update_timer.stop()
+w.poll=lambda *args:None
+w.sync_input=lambda:None
+endpoint=device.Endpoint(0x310B,'demo','demo','/demo/config','',name='Demo USB')
+w.endpoint=endpoint;w.endpoints=(endpoint,)
+w.hybrid_target=lambda:endpoint
+w.hybrid_connected=lambda:True
+w.info={'controller':{'firmware':110,'battery':84},'slot':0,'wireless':False}
+raw=(BACKEND/'tests/fixtures/blank_config.bin').read_bytes()
+doc=config.decode(raw)
+for i in range(3):doc=config.default_slot(doc,i,f'Profile {i+1}')
+colors=['#00c7ac','#00c7ac','#00c7ac','#36a6ff','#36a6ff','#36a6ff','#df62ca','#df62ca','#df62ca','#f39965','#f39965','#f39965']*2
+doc['slots'][0]['led_single'].update(flag='enabled',colors=colors)
+raw=config.encode(doc,raw)[0]
+w.editor.load((raw,4));w.editor.slot=0
+out=ROOT/'docs/images';out.mkdir(exist_ok=True)
+
+def capture(name,size=(1080,850)):
+    w.resize(*size);w.show();a.processEvents();w.grab().save(str(out/name))
+
+w.go('Controller')
+reader=SimpleNamespace(axes={'LX':.2,'LY':-.15,'RX':0.,'RY':0.,'LT':.35,'RT':0.},pressed={'P2','P3'},flashes=set(),last='L4 pressed')
+w.live_panel.show_state(reader);w.status.setText('Documentation example · demonstration data')
+capture('studio-controller.png',(1080,930))
+w.editor_section='RGB Lighting';w.go('Customize');w.status.setText('Documentation example · no controller changes are written')
+capture('studio-lighting.png',(1080,1100))
+p=bytearray(128);p[120:128]=bytes((0,20,15,0))*2
+p[80:84]=bytes((2,0x29,0,0));p[84:88]=bytes((2,0x49,0,0))
+q=bytearray(hybrid.inherited_profile());q[80:84]=bytes((3,1,0,0));q[84:88]=bytes((3,2,0,0));q[120:128]=bytes((1,40,15,0,4,12,20,0))
+lights=bytearray(hybrid.factory_lighting());lights[25]=4
+for i,c in enumerate(colors):struct.pack_into('<I',lights,32+4*i,int(c[1:],16))
+s=hybrid.Snapshot(management.Identity('0.1.0-beta.3','Hybrid BLE',255,'e8115fd1de6d8b68'),123,0,0,(bytes(p),)*3,6,(bytes(q),hybrid.inherited_profile(),hybrid.inherited_profile()),(20,0,0),(bytes(lights),)*3,raw,4)
+w.hybrid_editor=HybridPage(w,endpoint,s);w.hybrid_editor.changed.connect(w.update_draft)
+w.go('Hybrid Settings');w.hybrid_editor.features.setCurrentIndex(3);w.hybrid_editor.layers.setCurrentIndex(1)
+w.status.setText('Documentation example · PL-held desktop controls')
+capture('studio-hybrid.png',(1080,1060))
+w.confirm=lambda *args:True;w.close()
+print('Rendered three Studio screenshots from demonstration data; no hardware opened.')

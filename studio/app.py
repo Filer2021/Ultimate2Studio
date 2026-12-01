@@ -970,7 +970,8 @@ class Window(QMainWindow):
         box = card(l, "1 · Choose controller firmware")
         recommended = self.recommended_hybrid()
         if recommended:
-            box.addWidget(label(f"Recommended: Studio Hybrid {recommended.version} · tested on Linux.", "section"))
+            platforms = " and ".join(recommended.tested_platforms or ("Linux",))
+            box.addWidget(label(f"Recommended: Studio Hybrid {recommended.version} · tested on {platforms}.", "section"))
             box.addWidget(label("Adds Bluetooth gamepad + keyboard/mouse, Quick Layers and per-profile RGB while keeping the existing USB and receiver modes. Choose another source below if you prefer stock or community firmware.", "muted"))
         sources = QComboBox()
         for name, key in (
