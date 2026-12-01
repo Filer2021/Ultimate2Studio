@@ -3,6 +3,46 @@
   "repository": "Filer2021/Ultimate2Studio",
   "releases": [
     {
+      "version": "0.1.0-beta.3",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "85b764d4a3975e76be4090335b47a78d62621078e9decfad58b6d7b0f8ebce8d",
+      "image_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+      "source_sha256": "e8115fd1de6d8b68def1628b577084f1d3ede7b02dac1aca307face2d4512b19",
+      "build_id": "e8115fd1de6d8b68",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "alpha9_gatt_values_preserved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+        "sector_simulation": {
+          "sector_count": 12,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "hardware_tested": false
+        }
+      },
+      "artifact_revision": "71189a76870bf7343e5a6c11c3f4a984701c7a30",
+      "patch": "firmware/releases/0.1.0-beta.3/hybrid-0.1.0-beta.3.patch.json",
+      "minimum_studio": "0.4.2",
+      "owner_tested_linux": false
+    },
+    {
       "version": "0.1.0-beta.2",
       "target": "ultimate2-wireless-controller",
       "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
