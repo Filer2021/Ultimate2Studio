@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QMessageBox,
-    QTabWidget,
+    QTabBar,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -94,73 +95,69 @@ class HybridPage(QWidget):
             "Selecting a profile here only chooses what you edit. Use the profile button on the controller to activate it.",
             "muted",
         ))
-        startup = QHBoxLayout()
-        profile_box.addLayout(startup)
-        startup.addWidget(QLabel("Start Hybrid with"))
-        self.start = QComboBox()
-        self.start.addItems([f"Profile {i + 1}" for i in range(3)])
-        self.start.setCurrentIndex(self.initial)
-        startup.addWidget(self.start)
-        startup.addWidget(label("Used next time Bluetooth Hybrid connects.", "muted"), 1)
-        self.start.setToolTip(
-            "Initial Hybrid profile after connecting or restarting Bluetooth. This does not change the active profile immediately."
-        )
-        self.start.currentIndexChanged.connect(self.initial_changed)
-        self.views = QTabWidget()
-        self.views.setDocumentMode(True)
-        self.views.tabBar().setExpanding(False)
-        layout.addWidget(self.views, 1)
-        normal_body = QWidget()
-        normal_layout = QVBoxLayout(normal_body)
-        normal_layout.setContentsMargins(0, 10, 0, 0)
-        normal_box = card(normal_layout, "Normal assignments")
-        normal_box.addWidget(label("Everyday gamepad, keyboard and mouse controls for this profile.", "muted"))
-        self.editor = ProfileEditor(snapshot.schema)
-        normal_box.addWidget(self.editor)
-        self.views.addTab(normal_body, "Normal")
-        quick_body = QWidget()
-        quick_layout = QVBoxLayout(quick_body)
-        quick_layout.setContentsMargins(0, 10, 0, 0)
-        quick_box = card(quick_layout, "Quick Layer")
+        self.features = QTabBar()
+        self.features.setObjectName("hybridFeatures")
+        self.features.setExpanding(False)
+        for title in ("Lighting", "Buttons && keys", "Sticks", "Mouse", "Triggers", "Motion / vibration", "Profiles"):
+            self.features.addTab(title)
+        layout.addWidget(self.features)
+        self.layers = QTabBar()
+        self.layers.setObjectName("hybridLayers")
+        self.layers.setExpanding(False)
+        self.layers.addTab("Normal")
+        self.layers.addTab("While holding…")
+        layout.addWidget(self.layers)
+        self.bodies = QStackedWidget()
+        layout.addWidget(self.bodies, 1)
+
+        lighting_body = QWidget()
+        lighting_layout = QVBoxLayout(lighting_body)
+        lighting_layout.setContentsMargins(0, 0, 0, 0)
+        lighting_box = card(lighting_layout, "Profile lighting")
+        self.normal_lighting = LightingEditor()
+        lighting_box.addWidget(self.normal_lighting)
+        lighting_box.addWidget(label("Lighting is shared by Normal and the held layer.", "muted"))
+        lighting_layout.addStretch()
+        self.bodies.addWidget(lighting_body)
+        self.normal_lighting.changed.connect(self.lighting_changed)
+        if snapshot.schema < 5:
+            self.normal_lighting.setEnabled(False)
+            lighting_box.insertWidget(0, label("Hybrid lighting requires alpha.8 or later. Install it, then reload Hybrid Settings."))
+
+        mapping_body = QWidget()
+        mapping_layout = QVBoxLayout(mapping_body)
+        mapping_layout.setContentsMargins(0, 0, 0, 0)
+        quick_box = card(mapping_layout)
+        self.quick_panel = quick_box.parentWidget()
         self.quick_enabled = QCheckBox("Enable Quick Layer")
-        quick_box.addWidget(self.quick_enabled)
         quick_bar = QHBoxLayout()
         quick_box.addLayout(quick_bar)
         self.quick_hold = QComboBox()
         self.quick_hold.addItems(hybrid.BUTTONS[:22])
         self.quick_report = QCheckBox("Also send this button’s normal output")
-        quick_bar.addWidget(QLabel("Hold to activate"))
+        quick_bar.addWidget(self.quick_enabled)
+        quick_bar.addWidget(QLabel("Hold"))
         quick_bar.addWidget(self.quick_hold)
         quick_bar.addStretch()
         quick_box.addWidget(self.quick_report)
         self.layer_note = QLabel(
-            "Hold the chosen button for these assignments; release it to return to Normal. Unchanged controls inherit Normal."
+            "Release to return to Normal. Unchanged controls inherit Normal."
         )
         self.layer_note.setWordWrap(True)
         quick_box.addWidget(self.layer_note)
         copy = button("Use another profile for Quick Layer…", self.copy_quick)
-        quick_box.addWidget(copy)
+        mapping_box = card(mapping_layout)
+        self.mapping_title = label("", "section")
+        self.mapping_note = label("", "muted")
+        mapping_box.addWidget(self.mapping_title)
+        mapping_box.addWidget(self.mapping_note)
+        self.views = QStackedWidget()
+        self.editor = ProfileEditor(snapshot.schema)
         self.quick_editor = ProfileEditor(snapshot.schema, quick=True)
-        quick_box.addWidget(self.quick_editor)
-        self.views.addTab(quick_body, "Quick Layer")
-        lighting_body = QWidget()
-        lighting_layout = QVBoxLayout(lighting_body)
-        lighting_layout.setContentsMargins(0, 10, 0, 0)
-        lighting_box = card(lighting_layout, "Profile lighting")
-        self.normal_lighting = LightingEditor()
-        lighting_box.addWidget(self.normal_lighting)
-        lighting_box.addWidget(label("Quick Layers keep their profile’s lighting.", "muted"))
-        lighting_layout.addStretch()
-        self.views.addTab(lighting_body, "Lighting")
-        self.normal_lighting.changed.connect(self.lighting_changed)
-        if snapshot.schema < 5:
-            self.normal_lighting.setEnabled(False)
-            lighting_box.insertWidget(
-                0,
-                QLabel(
-                    "Hybrid lighting requires alpha.8 or later. Install it, then reload Hybrid Settings."
-                ),
-            )
+        self.views.addWidget(self.editor)
+        self.views.addWidget(self.quick_editor)
+        mapping_box.addWidget(self.views)
+        self.bodies.addWidget(mapping_body)
         self.editor.changed.connect(self.normal_changed)
         self.quick_editor.changed.connect(self.draft_changed)
         self.quick_enabled.toggled.connect(self.quick_changed)
@@ -168,7 +165,7 @@ class HybridPage(QWidget):
         self.quick_report.toggled.connect(self.quick_changed)
         self.copy_quick_button = copy
         if snapshot.schema < 4:
-            self.views.setTabEnabled(1, False)
+            self.layers.setTabEnabled(1, False)
             for widget in (
                 self.quick_enabled,
                 self.quick_hold,
@@ -179,13 +176,73 @@ class HybridPage(QWidget):
             self.layer_note.setText(
                 "Quick Layers require Hybrid alpha.5 or later. Normal assignments remain editable."
             )
+        motion_body = QWidget()
+        motion_layout = QVBoxLayout(motion_body)
+        motion_layout.setContentsMargins(0, 0, 0, 0)
+        motion_box = card(motion_layout, "Hybrid motion and vibration")
+        motion_box.addWidget(label(
+            "Game vibration works in Hybrid. Use Controller to test the left motor, right motor or both."
+        ))
+        if self.host:
+            motion_box.addWidget(button("Open Controller motor tests", lambda: self.host.go("Controller")))
+        motion_box.addWidget(label(
+            "The installed Hybrid firmware does not yet store independent motor strengths, "
+            "trigger vibration ranges or gyro-to-stick/mouse settings. Customize edits the "
+            "separate USB / receiver profiles. Those settings are not Hybrid settings.", "muted"
+        ))
+        motion_layout.addStretch()
+        self.bodies.addWidget(motion_body)
+        profiles_body = QWidget()
+        profiles_layout = QVBoxLayout(profiles_body)
+        profiles_layout.setContentsMargins(0, 0, 0, 0)
+        profiles_box = card(profiles_layout, "Hybrid profile options")
+        startup = QHBoxLayout()
+        profiles_box.addLayout(startup)
+        startup.addWidget(QLabel("Start Hybrid with"))
+        self.start = QComboBox()
+        self.start.addItems([f"Profile {i + 1}" for i in range(3)])
+        self.start.setCurrentIndex(self.initial)
+        startup.addWidget(self.start)
+        startup.addStretch()
+        self.start.setToolTip("Initial Hybrid profile after connecting or restarting Bluetooth; does not change the active profile immediately.")
+        self.start.currentIndexChanged.connect(self.initial_changed)
+        profiles_box.addWidget(label("Used next time Bluetooth Hybrid connects. Cycle profiles with the controller's profile button.", "muted"))
+        profiles_box.addWidget(label("Each profile has Normal assignments and one held Quick Layer. Import and Export at the top include all three profiles and draft edits.", "muted"))
+        profiles_box.addWidget(copy)
+        profiles_layout.addStretch()
+        self.bodies.addWidget(profiles_body)
         self.feedback = QLabel(
             "Direct USB configuration · changes are drafts until saved."
         )
         self.feedback.setWordWrap(True)
         layout.addWidget(self.feedback)
         self.selector.currentIndexChanged.connect(self.select)
+        self.features.currentChanged.connect(self.feature_changed)
+        self.layers.currentChanged.connect(self.views.setCurrentIndex)
+        self.views.currentChanged.connect(self.layer_changed)
         self.draw()
+        self.feature_changed(0)
+
+    def feature_changed(self, index):
+        sections = {1: "buttons", 2: "sticks", 3: "mouse", 4: "triggers"}
+        mapping = index in sections
+        self.layers.setVisible(mapping)
+        self.bodies.setCurrentIndex(1 if mapping else {0: 0, 5: 2, 6: 3}[index])
+        if mapping:
+            self.editor.set_section(sections[index])
+            self.quick_editor.set_section(sections[index])
+            self.mapping_title.setText(("Held layer · " if self.views.currentIndex() else "Normal · ") + self.features.tabText(index).replace("&&", "&"))
+            self.mapping_note.setText({
+                1: "Choose a button, then assign a gamepad output, keyboard key or mouse button.",
+                2: "Map stick directions to digital outputs. The existing firmware passes analog stick values through; independent Hybrid input ranges are not available yet.",
+                3: "Choose gamepad or mouse behavior, pointer speed and mouse deadzone for each stick.",
+                4: "Remap LT and RT. Digital assignments use half-travel activation; independent Hybrid analog trigger ranges are not available yet.",
+            }[index])
+        self.quick_panel.setVisible(mapping and self.views.currentIndex() == 1)
+
+    def layer_changed(self, index):
+        self.layers.setCurrentIndex(index)
+        self.feature_changed(self.features.currentIndex())
 
     def dirty(self):
         return (
@@ -221,11 +278,11 @@ class HybridPage(QWidget):
             self.quick_activation[self.slot],
         )
         value = self.quick_activation[self.slot]
-        self.views.setTabText(
+        self.layers.setTabText(
             1,
             "While holding " + hybrid.BUTTONS[(value & 0x7F) - 1]
             if value
-            else "Quick Layer",
+            else "While holding…",
         )
         for widget in (self.quick_enabled, self.quick_hold, self.quick_report):
             widget.blockSignals(True)
@@ -257,11 +314,11 @@ class HybridPage(QWidget):
             self.profiles[self.slot],
             self.quick_activation[self.slot],
         )
-        self.views.setTabText(
+        self.layers.setTabText(
             1,
             "While holding " + hybrid.BUTTONS[(value & 0x7F) - 1]
             if self.quick_enabled.isChecked()
-            else "Quick Layer",
+            else "While holding…",
         )
         self.draft_changed()
 
@@ -284,6 +341,8 @@ class HybridPage(QWidget):
             )
             self.quick_enabled.setChecked(True)
             self.draw()
+            self.features.setCurrentIndex(1)
+            self.layers.setCurrentIndex(1)
             self.draft_changed()
 
     def initial_changed(self, index):

@@ -76,13 +76,13 @@ def draw(layout, edition, connection):
             box = card(layout, "Hybrid compatibility")
             box.addWidget(
                 label(
-                    "Current Hybrid uses native 8BitDo gamepad reports alongside keyboard and mouse. The owner confirmed Steam battery, independent extra buttons and rumble on Linux after re-pairing alpha.6. It does not need Xbox emulation for those tested functions. A browser tester can support input without exposing vibration; Studio uses a direct checked HID rumble path. Windows and Apple qualification remain separate."
+                    "Current Hybrid beta uses an Xbox Elite-compatible gamepad service and a separate keyboard/mouse service, as introduced in alpha.8. Native alpha.6/.7 remain earlier builds. The owner reports working input, battery, extra buttons and rumble on their setup. Browser mapping or vibration can differ from Steam and Studio. Windows and Apple qualification remain separate."
                 )
             )
             box = card(layout, "Edit Hybrid mappings")
             box.addWidget(
                 label(
-                    "Connect by normal USB, load settings and open Hybrid Settings → Load Hybrid settings. Select a control in Buttons & keys, or use Sticks & mouse. Alpha.5 adds Normal and one held Quick Layer per profile. Enable it, choose any gameplay hold button, then override buttons/sticks in While holding. Unchanged controls inherit Normal. Mouse speed reaches 5,100 counts/s. Changes affect Bluetooth Hybrid only. Profile 1 initially maps L4 to Escape. The Quick Layer hold button is muted by default; its Normal output can be kept explicitly. Alpha.6 corrects Steam packet decoding, battery and Bluetooth rumble. When upgrading from an earlier alpha, remove only the old Hybrid pairing and pair it again; otherwise a cached descriptor can cause false button presses. Hardware power, pairing and startup shortcuts remain available. Apple and Windows compatibility still need testing."
+                    "Connect by normal USB and load Hybrid Settings. Choose a profile at the top, then Lighting, Buttons & keys, Sticks, Mouse, Triggers or Profiles. For mappings, use the second row to choose Normal or While holding. Enable Quick Layer and choose its hold button there; unchanged controls inherit Normal. Mouse speed reaches 5,100 counts/s. Lighting is shared by both layers. Reload, Import and Export are at the top; Save is at the bottom. Reconnect and review keeps a draft if the saved baseline still matches. Gyro routing and separate Hybrid analog/motor adjustments are not implemented. Pairing refresh is needed when moving from the native alpha.6/.7 report map to alpha.8 or later; alpha.9 to beta.1 keeps the same Bluetooth map and identities. Hardware power, pairing and startup shortcuts remain available."
                 )
             )
             return

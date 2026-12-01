@@ -53,7 +53,7 @@ def builds():
             ):
                 continue
             if doc["variant"] == "hybrid" and (
-                doc.get("stage") != "alpha"
+                doc.get("stage") not in ("alpha", "beta")
                 or doc.get("validation_status") != "offline-passed"
                 or not all(
                     validation.get(key) is True

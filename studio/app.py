@@ -821,7 +821,7 @@ class Window(QMainWindow):
         box.addWidget(choice)
         box.addWidget(
             label(
-                "Hybrid alpha has not yet passed hardware validation. Select this guide only for the alpha installation."
+                "Use this guide for Studio Hybrid builds. Compatibility and testing status are specific to each build."
                 if self.guide_firmware == "hybrid-alpha"
                 else "Community shortcuts are documented for the tested revision 981188b704. A reported version of v1.10 alone cannot identify the installed build.",
                 "muted",
@@ -1030,7 +1030,7 @@ class Window(QMainWindow):
                 choices[build.key] = build.key
             box.addWidget(
                 label(
-                    "Experimental controller alpha: Bluetooth Home + Y replaces Switch with gamepad + keyboard/mouse. Native and Xbox-compatible Bluetooth, normal USB and receiver modes are retained. Configure Hybrid mappings over direct USB."
+                    "Studio Hybrid preview builds: Bluetooth Home + Y provides gamepad + keyboard/mouse. Native and Xbox-compatible Bluetooth, normal USB and receiver modes are retained. Configure Hybrid settings over direct USB. Check each build's validation notes before installation."
                 )
             )
             box.addWidget(
@@ -1038,7 +1038,7 @@ class Window(QMainWindow):
                     "Offline tests passed; this build has not yet been tested on hardware. Installation still requires a fresh verified full backup, read-only preflight and a separate confirmation. USB/receiver Hybrid and gyro-to-mouse are not included."
                 )
             )
-            box.addWidget(button("Reload local alpha builds", self.reload_alpha))
+            box.addWidget(button("Reload local builds", self.reload_alpha))
         elif self.firmware_source == "backups":
             for folder in sorted(fw.vault().glob("*/manifest.json"), reverse=True):
                 try:

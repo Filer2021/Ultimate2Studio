@@ -21,6 +21,13 @@ def identity_payload():
     return bytes((1, 0, 1, 0, 1, 2, 15)) + bytes.fromhex("0123456789abcdef")
 
 
+@pytest.mark.parametrize("development,version", [(9, "0.1.0-alpha.9"), (129, "0.1.0-beta.1"), (0, "0.1.0")])
+def test_hybrid_identity_distinguishes_beta_without_changing_protocol(development, version):
+    raw = bytes((1, 0, 1, 0, development, 3, 255)) + bytes.fromhex("0123456789abcdef")
+    assert m.identity(raw).version == version
+    assert m.identity(raw).variant == "Hybrid BLE"
+
+
 def test_framing_and_responses():
     raw = m.packet(m.SET_24G, 83, b"\0\1")
     assert raw[:11] == bytes.fromhex("8155325301035302000001")

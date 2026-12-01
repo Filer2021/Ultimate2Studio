@@ -85,6 +85,13 @@ def test_alpha_requires_independent_offline_validation(monkeypatch, tmp_path):
     manifest.write_text(json.dumps(doc))
     entry = local.builds()[0]
     assert entry.variant == "hybrid"
+    doc.update(stage="beta", version="0.1.0-beta.1")
+    manifest.write_text(json.dumps(doc))
+    assert local.builds()[0].version == "0.1.0-beta.1"
+    doc["stage"] = "unknown"
+    manifest.write_text(json.dumps(doc))
+    assert not local.builds()
+    doc["stage"] = "beta"
     doc["withdrawn"] = True
     manifest.write_text(json.dumps(doc))
     assert not local.builds()

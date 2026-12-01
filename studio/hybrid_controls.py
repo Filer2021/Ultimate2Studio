@@ -123,6 +123,7 @@ class ProfileEditor(QWidget):
         self.activation = 0
         self.profile = None
         self.loading = False
+        self.section = "all"
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         self.tabs = QTabWidget()
@@ -203,7 +204,7 @@ class ProfileEditor(QWidget):
             label(
                 "A keyboard or mouse assignment replaces this control’s gamepad output. "
                 "Power and startup shortcuts still work. For a stick that becomes a mouse "
-                "only while a button is held, use the Sticks & mouse tab."
+                "only while a button is held, use Mouse or the held layer."
             )
         )
         right.addStretch()
@@ -308,6 +309,27 @@ class ProfileEditor(QWidget):
         )
         layout.addStretch()
 
+    def set_section(self, section):
+        """The page owns feature/layer navigation; this editor has no third row."""
+        if self.section != section:
+            self.search.clear()
+        self.section = section
+        self.tabs.tabBar().hide()
+        self.tabs.setCurrentIndex(1 if section == "mouse" else 0)
+        self.filter(self.search.text())
+        row = self.controls.currentRow()
+        if row < 0 or not self.includes(row):
+            self.controls.setCurrentRow(next(i for i in range(30) if self.includes(i)))
+
+    def includes(self, row):
+        if self.section == "buttons":
+            return row < 22 and row not in (6, 7)
+        if self.section == "sticks":
+            return row >= 22
+        if self.section == "triggers":
+            return row in (6, 7)
+        return True
+
     def load(self, profile, base=None, activation=0):
         self.profile = profile
         self.base = base
@@ -349,10 +371,16 @@ class ProfileEditor(QWidget):
     def filter(self, query):
         for row in range(30):
             item = self.controls.item(row)
-            item.setHidden(query.casefold() not in item.text().casefold())
+            item.setHidden(not self.includes(row) or query.casefold() not in item.text().casefold())
 
     def pick(self, name):
+        if self.section == "sticks" and name in ("L3", "R3"):
+            self.search.clear()
+            self.controls.setCurrentRow(22 if name == "L3" else 26)
+            return
         if name in DRAWING_NAMES:
+            if not self.includes(DRAWING_NAMES.index(name)):
+                return
             self.search.clear()
             self.controls.setCurrentRow(DRAWING_NAMES.index(name))
 

@@ -1,4 +1,26 @@
-# Hybrid 0.1.0-alpha.9 — USB handoff repair
+# Hybrid 0.1.0-beta.1 — preserved modes and feature-first Studio
+
+**First beta candidate; offline validated, physical acceptance pending.** The owner requested retaining all current modes and dropping gyro routing if it requires sacrificing working features. This build keeps native Home+B, Xbox-compatible Home+X, Hybrid Home+Y, Bluetooth slots, USB/receiver modes, rumble, schema-5 Normal/Quick mappings, RGB profiles and the alpha.9 USB handoff fix. Its Bluetooth attribute values, runtime pointers and report maps are independently compared with alpha.9. No new pairing is required when upgrading from alpha.9; Bluetooth identity/map and journal schema are unchanged.
+
+Safe cleanup shares Studio's existing CCITT CRC implementation with the journal and reuses identical name/zero bytes in the GATT data. This saves **80 bytes**, reducing the main cave to **12,130 / 12,224 bytes**, with **764 / 768** in the secondary cave and **412 / 448** runtime RAM. Bootloader, LED-peer firmware, calibration and native profile sectors remain protected. No flash area or mode was sacrificed. The beta identity uses the high bit of the existing development byte (129 = beta.1); Studio **0.3.7** recognizes it while retaining alpha compatibility.
+
+Studio **0.3.7** presents **Lighting → Buttons & keys → Sticks → Mouse → Triggers → Motion / vibration → Profiles**. Mapping features have a second **Normal / While holding [button]** row. Hold-button setup is next to those held assignments. Lighting remains shared by both layers as previously agreed. Startup profile and the Quick-copy helper are in Profiles. Reload/Import/Export remain beside the editing-profile selector; draft status and Save stay at the bottom. Reconnect review and ring-fill controls remain available. The UI also works with alpha.8/.9 without reflashing.
+
+The tabs do not imply full stock-settings parity. **Independent Hybrid analog stick/trigger limits, motor-strength/trigger-vibration adjustments and gyro routing are not implemented.** Sticks/Triggers currently edit their digital mappings; Mouse edits the existing stick-pointer behavior. Motion / vibration explains the boundary and links to the working motor tests. Customize continues editing the separate stock USB/receiver profile bank.
+
+## Gyro decision and prototype
+
+The isolated [motion prototype](../motion/README.md) implements relative gyro mouse and gyro-to-either-stick math, with clean hold/release/reconnect barriers. It is **not linked into this firmware** and produces no flashable artifact. The core alone measures **366 TC32 bytes** without configuration storage/integration, against **94 main-cave bytes free** after cleanup. The owner chose to keep all modes rather than fit gyro by removing features. Gyro is excluded from beta.1; no claim is made that the controller hardware cannot support it. Bench calibration, physical axes and end-to-end firmware integration remain unqualified.
+
+## Install and qualify
+
+1. Save/export drafts and reopen Studio to load **0.3.7**. In Firmware use **Reload local builds** and select **0.1.0-beta.1**. The binary changes are cleanup/versioning; updating Studio alone provides the new editor layout.
+2. Follow the normal wired-bootloader backup/validation and separate install confirmation. The agent does not flash automatically. Keep a complete backup and exported Hybrid settings.
+3. After installation, power-cycle and reconnect. From alpha.9, keep the existing Hybrid pairing. Check gamepad, keyboard/mouse, profile/Quick transitions, battery, independent motor tests/stop, RGB and USB hot-plug/unplug. Check native/Home+X and USB/receiver paths as well. The beta label does not substitute for physical qualification.
+
+Build sources retain the historical `controller/hybrid/alpha` directory for compatibility. The compiled public patch and sanitized provenance are prepared locally; GitHub catalog publication still needs authenticated access. See [validation evidence](../../../docs/testing.md) and [recovery](../../../docs/recovery.md).
+
+## Alpha.9 — USB handoff repair
 
 **Experimental; offline validated, physical hot-plug test pending.** The owner reports that alpha.8's gamepad, keyboard/mouse, rumble and profile lighting work on their setup. They identified a remaining Bluetooth-to-USB handoff issue: the wired bank can reload after USB enumeration but before the stock USB-active flag is set, allowing Hybrid lighting to overwrite the new wired packet. Alpha.9 gates Hybrid using the existing host-configured USB transport check as well as the active flag. It preserves the two-service Elite descriptor, Bluetooth identities/pairings, schema-5 mappings, lighting and Quick Layers. No new hook or flash region is added. It uses the same 12,210 / 12,224-byte main cave, 764 / 768-byte Elite cave and 412 / 448-byte runtime.
 

@@ -53,6 +53,12 @@ def release(monkeypatch, tmp_path):
     return catalog, patch
 
 
+def test_catalog_accepts_beta_version(release):
+    catalog, _ = release
+    catalog["releases"][0]["version"] = "0.1.0-beta.1"
+    assert feed._catalog(json.dumps(catalog))[0]["version"] == "0.1.0-beta.1"
+
+
 def test_refresh_pins_hashes_and_offline_cache(release, monkeypatch):
     catalog, patch = release
     requested = []

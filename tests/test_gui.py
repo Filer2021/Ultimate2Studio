@@ -615,6 +615,60 @@ def test_hybrid_profile_lighting_has_four_modes_and_keeps_drafts(win, monkeypatc
     page.deleteLater()
 
 
+def test_hybrid_feature_first_tabs_keep_normal_and_held_edits(win, monkeypatch):
+    from dataclasses import replace
+    from PySide6.QtWidgets import QLabel
+    from studio.hybrid_page import HybridPage
+
+    saved = replace(hybrid_snapshot(), schema=5, lighting=(bytes(128),) * 3)
+    page = HybridPage(None, None, saved)
+    page.show()
+    QApplication.processEvents()
+    assert [page.features.tabText(i).replace("&&", "&") for i in range(7)] == [
+        "Lighting", "Buttons & keys", "Sticks", "Mouse", "Triggers", "Motion / vibration", "Profiles"
+    ]
+    assert not page.layers.isVisible() and not page.dirty()
+    page.features.setCurrentIndex(1)
+    assert page.layers.isVisible() and not page.editor.tabs.tabBar().isVisible()
+    assert page.editor.controls.item(6).isHidden()
+    page.editor.controls.setCurrentRow(20)
+    page.editor.set_kind(2)
+    normal = bytes(page.profiles[0])
+    page.layers.setCurrentIndex(1)
+    page.quick_enabled.setChecked(True)
+    page.quick_hold.setCurrentIndex(19)
+    assert page.layers.tabText(1) == "While holding PL"
+    page.quick_editor.controls.setCurrentRow(20)
+    page.quick_editor.set_kind(3)
+    assert page.quick_profiles[0][80:84] == bytes((3, 1, 0, 0))
+    assert bytes(page.profiles[0]) == normal
+    page.features.setCurrentIndex(3)
+    page.quick_editor.stick_fields[0]["mode"].setCurrentIndex(1)
+    assert page.quick_profiles[0][120] == 1 and page.profiles[0][120] == 0
+    page.features.setCurrentIndex(4)
+    assert not page.quick_editor.controls.item(6).isHidden()
+    assert page.quick_editor.controls.item(20).isHidden()
+    page.layers.setCurrentIndex(0)
+    page.editor.controls.setCurrentRow(6)
+    page.editor.set_kind(2)
+    assert page.profiles[0][24] == 2
+    page.features.setCurrentIndex(2)
+    assert page.editor.controls.currentRow() >= 22
+    page.features.setCurrentIndex(5)
+    assert not page.layers.isVisible()
+    assert "does not yet store" in " ".join(
+        w.text() for w in page.bodies.currentWidget().findChildren(QLabel)
+    )
+    page.features.setCurrentIndex(0)
+    assert not page.layers.isVisible()
+    page.selector.setCurrentIndex(1)
+    page.selector.setCurrentIndex(0)
+    assert page.profiles[0][80] == 2 and page.quick_profiles[0][80] == 3
+    page.features.setCurrentIndex(6)
+    assert page.start.isVisible()
+    page.deleteLater()
+
+
 def test_hybrid_page_is_embedded_and_navigation_retains_draft(win, monkeypatch):
     from PySide6.QtWidgets import QDialog
     from PySide6.QtGui import QCloseEvent
@@ -637,8 +691,13 @@ def test_hybrid_page_is_embedded_and_navigation_retains_draft(win, monkeypatch):
     assert all(page.profile_card.isAncestorOf(b) for b in page.file_actions.values())
     assert win.save_bar.findChildren(QPushButton) == [win.save_configuration]
     assert not page.quick_enabled.isVisible()
+    page.features.setCurrentIndex(1)
     page.views.setCurrentIndex(1)
-    assert page.quick_enabled.isVisible() and page.copy_quick_button.isVisible()
+    assert page.quick_enabled.isVisible()
+    assert not page.copy_quick_button.isVisible()
+    page.features.setCurrentIndex(6)
+    assert page.copy_quick_button.isVisible()
+    page.features.setCurrentIndex(1)
     page.views.setCurrentIndex(0)
     assert not page.dirty() and not win.save_configuration.isEnabled()
     page.start.setCurrentIndex(2)

@@ -1,5 +1,11 @@
 # Project and firmware distribution
 
+## Local Studio 0.3.7 / Hybrid beta.1
+
+The first beta candidate retains the alpha.9 feature set and every input/connection mode. Shared CRC code and identical GATT name/idle data recover 80 bytes. The journal remains schema 5, Bluetooth values/report maps remain equivalent to alpha.9 and pairing identity is retained. The existing development byte uses its high bit for beta stage; Studio 0.3.7 and both local/GitHub catalog readers recognize beta versions. The public patch/provenance are prepared locally; publication remains pending authenticated access.
+
+Hybrid Settings is now feature-first with a Normal/held second row for mapping categories. Profiles holds startup and Quick-copy options. No third row of nested mapping tabs remains. Gyro and stock tuning parity are explicitly unavailable; a tested gyro core is kept separately as unintegrated research. It requires 366 bytes before integration, versus 94 bytes free. The owner chose retaining working modes over gyro. No firmware/settings were installed or changed by the agent.
+
 ## Local Studio 0.3.6 / Hybrid alpha.9
 
 Hybrid Settings now uses Customize's profile-card/tab arrangement, with Reload/Import/Export at the top and draft status/Save at the bottom. Reconnect and review reads and compares the saved baseline before offering to save a retained draft. Both RGB editors support filling either or both rings, followed by individual LED edits. These application changes also work with alpha.8.

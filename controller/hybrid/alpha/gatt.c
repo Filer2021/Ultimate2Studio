@@ -42,7 +42,8 @@ D(d_rumble, 0x0e, 0x1f, 0x4d);
 D(d_aux_info, 2, 0x23, 0x4a);
 D(d_aux_map, 2, 0x25, 0x4b);
 D(d_aux_control, 4, 0x27, 0x4c);
-static const uint8_t device_name[] = {'8','B','i','t','D','o',' ','H','y','b','r','i','d'};
+/* The advertised name is already the exact GAP/DIS string. */
+#define device_name (sw1_adv_data + 15)
 /* Gamepad identity and descriptor match community Home+X. Keyboard/mouse
  * have their own HOGP service so they cannot merge into the gamepad node. */
 static const uint8_t appear[] = {0xc4, 3},
@@ -50,8 +51,8 @@ static const uint8_t appear[] = {0xc4, 3},
                      info[] = {0x11, 1, 0, 2};
 static const uint8_t ref_pad[] = {1, 1}, ref_key[] = {6, 1},
                      ref_mouse[] = {7, 1}, ref_rumble[] = {3, 2};
-static const uint8_t idle[9] = {0};
 static const uint8_t neutral[38] = {0, 128, 0, 128, 0, 128, 0, 128};
+#define idle (neutral + 8)
 #ifdef HOST_TEST
 #define RP(field) ((uint8_t *)&HA->field)
 #else

@@ -80,8 +80,10 @@ def identity(payload):
         f"-dev.{development}" if development else ""
     )
     if payload[5] == 3:
+        stage = "beta" if development & 0x80 else "alpha"
+        number = development & 0x7F
         version = f"{major}.{minor}.{patch}" + (
-            f"-alpha.{development}" if development else ""
+            f"-{stage}.{number}" if development else ""
         )
     return Identity(
         version,

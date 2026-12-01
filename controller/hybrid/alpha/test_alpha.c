@@ -483,6 +483,10 @@ static void runtime_tests(void) {
   CHECK(pnp[0] == 2 && pnp[1] == 0x5e && pnp[2] == 4 && pnp[3] == 5 &&
         pnp[4] == 0x0b);
   CHECK(sw1_gatt_table[0x13].attNum == 14 && sw1_gatt_table[0x21].attNum == 15);
+  CHECK(sw1_gatt_table[3].attrLen == 13 &&
+        !memcmp(sw1_gatt_table[3].pAttrValue, "8BitDo Hybrid", 13));
+  CHECK(sw1_gatt_table[0x0c].attrLen == 6 &&
+        !memcmp(sw1_gatt_table[0x0c].pAttrValue, "8BitDo", 6));
   CHECK(sw1_gatt_table[0x1d].pAttrValue[0] == 1 &&
         sw1_gatt_table[0x2b].pAttrValue[0] == 6 &&
         sw1_gatt_table[0x2f].pAttrValue[0] == 7);
@@ -943,7 +947,7 @@ int main(void) {
   management_tests();
   usb_profile_tests();
   lighting_tests();
-  printf("Hybrid alpha: %u checks passed; runtime RAM %zu/%u bytes; no "
+  printf("Hybrid firmware: %u checks passed; runtime RAM %zu/%u bytes; no "
          "hardware IO\n",
          checks, sizeof(ha_runtime), HA_RAM_RESERVE);
   return 0;

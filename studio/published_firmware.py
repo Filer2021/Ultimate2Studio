@@ -95,7 +95,7 @@ def _catalog(raw):
             or entry.get("community_revision") != fw.PIN
             or entry.get("base_image_sha256") != fw.boot.STOCK_IMAGE_SHA256
             or entry.get("build_id") != entry.get("source_sha256", "")[:16]
-            or not re.fullmatch(r"\d+\.\d+\.\d+-alpha\.\d+", entry.get("version", ""))
+            or not re.fullmatch(r"\d+\.\d+\.\d+-(?:alpha|beta)\.\d+", entry.get("version", ""))
             or not re.fullmatch(r"[0-9a-f]{40}", entry.get("artifact_revision", ""))
             or not re.fullmatch(
                 r"firmware/releases/[a-z0-9.-]+/[a-z0-9.-]+\.patch\.json",

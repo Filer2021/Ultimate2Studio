@@ -112,6 +112,10 @@ def integrate(source, build_id):
         '#include "management.h"',
         '#include "management.h"\n#include "alpha.h"\nextern int ha_command(uint8_t,const uint8_t *,unsigned,uint8_t *,uint8_t *);',
     )
+    management = function(
+        management, "uint16_t studio_crc(", "int studio_management(",
+        "uint16_t studio_crc(const uint8_t *p, unsigned n) { return ha_crc(p,n); }",
+    )
     management = replace(
         management,
         "#ifdef SW1_MODE\n                    1u,\n#else\n                    2u,\n#endif",
@@ -125,7 +129,7 @@ def integrate(source, build_id):
     management = replace(
         management,
         "1u, 0u, 1u, 0u, 1u, /* Wireless model, 0.1.0 development build 1 */",
-        "1u, 0u, 1u, 0u, 9u, /* Wireless model, 0.1.0 alpha build 9 */",
+        "1u, 0u, 1u, 0u, 129u, /* Wireless model, 0.1.0 beta build 1 (high bit) */",
     )
     management = replace(
         management,

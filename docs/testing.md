@@ -1,5 +1,13 @@
 # Test plan and validation record
 
+## Studio 0.3.7 / Hybrid beta.1
+
+The owner reports alpha.9 working as expected and requests feature-first navigation plus optional gyro with no sacrificed modes. UI tests cover feature order, scoped button/stick/trigger lists, retained Normal/held drafts, dynamic hold labels, shared lighting, global profile startup and old schema compatibility. Default-window screenshots are inspected offscreen; owner visual acceptance is still needed.
+
+The firmware keeps schema 5 and all modes. Shared CRC/name/idle optimizations reduce the main cave by 80 bytes (12,130 / 12,224); secondary use remains 764 / 768 and runtime 412 / 448. Actual GATT values, runtime addresses and descriptors are compared against reconstructed alpha.9, independently of placement changes. A tampered exposed value must fail that comparison. Existing checks retain exact stock reconstruction, protected peer/calibration areas, callback/USB gates, journal interruptions and stock restoration. The application suite passes **145 tests** and the C suite **259,358 checks** under ASan/UBSan. Two independent beta.1 images match SHA-256 `a8d44bac3b82824b85119cc682f514e9551dd9143a9a6b05f5f5edac6cc8ee51`; firmware hardware testing is pending.
+
+The isolated gyro prototype passes **38,543 checks** and compiles to 366 TC32 bytes without helper dependencies. It is excluded from the offered firmware. Tests verify its runner emits no firmware manifest/patch and marks the result non-flashable. No gyro behavior is claimed on hardware. Motion/range/motor configuration parity remains unimplemented and the UI says so.
+
 ## Studio 0.3.6 / Hybrid alpha.9
 
 Owner evidence: alpha.8 operates successfully on their setup, including Steam/Studio plus and minus, with a browser tester missing minus. They reported disabled Save after connection-mode changes and a stale wired profile after Hybrid-to-USB hot-plug. These are the triggers for the changes below; alpha.9 physical acceptance remains pending.

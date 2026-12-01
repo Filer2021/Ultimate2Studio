@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Hybrid alpha offline from exact stock v1.10. Never opens hardware."""
+"""Build Hybrid firmware offline from exact stock v1.10. Never opens hardware."""
 
 import argparse
 import hashlib
@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 UPSTREAM = ROOT / "controller/upstream"
 PIN = "981188b7044a1e8a1315e0fee195683ee29588ee"
-VERSION = "0.1.0-alpha.9"
+VERSION = "0.1.0-beta.1"
 
 
 def prepare(output):
@@ -151,7 +151,7 @@ def main():
         "source_sha256": digest,
         "build_id": digest[:16],
         "protocol": 1,
-        "minimum_studio": "0.3.5",
+        "minimum_studio": "0.3.7",
         "patch": patch.name,
         "patch_sha256": hashlib.sha256(patch.read_bytes()).hexdigest(),
         "image_sha256": doc["patched_image_sha256"],
@@ -159,7 +159,7 @@ def main():
         "hardware_tested": False,
         "validation_status": "offline-passed",
         "validation": validation,
-        "stage": "alpha",
+        "stage": "beta",
         "compiler": subprocess.check_output(
             [str(compiler / "tc32-elf-gcc"), "--version"], text=True
         ).splitlines()[0],
@@ -208,7 +208,7 @@ def main():
             indent=2,
         )
     )
-    print("Offline-tested alpha, hardware untested. No device was opened or flashed.")
+    print("Offline-tested beta, hardware untested. No device was opened or flashed.")
 
 
 if __name__ == "__main__":

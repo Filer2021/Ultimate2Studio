@@ -1,9 +1,47 @@
 """Independent checks using Studio's installation validator. Offline only."""
 
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
+
+
+def validate_gatt_parity(root, stock, target, symbols):
+    """Compare actual flash/RAM values exposed to hosts, ignoring code placement."""
+    from studio import firmware as fw
+    baseline = root / "firmware/releases/0.1.0-alpha.9/hybrid-0.1.0-alpha.9.patch.json"
+    old = fw.boot.apply_patch_file(stock, baseline)
+
+    def table(image, address):
+        def data(pointer, length):
+            if 0x5000 <= pointer < 0x1ca68:
+                start = pointer - 0x5000
+                if start + length > len(image):
+                    raise ValueError("GATT value exceeds the application.")
+                return bytes(image[start:start + length])
+            return pointer  # Runtime fields must retain their exact address.
+
+        result = []
+        for index in range(48):
+            offset = address - 0x5000 + index * 24
+            group, permission, uuid_len, length, uuid, value, write, read = (
+                struct.unpack_from("<HBBIIIII", image, offset)
+            )
+            result.append((group, permission, uuid_len, length,
+                           data(uuid, uuid_len), data(value, length), bool(write), bool(read)))
+        return result
+
+    # The distinctive zero-initialized root and first service are unique.
+    prefix = bytes.fromhex("2f00") + bytes(22) + bytes.fromhex("0500010202000000")
+    positions = [m.start() + 0x5000 for m in re.finditer(re.escape(prefix), old)]
+    current = re.search(r"^([0-9a-f]+) [RrTt] sw1_gatt_table$", symbols, re.MULTILINE)
+    if (
+        len(positions) != 1
+        or not current
+        or table(old, positions[0]) != table(target, int(current[1], 16))
+    ):
+        raise ValueError("Hybrid GATT values or runtime pointers changed from alpha.9.")
 
 
 def validate_rumble_pointer(target, symbols):
@@ -84,6 +122,7 @@ def validate(root, source, stock_path, patch_path, compiler):
         [str(compiler / "tc32-elf-nm"), "--defined-only", str(elf)], text=True
     )
     validate_rumble_pointer(target, symbols)
+    validate_gatt_parity(root, stock, target, symbols)
     disassembly = (elf.parent / "patch.dis").read_text()
     validate_usb_profile_gates(stock, target, disassembly)
     match = re.search(
@@ -104,6 +143,7 @@ def validate(root, source, stock_path, patch_path, compiler):
         "stack_reserved": True,
         "irq_queues_only": True,
         "rumble_callback_resolved": True,
+        "alpha9_gatt_values_preserved": True,
         "usb_profile_gates_resolved": True,
         "physical_transport_accessor_preserved": True,
         "lighting_packet_gate_resolved": True,

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Test/measure the unintegrated gyro prototype. Never opens a controller."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "controller/hybrid/motion"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--host-only", action="store_true")
+    args = parser.parse_args()
+    output = args.output.expanduser().resolve()
+    if output.exists() or output.is_relative_to(ROOT) or any(
+        (p / ".git").exists() for p in (output, *output.parents)
+    ):
+        parser.error("Use a new private output directory outside Git.")
+    output.mkdir(mode=0o700, parents=True)
+    host = output / "test-motion"
+    subprocess.run([
+        "cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+        "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
+        str(SOURCE / "motion.c"), str(SOURCE / "test_motion.c"), "-o", str(host),
+    ], check=True)
+    tests = subprocess.check_output([str(host)], text=True)
+    (output / "tests.txt").write_text(tests)
+    report = {"prototype_only": True, "flashable": False, "host_tests": tests.strip()}
+    digest = hashlib.sha256()
+    for source in sorted(SOURCE.glob("*")):
+        if source.suffix in (".c", ".h"):
+            digest.update(source.name.encode() + b"\0" + source.read_bytes())
+    report["source_sha256"] = digest.hexdigest()
+    if not args.host_only:
+        compiler = Path(os.environ.get("TC32_BIN", Path.home() / ".local/opt/ultimate2-tc32/bin"))
+        obj = output / "motion.o"
+        subprocess.run([
+            str(compiler / "tc32-elf-gcc"), "-std=gnu99", "-Os", "-Wall", "-Werror",
+            "-ffreestanding", "-fno-builtin", "-fno-jump-tables", "-fno-tree-pre",
+            "-Wframe-larger-than=600", "-ffunction-sections", "-fdata-sections",
+            "-c", str(SOURCE / "motion.c"), "-o", str(obj),
+        ], check=True)
+        sizes = subprocess.check_output([str(compiler / "tc32-elf-size"), "-A", str(obj)], text=True)
+        (output / "sections.txt").write_text(sizes)
+        code = sum(int(row.split()[1]) for row in sizes.splitlines()
+                   if row.startswith((".text", ".rodata")))
+        undefined = subprocess.check_output([str(compiler / "tc32-elf-nm"), "-u", str(obj)], text=True)
+        for version in ("0.1.0-beta.1", "0.1.0-alpha.9"):
+            path = ROOT / "firmware/releases" / version / "provenance.json"
+            if path.exists():
+                provenance = json.loads(path.read_text())
+                break
+        main_size = next(s["size"] for s in provenance["sections"] if s["name"] == ".cave")
+        report.update(tc32_code_bytes=code, additional_helpers=undefined.splitlines(),
+                      baseline_version=version, baseline_main_free_bytes=12224 - main_size,
+                      fits_baseline_main=code <= 12224 - main_size and not undefined.strip())
+    (output / "motion-probe.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
