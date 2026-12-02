@@ -3,6 +3,76 @@
   "repository": "Filer2021/Ultimate2Studio",
   "releases": [
     {
+      "version": "0.1.1-alpha.2",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "a87ed865d3ec27c7355c8b89afafe4c27e76c86c96589d0d4a3c52532cb7859b",
+      "image_sha256": "476f3fb64c29a3cc5198cf24cd0cff948448dd40626a30c1ea6f9bdec1f6cd64",
+      "source_sha256": "e8ea8140d07fa595913fe6d952c3cb77f28b6a2508c8da8b4619781b10ad9d82",
+      "build_id": "e8ea8140d07fa595",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "476f3fb64c29a3cc5198cf24cd0cff948448dd40626a30c1ea6f9bdec1f6cd64",
+        "full_hybrid_gatt_verified": true,
+        "native_gatt_only_reviewed_fields": true,
+        "tail_after_complete_peer": true,
+        "tail_data_only": true,
+        "subscription_irq_queues_only": true,
+        "subscription_main_gate_verified": true,
+        "runtime_bytes": 424,
+        "native_map_overlay_address": 8683068,
+        "sidecar_bytes": 12,
+        "sector_simulation": {
+          "sector_count": 13,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "hardware_tested": false
+        },
+        "source_round_trips": [
+          {
+            "sector_count": 12,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "ac513105e8a1fb4ece8ffc807674572cbfda757a0ca07d1c7ef41dcd838c71f5",
+            "hardware_tested": false
+          },
+          {
+            "sector_count": 10,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+            "hardware_tested": false
+          }
+        ]
+      },
+      "minimum_studio": "0.4.5",
+      "artifact_revision": "100039817e08e6d3f69927c868d9cfd92fe6490a",
+      "patch": "firmware/releases/0.1.1-alpha.2/hybrid-0.1.1-alpha.2.patch.json",
+      "owner_tested_linux": false,
+      "owner_tested_windows": false,
+      "status_revision": 1,
+      "recommendation": "full-series-candidate",
+      "compatibility_note": "FULL SERIES CANDIDATE \u2014 hardware acceptance pending. Restores four BT host slots, Home+X standalone Series, Home+B native DInput, remembered mode/slot and receiver preferences. Keeps all three Hybrid Normal/Quick pairs, RGB, pointer/wheel and shared tuning. Uses alpha.1\u2019s owner-tested Windows/Linux core protocol, but this restored integration needs physical mode/slot/reconnect/rumble checks. Requires Studio 0.4.5 for Series input/rumble and the reviewed native map-length/descriptor-tail layout. Standalone Series needs fresh pairing. Hybrid Down identity/subscriptions migrate from alpha.1; use a separate slot for each host. Series has standard Xbox controls; use native DInput for independent gamepad extras/motion. Pre-v6 pairing prefixes remain read-only. See docs/hybrid-full.md. Existing settings schemas and application extent are unchanged; keep backups and perform Studio backup/validation before installing."
+    },
+    {
       "version": "0.1.1-alpha.1",
       "target": "ultimate2-wireless-controller",
       "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
