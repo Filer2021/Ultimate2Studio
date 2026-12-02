@@ -100,3 +100,9 @@ The separate **0.1.1-alpha.1** candidate now implements the Series gamepad forma
 ### Initial test-2 result — 2026-12-02
 
 The owner installed `0.1.1-alpha.1` and connected to the Windows laptop through Bluetooth Home + Y. They report successful detection and correct axes in the browser gamepad tester. This closes the reported first-pairing browser-axis failure for this test on that laptop. It does not yet establish the native XInput slot or keyboard/mouse, Quick Layer, bonded reconnect, rumble and Linux regression acceptance. The alpha remains experimental and beta.3 retains its existing compatibility warning. Firmware bytes and Studio version are unchanged by this status update.
+
+### Core test-2 path accepted on the owner's Windows laptop — 2026-12-02
+
+After the saved configuration was restored, the owner confirms keyboard, mouse, XInput/gamepad and disconnect/reconnect work in `0.1.1-alpha.1` Bluetooth Hybrid. In a separate explicit check they confirm Steam vibration works, stops and keeps the Bluetooth link up. These are physical owner observations on the same laptop; no new raw XInput capture was supplied. Full feature/profile coverage and Linux regression for this image remain pending. The catalog now records Windows core acceptance while keeping the image experimental and beta.3 as the existing Linux-tested recommendation.
+
+Home + B/X and arrow-slot selection are deliberately disabled in this isolated single-personality/Down-slot image. Their reported absence is expected. Restoring full Bluetooth modes/slots requires a later implementation and code-space/behavior validation. This evidence/status update changes neither firmware bytes nor Studio version.

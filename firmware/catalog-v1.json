@@ -65,10 +65,10 @@
       "artifact_revision": "3d46b45a5f1ebd23d56cbee6f042d12ee7aee57f",
       "patch": "firmware/releases/0.1.1-alpha.1/hybrid-0.1.1-alpha.1.patch.json",
       "owner_tested_linux": false,
-      "owner_tested_windows": false,
+      "owner_tested_windows": true,
       "recommendation": "windows-experiment",
-      "status_revision": 2,
-      "compatibility_note": "WINDOWS TEST 2 \u2014 owner confirms first-pairing browser detection and correct gamepad axes on Windows 11. Keyboard/mouse, bonded reconnect and rumble acceptance pending. Series-format gamepad + separate keyboard/mouse with reconnect subscription persistence; rumble retained but needs physical testing. One Bluetooth personality, fixed Down test slot: start Home + Y and pair afresh. Other BT modes/slots unavailable until rollback. No independent gamepad paddle bits; extras can map to keyboard/mouse/standard buttons or activate Quick Layers. USB/receiver inputs, three Hybrid profiles, Quick Layers, RGB, pointer/wheel and shared tuning retained. Studio 0.4.4 configures over USB; its BT live diagram/motor diagnostics do not recognize this new Series identity. Receiver preference UI commands omitted; physical shortcuts retained. Keep profile exports and beta.3 rollback. See docs/windows-hybrid-test.md on GitHub. This is not the Linux-tested beta.3 recommendation.",
+      "status_revision": 3,
+      "compatibility_note": "WINDOWS TEST 2 \u2014 owner-tested core Hybrid path on one Windows 11 laptop: gamepad/XInput, keyboard/mouse, disconnect/reconnect and Steam rumble without link loss. Linux regression and full profile/Quick Layer/wheel/RGB coverage pending. One Bluetooth personality, fixed Down test slot: Home + Y. Other BT modes and arrow-slot selection are intentionally disabled until a later build or rollback. No independent gamepad paddle bits; extras can map to keyboard/mouse/standard buttons or activate Quick Layers. USB/receiver inputs and three Hybrid profiles retained. Studio 0.4.4 configures over USB; its BT live diagram/motor diagnostics do not recognize this Series identity. Receiver preference UI commands omitted; physical shortcuts retained. Keep profile exports and beta.3 rollback. See docs/windows-hybrid-test.md on GitHub. Status update only; no reflash required.",
       "owner_observations": [
         {
           "date": "2026-12-02",
@@ -82,8 +82,26 @@
             "native XInput diagnostic capture",
             "Linux regression acceptance of this image"
           ]
+        },
+        {
+          "date": "2026-12-02",
+          "platform": "Windows 11",
+          "transport": "Bluetooth Hybrid, Home + Y",
+          "result": "After configuration restoration, owner confirms keyboard, mouse, XInput/gamepad and reconnect. Owner separately confirms Steam rumble works and the link stays connected. Arrow-slot and Home+B/X selection do not work, as expected for this single-personality test build.",
+          "remaining": [
+            "Linux regression acceptance of this image",
+            "exhaustive three-profile, Quick Layer, wheel and RGB coverage",
+            "restore other Bluetooth modes/slots in a later build; verify fit and behavior"
+          ]
         }
-      ]
+      ],
+      "owner_acceptance": {
+        "date": "2026-12-02",
+        "platforms": [
+          "Windows"
+        ],
+        "scope": "Owner Windows 11 laptop: Hybrid gamepad/XInput, keyboard and mouse work after saved profiles were restored; input works again after disconnect/reconnect. A short Steam vibration ping works, stops and keeps the Bluetooth connection. This qualifies the reported core path on this laptop only. Other BT personalities/host slots are intentionally absent from this test; Linux regression and exhaustive three-profile/Quick Layer/wheel/RGB coverage remain pending."
+      }
     },
     {
       "version": "0.1.0-beta.3",

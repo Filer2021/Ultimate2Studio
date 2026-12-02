@@ -1,12 +1,18 @@
 # Windows Hybrid test 2 — 0.1.1-alpha.1
 
-This is an **experimental controller firmware**, not a Studio update or a stable-beta replacement. It targets **Ultimate 2 Wireless**, not Ultimate 2 Bluetooth or its receiver. The goal is to test the working community Xbox Series Bluetooth format together with Studio's keyboard/mouse mappings, then compare first pairing and bonded reconnect. Windows hardware acceptance is **pending**.
+This is an **experimental controller firmware**, not a Studio update or a stable-beta replacement. It targets **Ultimate 2 Wireless**, not Ultimate 2 Bluetooth or its receiver. The goal is to test the working community Xbox Series Bluetooth format together with Studio's keyboard/mouse mappings, then compare first pairing and bonded reconnect. The owner has confirmed the **core Windows Hybrid path** on one laptop; Linux regression and complete feature coverage remain pending.
 
 Credit: this experiment modifies [ClosetPie107 and contributors' community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). The existing patch/bootloader integration is pinned to `981188b7044a1e8a1315e0fee195683ee29588ee`; the Series descriptor and rumble strength calculation come from revision `80fa983b7acfe44ee83dfb2a1b2adf657053edf9`. Both are MIT licensed. This is an independent Studio modification, not an upstream release.
 
 ## Initial owner result — 2026-12-02
 
 After installing this image and starting Bluetooth with Home + Y, the owner reports that the Windows laptop and browser gamepad tester detect the controller and **all axes respond correctly**. This is the first-pairing browser result. Keyboard/mouse/Quick Layers, power-cycle reconnect without re-pairing, vibration without link loss, a native XInput capture and Linux regression checks remain pending for this image. It remains an experimental alpha; the older community baseline acceptance is separate.
+
+## Follow-up owner result — 2026-12-02
+
+After restoring the saved regular/Hybrid configuration over USB, the owner confirms **keyboard, mouse and XInput/gamepad work on Windows and work again after disconnect/reconnect**. They separately confirm a short **Steam vibration ping works, stops and keeps the link connected**. These are owner observations on the same Windows 11 laptop, not a new diagnostic capture or qualification of every Windows adapter/host. Full three-profile/Quick Layer/wheel/RGB coverage and a Linux regression pass on this image remain to be established.
+
+The owner also tried Home + B/X and the arrow-based host selection: these do not change Bluetooth mode/slot in this image, **by design**. They were removed to fit the isolated test; their absence does not indicate a new Windows fault. Recovering space and restoring those modes/slots is follow-up firmware work, not part of this image's acceptance. Firmware bytes are unchanged by recording these results.
 
 ## What changes
 

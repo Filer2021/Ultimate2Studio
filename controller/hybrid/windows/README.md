@@ -1,6 +1,6 @@
 # Isolated Windows Hybrid experiment
 
-**0.1.1-alpha.1** is a separate offline-validated test image. It retains the existing mapper, Quick Layers, three RGB profiles, pointer/wheel and USB configuration while replacing the older Bluetooth gamepad format with the community's Windows-tested **Series** descriptor. It queues authenticated per-pairing CCCDs into a small journal sidecar to test bonded reconnect. **Real Windows/Linux hardware acceptance is pending.** Production beta.3 sources are unchanged.
+**0.1.1-alpha.1** is a separate offline-validated test image. It retains the existing mapper, Quick Layers, three RGB profiles, pointer/wheel and USB configuration while replacing the older Bluetooth gamepad format with the community's Windows-tested **Series** descriptor. It queues authenticated per-pairing CCCDs into a small journal sidecar to test bonded reconnect. **The owner confirms the core Windows gamepad/keyboard/mouse/reconnect/rumble path on one laptop; Linux regression and full feature coverage remain pending.** Production beta.3 sources are unchanged.
 
 Read the [test restrictions, installation, backup/rollback and Windows checklist](../../../docs/windows-hybrid-test.md) before installing. In particular, this image offers one BT personality in the Down host slot, no independent gamepad paddle bits, and no receiver preference commands. Physical extras remain usable for keyboard/mouse/standard gamepad remaps and Quick Layers.
 
