@@ -25,7 +25,7 @@ base_prepare = module("full_windows_prepare_api", WINDOWS / "prepare.py")
 replace = base_prepare.replace
 PIN = base_prepare.PIN
 WINDOWS_PIN = base_prepare.WINDOWS_PIN
-VERSION = "0.1.1-beta.3"
+VERSION = "0.1.1-beta.4"
 
 
 def prepare(output):
@@ -109,7 +109,7 @@ def prepare(output):
     s = replace(
         s,
         "1u, 0u, 1u, 0u, 131u, /* Wireless model, 0.1.0 beta build 3 (high bit) */",
-        "1u, 0u, 1u, 1u, 131u, /* Wireless model, Series Hybrid 0.1.1-beta.3 */",
+        "1u, 0u, 1u, 1u, 132u, /* Wireless model, Series Hybrid 0.1.1-beta.4 */",
     )
     (p / "studio_management.c").write_text(s)
     r = (p / "runtime.c").read_text()
@@ -144,14 +144,7 @@ def prepare(output):
     management = (p / "management.c").read_text()
     management = replace(management, "    ha_zero(HA->uploaded, 16);", "    ha_zero(HA->uploaded, 16);\n    HA->upload_owned = 1;")
     (p / "management.c").write_text(management)
-    usb = (p / "usb.c").read_text()
-    usb = replace(usb, "HA->light_applied = HA->light_current = 255;", "HA->light_applied = 255;")
-    usb = replace(
-        usb,
-        "  if (!CONNECTED && HA->magic == HA_INIT_MAGIC) {",
-        "  if (!CONNECTED && HA->magic == HA_INIT_MAGIC) {\n    if (HA->upload_owned) {\n      ha_zero((void *)&HA->sub, sizeof(HA->sub));\n      HA->upload_owned = 0;\n    }",
-    )
-    (p / "usb.c").write_text(usb)
+    (p / "usb.c").write_bytes((HERE / "usb.c").read_bytes())
     elite = (p / "elite.c").read_text()
     elite += "\n" + (HERE / "native.c").read_text()
     (p / "elite.c").write_text(elite)

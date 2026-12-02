@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "app_reconstructed": true,
+  "checksums_verified": true,
+  "peer_preserved": true,
+  "no_undefined_symbols": true,
+  "stack_reserved": true,
+  "irq_queues_only": true,
+  "rumble_callback_resolved": true,
+  "usb_profile_gates_resolved": true,
+  "physical_transport_accessor_preserved": true,
+  "lighting_packet_gate_resolved": true,
+  "shared_tuning_stock_abi_verified": true,
+  "supervisor_stack_bytes": 1568,
+  "single_frame_limit": 600,
+  "hardware_tested": false,
+  "application_sha256": "6cccaed3c3d1f4c0b768c19a8d163f0c8a90188a4c83e0145bb9664a2cc2bb51",
+  "full_hybrid_gatt_verified": true,
+  "native_gatt_only_reviewed_fields": true,
+  "tail_after_complete_peer": true,
+  "tail_data_only": true,
+  "subscription_irq_queues_only": true,
+  "subscription_main_gate_verified": true,
+  "runtime_bytes": 424,
+  "native_map_overlay_address": 8683068,
+  "sidecar_bytes": 12,
+  "unified_regular_profile_bank": true,
+  "sector_simulation": {
+    "sector_count": 13,
+    "header_last": true,
+    "protected_bytes_identical": true,
+    "stock_round_trip_identical": true,
+    "reference_flash_sha256": "29feeea8c134a61b40d4f32d0272789ca03247d2f8f30f40e70c2aa6a99a14e3",
+    "hardware_tested": false
+  },
+  "source_round_trips": [
+    {
+      "sector_count": 8,
+      "header_last": true,
+      "protected_bytes_identical": true,
+      "source_round_trip_identical": true,
+      "source_application_sha256": "106622b3bd30fb7dbb9255609dcd1cbec243bdf8b8e4c1ba6ec2f7b62d00814d",
+      "hardware_tested": false
+    },
+    {
+      "sector_count": 10,
+      "header_last": true,
+      "protected_bytes_identical": true,
+      "source_round_trip_identical": true,
+      "source_application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+      "hardware_tested": false
+    }
+  ]
+}

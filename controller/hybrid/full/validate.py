@@ -100,6 +100,18 @@ def validate_usb_profile_gates(stock, target, disassembly):
     # private cached command replay in Hybrid's profile loop.
     if target[0x11C5C - 0x5000 : 0x11CE0 - 0x5000] != stock[0x11C5C - 0x5000 : 0x11CE0 - 0x5000]:
         raise ValueError("Stock lighting mode handlers changed.")
+    # Only the four already reviewed call sites change inside the original
+    # profile implementation. Layouts, selected-slot logic and RGB copies stay
+    # stock; the profile-only selector always takes the shared Windows bank.
+    start, end = 0xDA3C - 0x5000, 0xDD64 - 0x5000
+    expected = bytearray(stock[start:end])
+    for address in (0xDA3E, 0xDABE, 0xDBE0, 0xDCEE):
+        expected[address-0xDA3C:address-0xDA3C+4] = target[address-0x5000:address-0x5000+4]
+    if bytes(expected) != target[start:end]:
+        raise ValueError("Unreviewed stock profile implementation change.")
+    selector = re.search(r"^([0-9a-f]+) <ha_profile_transport>:", disassembly, re.MULTILINE)
+    if not selector or target[int(selector[1],16)-0x5000:int(selector[1],16)-0x5000+4] != bytes.fromhex("01 a0 70 07"):
+        raise ValueError("Profile bank selector is not the audited constant bank-3 branch.")
 
 
 def validate(root, source, stock_path, patch_path, compiler):
@@ -209,6 +221,7 @@ def validate(root, source, stock_path, patch_path, compiler):
         runtime_bytes=424,
         native_map_overlay_address=0x847DA0 + 156,
         sidecar_bytes=12,
+        unified_regular_profile_bank=True,
         hardware_tested=False,
     )
     return target, report

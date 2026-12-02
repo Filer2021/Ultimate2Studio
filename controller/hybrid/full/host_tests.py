@@ -31,8 +31,39 @@ def tests(source, output):
     text = replace(
         text,
         "int main(void) {",
-        (HERE / "test_full.c").read_text() + "\nint main(void) {",
+        (HERE / "test_regular_profiles.inc").read_text()
+        + (HERE / "test_full.c").read_text() + "\nint main(void) {",
     )
+    text = replace(text, "static unsigned model_tuning, windows_reads;",
+                   "static unsigned model_tuning, windows_reads, android_reads;\nstatic uint8_t saved_android[1592];")
+    text = replace(text, "  if (model_tuning && ha_host_stock_bank == 3) {\n    stock_windows_read(ha_host_shared_record, 1592);",
+                   "  if (model_tuning) {\n    if (ha_host_stock_bank == 3) stock_windows_read(ha_host_shared_record, 1592);\n    else { android_reads++; memcpy(ha_host_shared_record, saved_android, 1592); }")
+    text = replace(text, "    memcpy(p + 24, ha_host_shared_record + 1172 + 12 * s, 12);",
+                   "    memcpy(p + 24, ha_host_shared_record + 1172 + 12 * s, 12);\n    memcpy(p + 36, ha_host_shared_record + 1208 + 12 * s, 12);\n    memcpy(p + 48, ha_host_shared_record + 1244 + 16 * s, 16);\n    memcpy(p + 64, ha_host_shared_record + 1292 + 100 * s, 100);")
+    # The full port now shares regular profiles over native Bluetooth too.
+    start = text.index("  ha_host_latch = 1; /* Native Bluetooth retains")
+    end = text.index("  /* During hot-plug", start)
+    text = text[:start] + """  ha_host_latch = 1;
+  for (unsigned rear = 0; rear < 2; rear++) {
+    ha_host_usb = rear; ha_host_cabled = 0; ha_host_stock_bank = 1;
+    unsigned before = profile_loads;
+    CHECK(ha_profile_transport() == 1 && ha_native_transport() == rear);
+    ha_usb_detached();
+    CHECK(profile_loads == before + 1 && ha_host_stock_bank == 3);
+    for (unsigned state = 0; state <= 2; ++state) {
+      ha_host_cabled = 1; ha_host_usb_state = state;
+      CHECK(ha_profile_transport() == 1);
+      CHECK(ha_native_transport() == (state == 2 ? 1 : rear));
+      ha_usb_detached();
+      CHECK(profile_loads == before + 1 && ha_host_stock_bank == 3);
+    }
+    ha_host_cabled = 0; ha_usb_detached();
+    CHECK(ha_profile_transport() == 1 && ha_native_transport() == rear);
+    CHECK(profile_loads == before + 1 && ha_host_stock_bank == 3);
+  }
+""" + text[end:]
+    text = replace(text, "!HA->shared_loaded && !ha_profile_transport() && ha_host_stock_bank == 1",
+                   "!HA->shared_loaded && ha_profile_transport() && ha_host_stock_bank == 3")
     text = replace(text, "  wheel_tests();", "  wheel_tests();\n  full_tests();")
     text = replace(text, "static int fail_report;", "static int fail_report;\nstatic int inject_rumble;")
     text = replace(text, "  motor_calls++;", """  motor_calls++;

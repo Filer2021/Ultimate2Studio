@@ -1,0 +1,9 @@
+# Series Hybrid — 0.1.1-beta.4
+
+**Regular-profile bank fix candidate; hardware validation pending. Requires Studio 0.4.6.** Refresh the GitHub firmware list; no new app version or restart is needed. [Explanation, retained behavior and test checklist](../../../docs/native-profile-bank-fix.md).
+
+USB, receiver and native Bluetooth Home + X/B now load/apply/save the same regular profile bank. Hybrid mappings and RGB stay separate, with matching shared stick/trigger/motor tuning. This prevents selecting the legacy native-Bluetooth palette during normal profile loading and handoff. No record migration, copying or erasure is performed; existing USB/receiver settings become the regular Bluetooth settings. Old legacy settings remain unused for recovery/rollback.
+
+**2,419,005 simulated checks**, **239 Studio tests** and retained controller suites pass. Independent target builds produce identical patch and manifest bytes. Original stock/profile ABI, exact profile-only selector, unchanged physical transport, GATT, complete peer, stack and application-only flash/rollback checks pass. Main cave **12,038/12,224**, secondary **768/768**, descriptor tail **332/336**, runtime **424/448**. Offline source simulations include the saved older beta.3 flash and a synthetic Series beta.3 application over the stock reference, not a fresh full-flash read of the connected controller.
+
+Controller firmware has not been installed automatically. The owner's current Series beta.3 regular and Hybrid settings were read twice, matched and backed up privately. Existing maps, profiles, bonds, slots, lighting-button behavior, descriptors and rumble remain; native Bluetooth mappings/LED timing still need physical validation of this candidate. Credit: ClosetPie107 and contributors, MIT; upstream provenance remains in the manifests. Public files contain patches and build evidence, not stock firmware or private configuration/keys.

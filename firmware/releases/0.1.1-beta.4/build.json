@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "version": "0.1.1-beta.4",
+  "channel": "experimental",
+  "stage": "beta",
+  "variant": "hybrid",
+  "target": "ultimate2-wireless-controller",
+  "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+  "series_protocol_revision": "80fa983b7acfe44ee83dfb2a1b2adf657053edf9",
+  "source_sha256": "719c59bc249ad729acfb079f6afc2df833ec5078411c3f69dfb21ded83c39ae5",
+  "build_id": "719c59bc249ad729",
+  "protocol": 1,
+  "minimum_studio": "0.4.6",
+  "patch": "hybrid-0.1.1-beta.4.patch.json",
+  "patch_sha256": "7e02b9e480ed9772f2e95a320f94c5c13cf8336394330d5f92a8451455f77cc6",
+  "image_sha256": "6cccaed3c3d1f4c0b768c19a8d163f0c8a90188a4c83e0145bb9664a2cc2bb51",
+  "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+  "hardware_tested": false,
+  "validation_status": "offline-passed",
+  "validation": {
+    "schema": 1,
+    "app_reconstructed": true,
+    "checksums_verified": true,
+    "peer_preserved": true,
+    "no_undefined_symbols": true,
+    "stack_reserved": true,
+    "irq_queues_only": true,
+    "rumble_callback_resolved": true,
+    "usb_profile_gates_resolved": true,
+    "physical_transport_accessor_preserved": true,
+    "lighting_packet_gate_resolved": true,
+    "shared_tuning_stock_abi_verified": true,
+    "supervisor_stack_bytes": 1568,
+    "single_frame_limit": 600,
+    "hardware_tested": false,
+    "application_sha256": "6cccaed3c3d1f4c0b768c19a8d163f0c8a90188a4c83e0145bb9664a2cc2bb51",
+    "full_hybrid_gatt_verified": true,
+    "native_gatt_only_reviewed_fields": true,
+    "tail_after_complete_peer": true,
+    "tail_data_only": true,
+    "subscription_irq_queues_only": true,
+    "subscription_main_gate_verified": true,
+    "runtime_bytes": 424,
+    "native_map_overlay_address": 8683068,
+    "sidecar_bytes": 12,
+    "unified_regular_profile_bank": true,
+    "sector_simulation": {
+      "sector_count": 13,
+      "header_last": true,
+      "protected_bytes_identical": true,
+      "stock_round_trip_identical": true,
+      "reference_flash_sha256": "29feeea8c134a61b40d4f32d0272789ca03247d2f8f30f40e70c2aa6a99a14e3",
+      "hardware_tested": false
+    },
+    "source_round_trips": [
+      {
+        "sector_count": 8,
+        "header_last": true,
+        "protected_bytes_identical": true,
+        "source_round_trip_identical": true,
+        "source_application_sha256": "106622b3bd30fb7dbb9255609dcd1cbec243bdf8b8e4c1ba6ec2f7b62d00814d",
+        "hardware_tested": false
+      },
+      {
+        "sector_count": 10,
+        "header_last": true,
+        "protected_bytes_identical": true,
+        "source_round_trip_identical": true,
+        "source_application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+        "hardware_tested": false
+      }
+    ]
+  },
+  "compiler": "tc32-elf-gcc (Telink TC32 version 2.0 build) 4.5.1.tc32-elf-1.5",
+  "ram": {
+    "address": "0x847da0",
+    "used": 424,
+    "reserved": 448,
+    "svc_stack_available": 1568
+  },
+  "sections": [
+    {
+      "name": ".hook_profile_packet",
+      "address": 56288,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_profile_bank",
+      "address": 55870,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_profile_apply",
+      "address": 55998,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_profile_save",
+      "address": 56558,
+      "size": 4
+    },
+    {
+      "name": ".hook_profile_leds",
+      "address": 22484,
+      "size": 4
+    },
+    {
+      "name": ".elite_stack_top",
+      "address": 20692,
+      "size": 4
+    },
+    {
+      "name": ".cave",
+      "address": 41024,
+      "size": 12038
+    },
+    {
+      "name": ".hook_conn_mtu",
+      "address": 54410,
+      "size": 4
+    },
+    {
+      "name": ".hook_conn_param",
+      "address": 54422,
+      "size": 4
+    },
+    {
+      "name": ".hook_disconn",
+      "address": 54506,
+      "size": 4
+    },
+    {
+      "name": ".hook_bt_mac_init",
+      "address": 54640,
+      "size": 4
+    },
+    {
+      "name": ".hook_ble_init",
+      "address": 54670,
+      "size": 4
+    },
+    {
+      "name": ".hook_gatt_init",
+      "address": 54682,
+      "size": 4
+    },
+    {
+      "name": ".hook_smp_init",
+      "address": 54698,
+      "size": 4
+    },
+    {
+      "name": ".hook_adv_data",
+      "address": 54706,
+      "size": 4
+    },
+    {
+      "name": ".hook_scan_rsp",
+      "address": 54714,
+      "size": 4
+    },
+    {
+      "name": ".hook_bond_count",
+      "address": 54718,
+      "size": 4
+    },
+    {
+      "name": ".hook_batt_notify",
+      "address": 54996,
+      "size": 4
+    },
+    {
+      "name": ".hook_input_report",
+      "address": 55002,
+      "size": 4
+    },
+    {
+      "name": ".hook_ble_app_loop",
+      "address": 55116,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_init",
+      "address": 55626,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_poll",
+      "address": 55720,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_vbus",
+      "address": 55746,
+      "size": 4
+    },
+    {
+      "name": ".hook_24g_init",
+      "address": 55788,
+      "size": 4
+    },
+    {
+      "name": ".hook_start_pairing",
+      "address": 57716,
+      "size": 4
+    },
+    {
+      "name": ".hook_elite_notify",
+      "address": 58464,
+      "size": 4
+    },
+    {
+      "name": ".hook_pair_mac_inc",
+      "address": 64176,
+      "size": 4
+    },
+    {
+      "name": ".hook_usb_out",
+      "address": 80654,
+      "size": 4
+    },
+    {
+      "name": ".hook_studio_config_out",
+      "address": 80722,
+      "size": 4
+    },
+    {
+      "name": ".hook_hybrid_profile",
+      "address": 22248,
+      "size": 4
+    },
+    {
+      "name": ".hook_conn_interval",
+      "address": 88924,
+      "size": 4
+    },
+    {
+      "name": ".hook_phy_update",
+      "address": 93452,
+      "size": 4
+    },
+    {
+      "name": ".elite_name_ptr",
+      "address": 112156,
+      "size": 4
+    },
+    {
+      "name": ".elite_pnp_ptr",
+      "address": 112420,
+      "size": 4
+    },
+    {
+      "name": ".elite_rumble_ptr",
+      "address": 112880,
+      "size": 4
+    },
+    {
+      "name": ".elite_map_ptr",
+      "address": 112948,
+      "size": 4
+    },
+    {
+      "name": ".elite_map_len",
+      "address": 112940,
+      "size": 4
+    },
+    {
+      "name": ".cave_tail",
+      "address": 165552,
+      "size": 332
+    },
+    {
+      "name": ".wired_dinput_desc",
+      "address": 113804,
+      "size": 145
+    },
+    {
+      "name": ".cave_elite",
+      "address": 116572,
+      "size": 768
+    }
+  ],
+  "capabilities": [
+    "Home+Y Series gamepad + separate keyboard/mouse Bluetooth Hybrid",
+    "four independent host slots with stored per-slot protocol and reconnect subscriptions",
+    "Home+X standalone Series-format Bluetooth; Home+B native DInput Bluetooth",
+    "Home remembers last mode/slot; Home+direction selects slot; direction+face+Home assigns protocol",
+    "three Normal profiles, three held Quick Layers, RGB, pointer, vertical wheel and shared tuning",
+    "normal USB/receiver modes and one regular profile bank for USB, receiver and native Bluetooth X/D",
+    "Studio read/write receiver input-mode preference restored",
+    "alpha.1 Down-slot subscription migration without changing mapping file schema",
+    "stock global lighting effect retained across Hybrid profiles and reboot; independent profile palettes"
+  ],
+  "exclusions": [
+    "independent paddle/gyro vendor fields in the Series gamepad report (native DInput retains raw inputs)",
+    "writes to pre-v6 legacy community pairing prefixes (preserved read-only)",
+    "receiver/USB Hybrid; gyro mouse; Quick Layer lighting overrides",
+    "hardware qualification of this new full candidate"
+  ]
+}

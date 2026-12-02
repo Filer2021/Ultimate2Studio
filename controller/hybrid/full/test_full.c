@@ -144,5 +144,6 @@ static void full_tests(void){
       CHECK(ha_profile_valid(&profile)==(int)(!reserved && kind<=HA_OFF && valid));
       CHECK(ha_quick_valid(&profile)==(int)(!reserved && kind<=HA_INHERIT && valid));
     }
-  puts("Full Hybrid: all four slot subscriptions, alpha.1 migration, interrupted saves, USB overlay isolation and native Series/DInput overlays passed (simulated IO).");
+  regular_profiles_tests();
+  puts("Full Hybrid: all four slot subscriptions, alpha.1 migration, interrupted saves, USB overlay isolation, shared regular profiles and native Series/DInput overlays passed (simulated IO).");
 }

@@ -109,7 +109,7 @@ def main():
             "Home+X standalone Series-format Bluetooth; Home+B native DInput Bluetooth",
             "Home remembers last mode/slot; Home+direction selects slot; direction+face+Home assigns protocol",
             "three Normal profiles, three held Quick Layers, RGB, pointer, vertical wheel and shared tuning",
-            "normal USB/receiver modes and unified wired configuration bank",
+            "normal USB/receiver modes and one regular profile bank for USB, receiver and native Bluetooth X/D",
             "Studio read/write receiver input-mode preference restored",
             "alpha.1 Down-slot subscription migration without changing mapping file schema",
             "stock global lighting effect retained across Hybrid profiles and reboot; independent profile palettes",

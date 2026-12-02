@@ -28,6 +28,8 @@ Existing slot assignments are retained; this is not a factory reset. Changing a 
 
 All three Normal/Quick mapping pairs, hold-button settings, pointer and Y-only wheel, three RGB palettes, startup profile and matching onboard stick/trigger/motor tuning remain. The effect is global, matching stock controls; profile changes replace colors without overriding that effect. USB uses the unified Windows settings bank in either rear-switch position. Normal USB, wired DInput (hold B while plugging in), receiver XInput/DInput/Switch and receiver preference read/write remain available. The receiver firmware is unchanged. Hybrid keyboard/mouse output remains Bluetooth-only.
 
+**Known beta.3 limitation:** native Bluetooth Home + X/B still loads the separate legacy Android/Bluetooth profile bank. USB/receiver Customize edits do not reach that bank. The [beta.4 candidate](native-profile-bank-fix.md) corrects this by sharing the regular record across all those connections, while preserving separate Hybrid colors/mappings. It needs physical validation and does not require a Studio update.
+
 ## Protocol differences and limits
 
 - **Series gamepad input contains standard Xbox controls, not independent Elite paddle/gyro vendor fields.** In Hybrid, all physical buttons remain mappable to keyboard/mouse or standard gamepad controls and Quick Layer activation. Native DInput retains raw extra-button/motion input; use that mode when an app needs independent L4/R4/PL/PR gamepad controls. This is a protocol boundary, not a new keyboard/mouse restriction.
