@@ -1,5 +1,7 @@
 # Windows Bluetooth Hybrid investigation
 
+**Resolved for the recommended 0.1.1-beta.3:** on 2 December 2026, the owner reports all features working on Windows and Linux and the lighting fix accepted. iPhone/iPad provide gamepad input only. [Current firmware and compatibility](hybrid-full.md). This page retains the older **0.1.0-beta.3** failures and development evidence; they do not describe the current recommended build.
+
 ## Reported behavior — 2026-12-02
 
 The initial Linux + Windows stable-beta claim for Hybrid beta.3 was premature and is withdrawn. Firmware image SHA-256 remains `61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a`. No firmware fix is implied by correcting the catalog.

@@ -4,7 +4,7 @@ Reviewed 2 December 2026. Target: **Ultimate 2 Wireless controller**, stock v1.1
 
 ## Result and release status
 
-The owner reports successful alpha.2 Hybrid use on Windows and Linux, working standalone Bluetooth XInput/DInput, and gamepad-only Hybrid use on iPhone. That establishes useful hardware evidence for the retained Series engine. It does **not** establish physical acceptance of the changes below. **Beta.3 is available for final validation; stable promotion waits for its lighting/reboot and transport regression checks.** iPad behavior is untested.
+**Owner acceptance, 2 December 2026:** after installing **0.1.1-beta.3**, the owner reports all features working on Linux and Windows and confirms the lighting bug has disappeared. It is now the **recommended stable beta**, using the identical reviewed binary. On iPhone and iPad, the owner reports working Xbox-compatible gamepad input only; keyboard/mouse are not recognized. Apple TV is untested and Apple desktop-input work is outside the current scope. These physical owner observations are separate from the original offline build evidence, which remains unchanged below and in the immutable manifests. This is not exhaustive qualification across every host/game/driver.
 
 ## Findings fixed
 
@@ -33,11 +33,11 @@ Studio 0.4.6 shows the real global effect in all three Hybrid profile editors wh
 
 Main executable cave: **12,094 / 12,224 bytes**, down from alpha.2's 12,216. Secondary cave: **768 / 768**. Descriptor tail: **332 / 336**, data only, immediately after the complete protected peer. Runtime: **424 / 448 bytes**, same offsets and no extra reserved RAM. Supervisor stack: **1,568 bytes**; IRQ stack unchanged; individual compiler frames limited to 600 bytes. These bounds do not constitute a proof of all possible real-time stack/timing behavior.
 
-## Retained limits and final hardware check
+## Retained limits and regression checklist
 
 Series gamepad reports expose standard Xbox controls; independent paddle/gyro vendor reports remain available in native DInput. Extra physical buttons remain usable for keyboard/mouse, standard gamepad assignments and Quick activation. Gyro mouse, Quick RGB overrides and Hybrid output over USB/receiver remain excluded. Pre-v6 pairing prefixes remain read-only. No receiver firmware change is included.
 
-Before stable promotion, install through Studio 0.4.6 with fresh backup/validation, then:
+The following checklist was prepared for final hardware validation. The owner's subsequent successful beta.3 report supports promotion; retain it for future regressions and new hosts. For a new installation, use Studio 0.4.6 with fresh backup/validation, then:
 
 1. In Hybrid, change the lighting mode with the physical button. Cycle all three profiles several times; repeat with each of the four effects, then power-cycle and repeat. Do this without a Studio save between reboots.
 2. Through wired Hybrid Settings, save a different global mode and distinct profile colors. Unplug USB, cycle profiles and reboot. The mode remains global; colors follow the selected profile. Repeat using the physical lighting button afterward.

@@ -1,5 +1,11 @@
 # Test plan and validation record
 
+## Current: 0.1.1-beta.3 recommended stable beta — 2026-12-02
+
+After testing the exact reviewed beta.3 image, the owner reports all features working on Linux (Manjaro) and Windows 11 and confirms the lighting bug is resolved. iPhone and iPad recognize Hybrid as an Xbox-compatible gamepad only, without keyboard/mouse. Apple TV is untested; Apple desktop-input work is outside the current scope. [Review, limits and regression checklist](firmware-review-0.1.1-beta.3.md).
+
+The catalog promotes the identical image `106622b3bd30fb7dbb9255609dcd1cbec243bdf8b8e4c1ba6ec2f7b62d00814d`, build `711765b48d66f9b4`. Physical owner acceptance is separate from the unchanged offline manifests: 239 Studio tests, 2,417,688 simulated checks, independent identical builds and successful release CI. Refreshing the catalog updates the recommendation without replacing the app or reflashing existing beta.3 controllers. Older reports below concern their named historical builds, especially **0.1.0-beta.3**, and do not revoke this newer acceptance.
+
 ## Community Windows baseline accepted — 2026-12-02
 
 The owner’s two new reports separate the supported community Xbox Series personality from native DInput. Series has a connected XInput slot 0 and 50 recorded state changes; trigger ranges reach 0–255 and sticks move and return near center. The owner confirms correct input, reconnect after a power cycle without re-pairing, and vibration. Native `2dc8:6012` exposes 34-byte input / 5-byte output with no XInput, as expected; the owner describes a single D-pad channel, consistent with a POV hat if its direction values differ. The collector does not capture native input, so D-pad values and native reconnect/rumble are not established by these files.

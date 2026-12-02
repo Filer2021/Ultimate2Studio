@@ -67,11 +67,25 @@
       "minimum_studio": "0.4.6",
       "artifact_revision": "b21af0650933f305484a171e823a18b42c3fd6e0",
       "patch": "firmware/releases/0.1.1-beta.3/hybrid-0.1.1-beta.3.patch.json",
-      "owner_tested_linux": false,
-      "owner_tested_windows": false,
-      "status_revision": 1,
-      "recommendation": "beta3-final-validation",
-      "compatibility_note": "REVIEWED BETA 3 CANDIDATE \u2014 final hardware acceptance pending, not yet a stable promotion. Keeps alpha.2\u2019s owner-tested Windows/Linux Hybrid and native X/B implementation. Fixes intermittent lighting by retaining the stock global effect across all profiles/reboot, with independent profile colors. Studio 0.4.6 reads/applies that effect using the verified stock command. Also fixes a cancelled USB upload leaking into the BLE subscription queue and newer rumble callbacks lost during motor calls. 2,417,688 simulated checks, 239 Studio tests, independent identical builds and protected install/rollback simulations pass. Existing mappings, Quick Layers, RGB and tuning retained; descriptors unchanged. Use fresh backup/validation. Repeat hardware lighting/profile/reboot, USB, reconnect and rumble checks before stable promotion. iPad untested. See docs/firmware-review-0.1.1-beta.3.md."
+      "owner_tested_linux": true,
+      "owner_tested_windows": true,
+      "status_revision": 2,
+      "recommendation": "stable-recommended-beta",
+      "compatibility_note": "RECOMMENDED STABLE BETA \u2014 owner-tested 0.1.1-beta.3 on Linux (Manjaro) and Windows 11: all Hybrid features reported working and the lighting/profile/reboot bug resolved. iPhone and iPad expose working Xbox-compatible gamepad input only; Hybrid keyboard/mouse are not recognized there. Apple TV is untested. Apple desktop-input work is outside the current scope; use gamepad mode on those devices. Studio 0.4.6 or later required. Standard Xbox controls in Series mode; native DInput retains independent extras/motion. Existing mappings, Quick Layers, RGB and tuning remain. This is a testing/status promotion of the identical reviewed binary: refresh the firmware list; no app update or reflash is required if already using this build. See docs/hybrid-full.md.",
+      "owner_acceptance": {
+        "date": "2026-12-02",
+        "platforms": [
+          "Manjaro Linux",
+          "Windows 11"
+        ],
+        "result": "Owner reports all features working on Linux and Windows and confirms the intermittent lighting bug has disappeared. Promoted to recommended stable beta without changing firmware bytes.",
+        "apple_observations": {
+          "iPhone": "Hybrid recognized as an Xbox-compatible gamepad only; keyboard/mouse not recognized.",
+          "iPad": "Hybrid recognized as an Xbox-compatible gamepad only; keyboard/mouse not recognized.",
+          "Apple TV": "Not tested."
+        },
+        "scope": "Owner-reported physical acceptance on their devices; not exhaustive qualification across all hosts, games or drivers. Apple keyboard/mouse work is outside the current project scope."
+      }
     },
     {
       "version": "0.1.1-alpha.2",

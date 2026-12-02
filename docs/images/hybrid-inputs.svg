@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title description">
-<title id="title">Studio Hybrid: one Bluetooth connection, three kinds of input</title><desc id="description">An Ultimate 2 Wireless controller running Studio Hybrid provides an Xbox Elite-compatible gamepad, keyboard keys and mouse pointer, click and wheel input over Bluetooth.</desc>
+<title id="title">Studio Hybrid: one Bluetooth connection, three kinds of input</title><desc id="description">An Ultimate 2 Wireless controller running Studio Hybrid provides an Xbox Series-compatible gamepad, keyboard keys and mouse pointer, click and wheel input over Bluetooth.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#58dac1"/></marker></defs>
 <style>text{font-family:Inter,Segoe UI,DejaVu Sans,sans-serif;fill:#e8f5f3}.muted{fill:#a9c6ce}.accent{fill:#66e1c9}.title{font-size:31px;font-weight:700}.heading{font-size:23px;font-weight:650}.body{font-size:18px}.small{font-size:15px}</style>
 <rect width="1200" height="420" rx="22" fill="#10232e"/>
@@ -26,12 +26,12 @@
 <text x="540" y="195" class="small accent" text-anchor="middle">Bluetooth</text>
 <rect x="684" y="104" width="478" height="72" rx="14" fill="#193541" stroke="#355564"/>
 <text x="706" y="132" class="heading">GAMEPAD</text>
-<text x="706" y="158" class="small muted">Xbox Elite-compatible controls</text>
+<text x="706" y="158" class="small muted">Xbox Series-compatible controls</text>
 <rect x="684" y="191" width="478" height="72" rx="14" fill="#193541" stroke="#355564"/>
 <text x="706" y="219" class="heading">KEYBOARD</text>
 <text x="706" y="245" class="small muted">Keys and shortcuts from mapped buttons</text>
 <rect x="684" y="278" width="478" height="72" rx="14" fill="#193541" stroke="#355564"/>
 <text x="706" y="306" class="heading">MOUSE</text>
 <text x="706" y="332" class="small muted">Pointer, left/right clicks and vertical wheel</text>
-<text x="1162" y="389" class="small muted" text-anchor="end">USB and receiver keep their existing gamepad modes.</text>
+<text x="1162" y="389" class="small muted" text-anchor="end">Full Hybrid: Linux / Windows. Tested iPhone / iPad: gamepad only.</text>
 </svg>
