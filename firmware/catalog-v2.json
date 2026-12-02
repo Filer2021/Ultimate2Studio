@@ -3,6 +3,78 @@
   "repository": "Filer2021/Ultimate2Studio",
   "releases": [
     {
+      "version": "0.1.1-beta.4",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "7e02b9e480ed9772f2e95a320f94c5c13cf8336394330d5f92a8451455f77cc6",
+      "image_sha256": "6cccaed3c3d1f4c0b768c19a8d163f0c8a90188a4c83e0145bb9664a2cc2bb51",
+      "source_sha256": "719c59bc249ad729acfb079f6afc2df833ec5078411c3f69dfb21ded83c39ae5",
+      "build_id": "719c59bc249ad729",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "6cccaed3c3d1f4c0b768c19a8d163f0c8a90188a4c83e0145bb9664a2cc2bb51",
+        "full_hybrid_gatt_verified": true,
+        "native_gatt_only_reviewed_fields": true,
+        "tail_after_complete_peer": true,
+        "tail_data_only": true,
+        "subscription_irq_queues_only": true,
+        "subscription_main_gate_verified": true,
+        "runtime_bytes": 424,
+        "native_map_overlay_address": 8683068,
+        "sidecar_bytes": 12,
+        "unified_regular_profile_bank": true,
+        "sector_simulation": {
+          "sector_count": 13,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "reference_flash_sha256": "29feeea8c134a61b40d4f32d0272789ca03247d2f8f30f40e70c2aa6a99a14e3",
+          "hardware_tested": false
+        },
+        "source_round_trips": [
+          {
+            "sector_count": 8,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "106622b3bd30fb7dbb9255609dcd1cbec243bdf8b8e4c1ba6ec2f7b62d00814d",
+            "hardware_tested": false
+          },
+          {
+            "sector_count": 10,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+            "hardware_tested": false
+          }
+        ]
+      },
+      "minimum_studio": "0.4.6",
+      "artifact_revision": "d866f0f0f94f4eb26746bc5d48d78d5547d86f96",
+      "patch": "firmware/releases/0.1.1-beta.4/hybrid-0.1.1-beta.4.patch.json",
+      "owner_tested_linux": false,
+      "owner_tested_windows": false,
+      "status_revision": 1,
+      "recommendation": "native-profile-bank-candidate",
+      "compatibility_note": "PROFILE BANK FIX CANDIDATE \u2014 hardware validation pending. Unifies regular profiles across USB in both rear-switch positions, receiver/2.4 GHz, and native Bluetooth Home+X/B. Hybrid mappings/RGB remain separate, with matching shared tuning. Stops selecting the older native-Bluetooth bank; legacy data is retained unused for rollback, not erased or copied. Descriptors, identities, slots, bonds, rumble and global lighting unchanged. Requires existing Studio 0.4.6: refresh this list, no app update/restart. 2,419,005 simulated checks, 239 Studio tests, identical independent builds and protected offline install/rollback pass. Test native mappings/colors and Hybrid/USB palette transitions after installation. See docs/native-profile-bank-fix.md."
+    },
+    {
       "version": "0.1.1-beta.3",
       "target": "ultimate2-wireless-controller",
       "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
@@ -69,9 +141,9 @@
       "patch": "firmware/releases/0.1.1-beta.3/hybrid-0.1.1-beta.3.patch.json",
       "owner_tested_linux": true,
       "owner_tested_windows": true,
-      "status_revision": 2,
+      "status_revision": 3,
       "recommendation": "stable-recommended-beta",
-      "compatibility_note": "RECOMMENDED STABLE BETA \u2014 owner-tested 0.1.1-beta.3 on Linux (Manjaro) and Windows 11: all Hybrid features reported working and the lighting/profile/reboot bug resolved. iPhone and iPad expose working Xbox-compatible gamepad input only; Hybrid keyboard/mouse are not recognized there. Apple TV is untested. Apple desktop-input work is outside the current scope; use gamepad mode on those devices. Studio 0.4.6 or later required. Standard Xbox controls in Series mode; native DInput retains independent extras/motion. Existing mappings, Quick Layers, RGB and tuning remain. This is a testing/status promotion of the identical reviewed binary: refresh the firmware list; no app update or reflash is required if already using this build. See docs/hybrid-full.md.",
+      "compatibility_note": "RECOMMENDED TESTED BETA \u2014 owner-tested on Linux (Manjaro) and Windows 11; Hybrid features and global lighting work. Known limitation discovered afterward: native Bluetooth Home+X/B still uses the separate legacy regular profile bank, so its RGB/mappings can differ from USB/receiver, and an old palette can appear during handoff. The beta.4 candidate fixes this routing and awaits hardware validation. iPhone/iPad expose working Xbox-compatible gamepad input only; keyboard/mouse are not recognized there. Apple TV untested; Apple desktop-input work is outside scope. Studio 0.4.6 required. Exact beta.3 firmware bytes and earlier acceptance record are unchanged. See docs/native-profile-bank-fix.md.",
       "owner_acceptance": {
         "date": "2026-12-02",
         "platforms": [
