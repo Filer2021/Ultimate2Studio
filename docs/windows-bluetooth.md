@@ -96,3 +96,7 @@ The next isolated Hybrid experiment should begin with the exact working **Series
 ## Second Hybrid experiment
 
 The separate **0.1.1-alpha.1** candidate now implements the Series gamepad format plus the separate keyboard/mouse service and authenticated subscription persistence. See the [limits, offline evidence and hardware checklist](windows-hybrid-test.md). It has not been qualified on Windows or Linux hardware; beta.3 status remains unchanged.
+
+### Initial test-2 result — 2026-12-02
+
+The owner installed `0.1.1-alpha.1` and connected to the Windows laptop through Bluetooth Home + Y. They report successful detection and correct axes in the browser gamepad tester. This closes the reported first-pairing browser-axis failure for this test on that laptop. It does not yet establish the native XInput slot or keyboard/mouse, Quick Layer, bonded reconnect, rumble and Linux regression acceptance. The alpha remains experimental and beta.3 retains its existing compatibility warning. Firmware bytes and Studio version are unchanged by this status update.

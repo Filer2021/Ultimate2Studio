@@ -4,6 +4,10 @@ This is an **experimental controller firmware**, not a Studio update or a stable
 
 Credit: this experiment modifies [ClosetPie107 and contributors' community firmware](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware). The existing patch/bootloader integration is pinned to `981188b7044a1e8a1315e0fee195683ee29588ee`; the Series descriptor and rumble strength calculation come from revision `80fa983b7acfe44ee83dfb2a1b2adf657053edf9`. Both are MIT licensed. This is an independent Studio modification, not an upstream release.
 
+## Initial owner result — 2026-12-02
+
+After installing this image and starting Bluetooth with Home + Y, the owner reports that the Windows laptop and browser gamepad tester detect the controller and **all axes respond correctly**. This is the first-pairing browser result. Keyboard/mouse/Quick Layers, power-cycle reconnect without re-pairing, vibration without link loss, a native XInput capture and Linux regression checks remain pending for this image. It remains an experimental alpha; the older community baseline acceptance is separate.
+
 ## What changes
 
 | Area | Test behavior |
