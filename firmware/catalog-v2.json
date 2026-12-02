@@ -66,11 +66,23 @@
       "minimum_studio": "0.4.5",
       "artifact_revision": "100039817e08e6d3f69927c868d9cfd92fe6490a",
       "patch": "firmware/releases/0.1.1-alpha.2/hybrid-0.1.1-alpha.2.patch.json",
-      "owner_tested_linux": false,
-      "owner_tested_windows": false,
-      "status_revision": 1,
+      "owner_tested_linux": true,
+      "owner_tested_windows": true,
+      "status_revision": 2,
       "recommendation": "full-series-candidate",
-      "compatibility_note": "FULL SERIES CANDIDATE \u2014 hardware acceptance pending. Restores four BT host slots, Home+X standalone Series, Home+B native DInput, remembered mode/slot and receiver preferences. Keeps all three Hybrid Normal/Quick pairs, RGB, pointer/wheel and shared tuning. Uses alpha.1\u2019s owner-tested Windows/Linux core protocol, but this restored integration needs physical mode/slot/reconnect/rumble checks. Requires Studio 0.4.5 for Series input/rumble and the reviewed native map-length/descriptor-tail layout. Standalone Series needs fresh pairing. Hybrid Down identity/subscriptions migrate from alpha.1; use a separate slot for each host. Series has standard Xbox controls; use native DInput for independent gamepad extras/motion. Pre-v6 pairing prefixes remain read-only. See docs/hybrid-full.md. Existing settings schemas and application extent are unchanged; keep backups and perform Studio backup/validation before installing."
+      "compatibility_note": "FULL SERIES CANDIDATE \u2014 owner reports successful Hybrid tests on Windows and Linux, standalone Bluetooth XInput and DInput working, and gamepad-only Hybrid operation on iPhone. iPad test pending; exhaustive four-slot switching/reconnect coverage not separately reported. Saved RGB mode is per Hybrid profile; the controller lighting button is temporary and switching profiles reapplies the saved mode. Use Hybrid Settings \u2192 Lighting \u2192 Save to controller over USB to change it. Requires Studio 0.4.5. Series has standard Xbox controls; native DInput retains independent extras/motion. Pre-v6 pairing prefixes remain read-only. See docs/hybrid-full.md. No binary change or reflash for this status update.",
+      "owner_observations": [
+        {
+          "date": "2026-12-02",
+          "platform": "Windows, Linux and iPhone",
+          "transport": "Bluetooth",
+          "result": "Owner reports Hybrid successful on Windows and Linux; standalone Bluetooth XInput and DInput working. iPhone continues to expose working gamepad input only. Profile 1 returns to saved Custom lighting and Profiles 2/3 to Dynamic after using the hardware lighting button; this is the designed saved-profile behavior.",
+          "remaining": [
+            "iPad Hybrid gamepad/keyboard/mouse and reconnect tests",
+            "explicit exhaustive four-host-slot switching and bonded reconnect coverage"
+          ]
+        }
+      ]
     },
     {
       "version": "0.1.1-alpha.1",

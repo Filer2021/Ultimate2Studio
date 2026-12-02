@@ -2,7 +2,7 @@
 
 This candidate restores **four Bluetooth host slots, standalone Home + X/B, remembered startup modes and Studio receiver-mode preferences**, while retaining the Series gamepad + separate keyboard/mouse implementation tested in alpha.1. It targets **Ultimate 2 Wireless controller**, not Ultimate 2 Bluetooth or the receiver. **Studio 0.4.5 or later is required.**
 
-Alpha.1's core Hybrid path was owner-tested on one Windows 11 laptop: gamepad/XInput, keyboard, mouse, reconnect and Steam rumble without a link drop. The owner also reports gamepad, keyboard, mouse and rumble on Manjaro, including Minus and Plus in the browser tester. Linux power-cycle reconnect and exhaustive feature coverage were not separately reported. **Those observations qualify alpha.1's tested paths, not the new alpha.2 mode/slot implementation. Alpha.2 hardware acceptance remains pending.**
+**Owner test update, 2 December 2026:** alpha.2 Hybrid tests are reported successful on Windows and Linux; standalone Bluetooth XInput and DInput also work. On iPhone, Hybrid continues to provide working gamepad input only. iPad testing is planned. These are owner observations; exhaustive four-slot switching/reconnect coverage has not been separately reported, and this release remains an alpha candidate. Alpha.1's earlier keyboard, mouse, gamepad, reconnect and rumble results remain separate historical evidence.
 
 Credit: [ClosetPie107 and contributors](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware), MIT. Base integration is pinned to `981188b7044a1e8a1315e0fee195683ee29588ee`; Series descriptor/rumble conversion follow `80fa983b7acfe44ee83dfb2a1b2adf657053edf9`. Studio is an independent downstream modification.
 
@@ -30,10 +30,16 @@ All three Normal/Quick mapping pairs, hold-button settings, pointer and Y-only w
 ## Protocol differences and limits
 
 - **Series gamepad input contains standard Xbox controls, not independent Elite paddle/gyro vendor fields.** In Hybrid, all physical buttons remain mappable to keyboard/mouse or standard gamepad controls and Quick Layer activation. Native DInput retains raw extra-button/motion input; use that mode when an app needs independent L4/R4/PL/PR gamepad controls. This is a protocol boundary, not a new keyboard/mouse restriction.
-- Standalone Home + X now uses Series identity `045e:0b13`, not the older Apple-oriented Elite `045e:0b05`. It needs a **fresh standalone-X pairing**. Apple compatibility of this full candidate still needs testing.
+- Standalone Home + X now uses Series identity `045e:0b13`, not the older Apple-oriented Elite `045e:0b05`. It needs a **fresh standalone-X pairing**. Hybrid gamepad input is owner-tested on iPhone; keyboard/mouse there and iPad operation are not established.
 - The Hybrid Down-slot identity/report layout is retained from alpha.1, and its saved notification subscriptions are migrated. Other slots have separate subscription records. If the fixed-slot test was paired to Linux after Windows, that one slot's bond may have been replaced: pair each host into its own slot for the new test.
 - Current beta.2/beta.3/alpha.1 use the supported **v6 pairing-record prefix**. Pre-v6 community prefixes remain read-only, as in alpha.1; the firmware refuses writes rather than discarding them. Stock with no journal is supported. Hybrid mapping file/journal schemas are unchanged and older mapping exports still import.
 - Gyro mouse, Quick Layer lighting overrides and Hybrid over USB/receiver remain outside this release.
+
+## Saved lighting for each Hybrid profile
+
+Each of the three Hybrid profiles remembers its own lighting mode and colors. In **normal USB**, open **Hybrid Settings**, select the profile at the top, then **Lighting**. Choose **Dynamic**, **Hotwheel**, **Custom LED rings** or **Off**, edit its colors, and click **Save to controller**. Repeat for the other profiles as needed. Customize lighting belongs to the regular USB/receiver profiles; it does not set Hybrid lighting. Normal and its held Quick Layer share the same RGB configuration.
+
+The controller's lighting button changes the current effect temporarily in Hybrid. It does not rewrite that profile's saved RGB record. Switching away and back reapplies the mode saved through Studio. Thus a profile saved as Custom returns to Custom, while a profile saved as Dynamic returns to Dynamic. An untouched Hybrid lighting record uses factory Dynamic teal/pink. If a mode saved and confirmed through Hybrid Settings does not return correctly, that is a separate issue to investigate.
 
 ## Why Studio needs one update
 
