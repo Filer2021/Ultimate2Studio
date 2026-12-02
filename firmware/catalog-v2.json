@@ -3,6 +3,77 @@
   "repository": "Filer2021/Ultimate2Studio",
   "releases": [
     {
+      "version": "0.1.1-beta.3",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "b8cfac17205fe4f531bb5edc4d0d68626453fceeb1395a4827bd4e174317f2a7",
+      "image_sha256": "106622b3bd30fb7dbb9255609dcd1cbec243bdf8b8e4c1ba6ec2f7b62d00814d",
+      "source_sha256": "711765b48d66f9b44d0d71a838b3ac58234a947919ce40f20bb508184f86cab6",
+      "build_id": "711765b48d66f9b4",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "106622b3bd30fb7dbb9255609dcd1cbec243bdf8b8e4c1ba6ec2f7b62d00814d",
+        "full_hybrid_gatt_verified": true,
+        "native_gatt_only_reviewed_fields": true,
+        "tail_after_complete_peer": true,
+        "tail_data_only": true,
+        "subscription_irq_queues_only": true,
+        "subscription_main_gate_verified": true,
+        "runtime_bytes": 424,
+        "native_map_overlay_address": 8683068,
+        "sidecar_bytes": 12,
+        "sector_simulation": {
+          "sector_count": 13,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "reference_flash_sha256": "29feeea8c134a61b40d4f32d0272789ca03247d2f8f30f40e70c2aa6a99a14e3",
+          "hardware_tested": false
+        },
+        "source_round_trips": [
+          {
+            "sector_count": 10,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+            "hardware_tested": false
+          },
+          {
+            "sector_count": 9,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "476f3fb64c29a3cc5198cf24cd0cff948448dd40626a30c1ea6f9bdec1f6cd64",
+            "hardware_tested": false
+          }
+        ]
+      },
+      "minimum_studio": "0.4.6",
+      "artifact_revision": "b21af0650933f305484a171e823a18b42c3fd6e0",
+      "patch": "firmware/releases/0.1.1-beta.3/hybrid-0.1.1-beta.3.patch.json",
+      "owner_tested_linux": false,
+      "owner_tested_windows": false,
+      "status_revision": 1,
+      "recommendation": "beta3-final-validation",
+      "compatibility_note": "REVIEWED BETA 3 CANDIDATE \u2014 final hardware acceptance pending, not yet a stable promotion. Keeps alpha.2\u2019s owner-tested Windows/Linux Hybrid and native X/B implementation. Fixes intermittent lighting by retaining the stock global effect across all profiles/reboot, with independent profile colors. Studio 0.4.6 reads/applies that effect using the verified stock command. Also fixes a cancelled USB upload leaking into the BLE subscription queue and newer rumble callbacks lost during motor calls. 2,417,688 simulated checks, 239 Studio tests, independent identical builds and protected install/rollback simulations pass. Existing mappings, Quick Layers, RGB and tuning retained; descriptors unchanged. Use fresh backup/validation. Repeat hardware lighting/profile/reboot, USB, reconnect and rumble checks before stable promotion. iPad untested. See docs/firmware-review-0.1.1-beta.3.md."
+    },
+    {
       "version": "0.1.1-alpha.2",
       "target": "ultimate2-wireless-controller",
       "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
