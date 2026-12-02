@@ -34,6 +34,19 @@ def tests(source, output):
         (HERE / "test_full.c").read_text() + "\nint main(void) {",
     )
     text = replace(text, "  wheel_tests();", "  wheel_tests();\n  full_tests();")
+    text = replace(text, "static int fail_report;", "static int fail_report;\nstatic int inject_rumble;")
+    text = replace(text, "  motor_calls++;", """  motor_calls++;
+  if (inject_rumble) {
+    inject_rumble = 0;
+    uint8_t next[17] = {0}; next[2]=11; next[11]=75; next[16]=1;
+    ha_rumble(next);
+  }""")
+    # Keep schema migration and interrupted RGB writes from the released suite;
+    # replace only its obsolete per-profile effect-replay expectations.
+    start = text.index("  lighting_theme = 2;\n", text.index("static void lighting_tests("))
+    end = text.index("  memcpy(flash, saved_flash, sizeof(flash));", start)
+    text = text[:start] + (HERE / "test_lighting.inc").read_text() + text[end:]
+    text = replace(text, "HA->light_applied == 255 && HA->light_current == 255", "HA->light_applied == 255 && !HA->upload_owned")
     host = output / "test-integrated.c"
     host.write_text(text)
     p = source / "patches/u2w"

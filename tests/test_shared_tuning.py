@@ -162,3 +162,41 @@ def test_hybrid_only_save_does_not_touch_native_bank(monkeypatch, tmp_path):
     shared.save(*args[:-1], None)
     assert state["writes"] == ["hybrid"]
     assert not list(tmp_path.rglob("*.bin"))
+
+
+@pytest.mark.parametrize('version,expected', [
+    ('0.1.0-beta.3', False), ('0.1.1-alpha.2', False),
+    ('0.1.1-beta.2', False), ('0.1.1-beta.3', True),
+    ('0.1.1', True), ('0.1.2-alpha.1', True), ('bad', False),
+])
+def test_global_lighting_firmware_gate(version, expected):
+    assert shared.global_lighting(replace(snapshot().identity, version=version)) is expected
+
+
+@pytest.mark.parametrize('failure', [False, True])
+def test_global_lighting_uses_verified_stock_command_after_settings_save(monkeypatch, tmp_path, failure):
+    saved, state, args = setup_save(monkeypatch, tmp_path)
+    saved = replace(saved, identity=replace(saved.identity, version='0.1.1-beta.3'))
+    state['hybrid'] = saved
+    args = (args[0], saved, *args[2:-1], None)
+
+    def apply_theme(endpoint, mode):
+        assert state['writes'] == ['hybrid'] and mode == 4
+        state['writes'].append('theme')
+        if failure:
+            raise OSError('peer did not confirm')
+
+    monkeypatch.setattr(device, 'set_theme', apply_theme)
+    if failure:
+        with pytest.raises(OSError, match='settings were saved and verified.*global lighting mode failed'):
+            shared.save(*args, lighting_theme=4)
+    else:
+        result = shared.save(*args, lighting_theme=4)
+        assert result.onboard_theme == 4 and state['writes'] == ['hybrid', 'theme']
+
+
+def test_global_lighting_invalid_request_never_writes(monkeypatch, tmp_path):
+    _saved, state, args = setup_save(monkeypatch, tmp_path)
+    with pytest.raises(ValueError, match='Global Hybrid lighting'):
+        shared.save(*args, lighting_theme=4)
+    assert not state['writes']

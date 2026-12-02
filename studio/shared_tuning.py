@@ -34,6 +34,18 @@ def supported(identity):
     )
 
 
+def global_lighting(identity):
+    """The beta.3 lighting fix gives the stock LED peer sole effect ownership."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?", identity.version)
+    if not match:
+        return False
+    version = tuple(map(int, match.group(1, 2, 3)))
+    return version > (0, 1, 1) or (
+        version == (0, 1, 1)
+        and (match[4] is None or match[4] == "beta" and int(match[5]) >= 3)
+    )
+
+
 def read(endpoint):
     with management.session(endpoint) as channel:
         snapshot = hybrid.read(channel)
@@ -51,7 +63,13 @@ def same_onboard(a, b):
     return a.onboard == b.onboard
 
 
-def save(endpoint, saved, profiles, initial, quick, activation, lighting, wanted=None):
+def save(endpoint, saved, profiles, initial, quick, activation, lighting, wanted=None,
+         *, lighting_theme=None):
+    if lighting_theme is not None and (
+        not global_lighting(saved.identity)
+        or type(lighting_theme) is not int or lighting_theme not in (2, 3, 4, 5)
+    ):
+        raise ValueError("Global Hybrid lighting requires 0.1.1-beta.3 or later and a valid mode.")
     # Check both baselines before writing either independent persistent record.
     with management.session(endpoint) as channel:
         current = hybrid.read(channel)
@@ -90,6 +108,15 @@ def save(endpoint, saved, profiles, initial, quick, activation, lighting, wanted
                 + str(exc)
             ) from exc
         raise
+    if lighting_theme is not None:
+        try:
+            device.set_theme(endpoint, lighting_theme)
+        except (OSError, ValueError, SystemExit) as exc:
+            raise OSError(
+                "Hybrid settings were saved and verified, but applying the global lighting mode failed. "
+                "Reload before retrying; the controller's current mode may differ. " + str(exc)
+            ) from exc
+        theme = lighting_theme
     return replace(result, onboard=raw, onboard_theme=theme)
 
 

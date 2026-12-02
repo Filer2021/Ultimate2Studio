@@ -66,6 +66,7 @@ class HybridPage(QWidget):
         self.worker = None
         self.slot = 0
         self.snapshot = snapshot
+        self.lighting_theme = snapshot.onboard_theme
         self.tuning = shared_tuning.SharedEditor()
         if snapshot.onboard is not None:
             self.tuning.load((snapshot.onboard, snapshot.onboard_theme))
@@ -146,7 +147,13 @@ class HybridPage(QWidget):
         self.normal_lighting = LightingEditor()
         lighting_box.addWidget(self.normal_lighting)
         lighting_box.addWidget(
-            label("Lighting is shared by Normal and the held layer.", "muted")
+            label(
+                "Colors belong to this profile; Normal and the held layer share them. "
+                "The lighting mode applies across all profiles and connections, like the controller's lighting button. "
+                "Both the button and a saved Studio mode remain in effect after reboot."
+                if shared_tuning.global_lighting(snapshot.identity) else
+                "Lighting is shared by Normal and the held layer.", "muted"
+            )
         )
         lighting_layout.addStretch()
         self.bodies.addWidget(lighting_body)
@@ -361,6 +368,7 @@ class HybridPage(QWidget):
     def dirty(self):
         return (
             self.tuning.has_draft()
+            or self.lighting_theme != self.snapshot.onboard_theme
             or tuple(bytes(p) for p in self.profiles) != self.snapshot.profiles
             or self.initial != self.snapshot.initial
             or tuple(bytes(p) for p in self.quick_profiles)
@@ -378,7 +386,17 @@ class HybridPage(QWidget):
         return tuple(hybrid.default_lighting() for i in range(3))
 
     def lighting_changed(self):
+        if shared_tuning.global_lighting(self.snapshot.identity):
+            self.lighting_theme = self.normal_lighting.theme.currentData()
         self.draft_changed()
+
+    def adopt_live_theme(self, theme):
+        # A connection/Customize change may update the global mode while a
+        # mapping/color draft is retained. Preserve only an explicit mode draft.
+        if self.lighting_theme == self.snapshot.onboard_theme:
+            self.lighting_theme = theme
+            if shared_tuning.global_lighting(self.snapshot.identity):
+                self.normal_lighting.load(self.lighting[self.slot], theme)
 
     def select(self, index):
         self.slot = index
@@ -386,7 +404,10 @@ class HybridPage(QWidget):
 
     def draw(self):
         self.draw_tuning()
-        self.normal_lighting.load(self.lighting[self.slot])
+        self.normal_lighting.load(
+            self.lighting[self.slot],
+            self.lighting_theme if shared_tuning.global_lighting(self.snapshot.identity) else None,
+        )
         self.editor.load(self.profiles[self.slot])
         self.quick_editor.load(
             self.quick_profiles[self.slot],
@@ -539,6 +560,7 @@ class HybridPage(QWidget):
 
     def loaded(self, snapshot):
         self.snapshot = snapshot
+        self.lighting_theme = snapshot.onboard_theme
         self.tuning = shared_tuning.SharedEditor()
         self.tuning.draft_feedback = self.draft_changed
         if snapshot.onboard is not None:
@@ -598,6 +620,7 @@ class HybridPage(QWidget):
 
             def reconnected(current):
                 self.endpoint = endpoint
+                self.adopt_live_theme(current.onboard_theme)
                 self.snapshot = current
                 self.changed.emit()
                 self.apply()
@@ -640,6 +663,8 @@ class HybridPage(QWidget):
             )
         ]
         details = []
+        if self.lighting_theme != self.snapshot.onboard_theme:
+            details.append(f"Global lighting mode: {THEMES[self.lighting_theme]} · all profiles and connections")
         if tuning_changes:
             details.append(
                 "SHARED TUNING: affects matching onboard / Hybrid profiles, Normal and Quick Layer."
@@ -649,6 +674,8 @@ class HybridPage(QWidget):
             for index, raw in enumerate(self.lighting):
                 if bytes(raw) != self.snapshot.lighting[index]:
                     details.append(
+                        f"Profile {index + 1} lighting: colors / speed saved with this profile"
+                        if shared_tuning.global_lighting(self.snapshot.identity) else
                         f"Profile {index + 1} lighting: {THEMES.get(raw[25], 'Factory teal / pink')} · colors / speed saved with this profile"
                     )
         for index in range(3):
@@ -712,6 +739,8 @@ class HybridPage(QWidget):
                 self.quick_activation,
                 self.lighting if self.snapshot.schema >= 5 else None,
                 wanted,
+                lighting_theme=(self.lighting_theme
+                                if self.lighting_theme != self.snapshot.onboard_theme else None),
             )
 
         def saved(result):
@@ -745,6 +774,8 @@ class HybridPage(QWidget):
                 )
                 if self.tuning.raw is not None:
                     document["shared_onboard_tuning"] = self.tuning.export_tuning()
+                if shared_tuning.global_lighting(self.snapshot.identity):
+                    document["global_lighting_mode"] = self.lighting_theme
                 Path(path).write_text(
                     json.dumps(
                         document,
@@ -764,6 +795,12 @@ class HybridPage(QWidget):
                 document = json.loads(Path(path).read_text())
                 profiles, initial, quick, activation = hybrid.imported_layers(document)
                 lights = hybrid.imported_lighting(document)
+                mode = document.get("global_lighting_mode", self.lighting_theme)
+                if "global_lighting_mode" in document and (
+                    not shared_tuning.global_lighting(self.snapshot.identity)
+                    or type(mode) is not int or mode not in (2, 3, 4, 5)
+                ):
+                    raise ValueError("Global lighting mode requires 0.1.1-beta.3 or later and a valid mode.")
                 if lights and self.snapshot.schema < 5:
                     raise ValueError("Hybrid lighting requires alpha.8 or later.")
                 for profile in profiles:
@@ -781,6 +818,7 @@ class HybridPage(QWidget):
                 if lights:
                     self.lighting = [bytearray(p) for p in lights]
                 self.initial = initial
+                self.lighting_theme = mode
                 self.start.setCurrentIndex(initial)
                 self.draw()
                 self.feedback.setText(

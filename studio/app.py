@@ -761,6 +761,7 @@ class Window(QMainWindow):
                 page = self.hybrid_editor
                 if page and page.snapshot.onboard == raw and not page.tuning.has_draft():
                     from dataclasses import replace
+                    page.adopt_live_theme(actual_theme)
                     page.snapshot = replace(page.snapshot, onboard=record, onboard_theme=actual_theme)
                     page.tuning.load((record, actual_theme))
                     page.draw_tuning()

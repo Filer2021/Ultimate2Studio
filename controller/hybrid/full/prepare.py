@@ -25,7 +25,7 @@ base_prepare = module("full_windows_prepare_api", WINDOWS / "prepare.py")
 replace = base_prepare.replace
 PIN = base_prepare.PIN
 WINDOWS_PIN = base_prepare.WINDOWS_PIN
-VERSION = "0.1.1-alpha.2"
+VERSION = "0.1.1-beta.3"
 
 
 def prepare(output):
@@ -84,6 +84,9 @@ def prepare(output):
         "sizeof(ha_runtime)==436 && offsetof(ha_runtime,aux_control)==435",
         "sizeof(ha_runtime)==424 && offsetof(ha_runtime,aux_control)==28 && offsetof(ha_runtime,sub)==64 && offsetof(ha_runtime,profile)==156",
     )
+    head = replace(head, "light_theme, light_current;", "light_theme, upload_owned;")
+    head = replace(head, "  uint8_t rumbling, link_ready;", "  volatile uint8_t rumbling; uint8_t link_ready;")
+    head = replace(head, "  uint8_t rumble_left, rumble_right;", "  volatile uint8_t rumble_left, rumble_right;")
     (p / "alpha.h").write_text(head)
     (p / "subscriptions.c").write_text((HERE / "subscriptions.c").read_text())
 
@@ -106,10 +109,21 @@ def prepare(output):
     s = replace(
         s,
         "1u, 0u, 1u, 0u, 131u, /* Wireless model, 0.1.0 beta build 3 (high bit) */",
-        "1u, 0u, 1u, 1u, 2u, /* Wireless model, full Series Hybrid 0.1.1-alpha.2 */",
+        "1u, 0u, 1u, 1u, 131u, /* Wireless model, Series Hybrid 0.1.1-beta.3 */",
     )
     (p / "studio_management.c").write_text(s)
     r = (p / "runtime.c").read_text()
+    r = replace(r, "  HA->light_current = 255;\n", "")
+    r = replace(
+        r,
+        "    stock_set_rumble(HA->rumble_left, HA->rumble_right, 0);\n    HA->rumbling = 1;\n    HA->rumble_tick = TICK;",
+        "    HA->rumbling = 1;\n    HA->rumble_tick = TICK;\n    stock_set_rumble(HA->rumble_left, HA->rumble_right, 0); /* A newer IRQ retains state 2. */",
+    )
+    r = replace(
+        r,
+        "  if (HA->rumbling && (uint32_t)(TICK - HA->rumble_tick) > 16000000u) {\n    stock_set_rumble(0, 0, 0);\n    HA->rumbling = 0;",
+        "  if (HA->rumbling == 1 && (uint32_t)(TICK - HA->rumble_tick) > 16000000u) {\n    HA->rumbling = 0;\n    stock_set_rumble(0, 0, 0);",
+    )
     r = replace(
         r,
         "void ha_reload(void) {",
@@ -126,6 +140,18 @@ def prepare(output):
         '__attribute__((noinline,section(".cave_elite.sub"))) int ha_encrypted(void) { return ha_link_ready(LL_STATE, ENCRYPTION); }',
     )
     (p / "runtime.c").write_text(r)
+    (p / "lighting.c").write_bytes((HERE / "lighting.c").read_bytes())
+    management = (p / "management.c").read_text()
+    management = replace(management, "    ha_zero(HA->uploaded, 16);", "    ha_zero(HA->uploaded, 16);\n    HA->upload_owned = 1;")
+    (p / "management.c").write_text(management)
+    usb = (p / "usb.c").read_text()
+    usb = replace(usb, "HA->light_applied = HA->light_current = 255;", "HA->light_applied = 255;")
+    usb = replace(
+        usb,
+        "  if (!CONNECTED && HA->magic == HA_INIT_MAGIC) {",
+        "  if (!CONNECTED && HA->magic == HA_INIT_MAGIC) {\n    if (HA->upload_owned) {\n      ha_zero((void *)&HA->sub, sizeof(HA->sub));\n      HA->upload_owned = 0;\n    }",
+    )
+    (p / "usb.c").write_text(usb)
     elite = (p / "elite.c").read_text()
     elite += "\n" + (HERE / "native.c").read_text()
     (p / "elite.c").write_text(elite)

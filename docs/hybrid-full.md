@@ -1,6 +1,6 @@
-# Full Series Hybrid candidate — 0.1.1-alpha.2
+# Full Series Hybrid — 0.1.1-beta.3
 
-This candidate restores **four Bluetooth host slots, standalone Home + X/B, remembered startup modes and Studio receiver-mode preferences**, while retaining the Series gamepad + separate keyboard/mouse implementation tested in alpha.1. It targets **Ultimate 2 Wireless controller**, not Ultimate 2 Bluetooth or the receiver. **Studio 0.4.5 or later is required.**
+This candidate retains **four Bluetooth host slots, standalone Home + X/B, remembered startup modes and Studio receiver-mode preferences**, with the Series gamepad + separate keyboard/mouse implementation owner-tested in alpha.2. It fixes Hybrid lighting ownership and two reproduced queue/transport edge cases. It targets **Ultimate 2 Wireless controller**, not Ultimate 2 Bluetooth or the receiver. **Studio 0.4.6 or later is required.** [Full review and validation](firmware-review-0.1.1-beta.3.md). Beta.3's changed paths still need physical acceptance before stable promotion.
 
 **Owner test update, 2 December 2026:** alpha.2 Hybrid tests are reported successful on Windows and Linux; standalone Bluetooth XInput and DInput also work. On iPhone, Hybrid continues to provide working gamepad input only. iPad testing is planned. These are owner observations; exhaustive four-slot switching/reconnect coverage has not been separately reported, and this release remains an alpha candidate. Alpha.1's earlier keyboard, mouse, gamepad, reconnect and rumble results remain separate historical evidence.
 
@@ -22,10 +22,11 @@ Start with the controller **powered off**, rear switch **BT**. Hold the directio
 | **Home alone** | Recall the last-used slot and protocol |
 | **Hold Pair** | Pair the selected slot to its host |
 | **Profile button in Hybrid** | Cycle the three Hybrid mapping/RGB profiles |
+| **Lighting button** | Change the global effect using the original stock controls; it stays selected across profiles and reboot |
 
 Existing slot assignments are retained; this is not a factory reset. Changing a slot's protocol clears **that slot's** old bond and requires pairing it again. Each of the four slots holds one host/protocol pairing. Home + Y chooses the **last-used Hybrid slot**, so use Home + direction when selecting a particular computer.
 
-All three Normal/Quick mapping pairs, hold-button settings, pointer and Y-only wheel, three RGB records, startup profile and matching onboard stick/trigger/motor tuning remain. USB uses the unified Windows settings bank in either rear-switch position. Normal USB, wired DInput (hold B while plugging in), receiver XInput/DInput/Switch and receiver preference read/write remain available. The receiver firmware is unchanged. Hybrid keyboard/mouse output remains Bluetooth-only.
+All three Normal/Quick mapping pairs, hold-button settings, pointer and Y-only wheel, three RGB palettes, startup profile and matching onboard stick/trigger/motor tuning remain. The effect is global, matching stock controls; profile changes replace colors without overriding that effect. USB uses the unified Windows settings bank in either rear-switch position. Normal USB, wired DInput (hold B while plugging in), receiver XInput/DInput/Switch and receiver preference read/write remain available. The receiver firmware is unchanged. Hybrid keyboard/mouse output remains Bluetooth-only.
 
 ## Protocol differences and limits
 
@@ -37,22 +38,22 @@ All three Normal/Quick mapping pairs, hold-button settings, pointer and Y-only w
 
 ## Saved lighting for each Hybrid profile
 
-Each of the three Hybrid profiles remembers its own lighting mode and colors. In **normal USB**, open **Hybrid Settings**, select the profile at the top, then **Lighting**. Choose **Dynamic**, **Hotwheel**, **Custom LED rings** or **Off**, edit its colors, and click **Save to controller**. Repeat for the other profiles as needed. Customize lighting belongs to the regular USB/receiver profiles; it does not set Hybrid lighting. Normal and its held Quick Layer share the same RGB configuration.
+In **normal USB**, open **Hybrid Settings**, select the profile at the top, then **Lighting**. Choose **Dynamic**, **Hotwheel**, **Custom LED rings** or **Off**, edit the profile's colors, and click **Save to controller**. The selected effect is global across all profiles and connections, just like the physical lighting button. Each Hybrid profile retains separate colors and speed, shared by Normal and its Quick Layer. Customize edits the separate regular USB/receiver palettes; both tabs use the same stock global effect.
 
-The controller's lighting button changes the current effect temporarily in Hybrid. It does not rewrite that profile's saved RGB record. Switching away and back reapplies the mode saved through Studio. Thus a profile saved as Custom returns to Custom, while a profile saved as Dynamic returns to Dynamic. An untouched Hybrid lighting record uses factory Dynamic teal/pink. If a mode saved and confirmed through Hybrid Settings does not return correctly, that is a separate issue to investigate.
+The physical button changes the persistent effect in the original LED peer. Switching Hybrid profiles or rebooting must not replay an old Studio mode over it. Earlier builds attempted per-profile effects against an out-of-date mode cache, producing intermittent behavior; the earlier explanation that button changes were intentionally temporary was incomplete. Beta.3 removes that replay. Existing RGB records and exports are preserved; their old mode-hint byte no longer overrides the live global mode. Old exports without a global mode field import colors without changing the selected global effect.
 
-## Why Studio needs one update
+## Why Studio needs an update
 
 Studio 0.4.5 recognizes the `045e:0b13` Bluetooth gamepad and its exact Series rumble descriptor, adds the matching device permission rule, and validates two additional exact patch regions: the native Report Map length field and **336 stock-zero bytes immediately after the complete protected peer firmware**, within the original application extent. Only descriptor/advertising data occupy that tail; application size, bootloader, peer and calibration/pairing sectors are not expanded or overwritten by installation.
 
 This is an actual installer/device-support change, so older Studio cannot learn it by refreshing names alone. Firmware publication afterwards remains separate from app publication. The new firmware feed is `firmware/catalog-v2.json`, with a separate local catalog cache. The v1 feed/cache remains available to Studio 0.4.4 and earlier so their refresh/startup and app rollback remain usable. Firmware artifacts still use immutable commit URLs and SHA-256 verification.
 
-Update Studio through **Settings → Check for updates → Update**, or the normal Arch/CachyOS installer. Save editor drafts before updating. The installer/updater installs changed device rules as part of setup and may ask for administrator authentication. Run Studio as the normal desktop user. Updating the app does **not** flash the controller.
+Studio **0.4.6** adds the global-mode editor/readback required by beta.3, preserving older firmware behavior. Update through **Settings → Check for updates → Update**, or the normal Arch/CachyOS installer. Save editor drafts before updating. The installer/updater installs changed device rules when necessary and may ask for administrator authentication. Run Studio as the normal desktop user. Updating the app does **not** flash the controller.
 
 ## Install and keep settings
 
 1. Export regular `.u2cfg` and Hybrid JSON settings. Keep a verified full-flash backup privately; do not publish pairing keys. The development machine retains the original pre-Windows backup and the verified configuration-restore snapshots.
-2. In Studio 0.4.5, **Firmware → Studio → Refresh Studio firmware from GitHub**, select **0.1.1-alpha.2** (hardware test pending).
+2. In Studio 0.4.6, **Firmware → Studio → Refresh Studio firmware from GitHub**, select **0.1.1-beta.3** (final hardware test pending).
 3. Power off, hold **LB + RB while plugging in USB**, then **Back up and validate**. Review the exact target, install and keep USB connected through final readback.
 4. Unplug/power-cycle, reconnect normally by USB. Read Customize and Hybrid Settings. Confirm the stored mappings, hold button, pointer/wheel and RGB still match. The on-flash profile format is unchanged; no factory reset is needed. If restoring an export is necessary, import the saved onboard `.u2cfg` first, then Hybrid JSON, review/save and read back. Existing drafts should be reloaded after firmware changes.
 

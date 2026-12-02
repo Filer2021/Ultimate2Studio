@@ -616,6 +616,38 @@ def test_hybrid_profile_lighting_has_four_modes_and_keeps_drafts(win, monkeypatc
     page.deleteLater()
 
 
+def test_fixed_hybrid_lighting_mode_is_global_but_palettes_stay_separate(win):
+    from dataclasses import replace
+    from studio import hybrid
+    from studio.hybrid_page import HybridPage
+
+    saved = replace(hybrid_snapshot(), schema=6, lighting=(bytes(128),)*3,
+                    identity=replace(hybrid_snapshot().identity, version='0.1.1-beta.3'),
+                    onboard_theme=4)
+    page = HybridPage(win, None, saved)
+    assert not page.dirty() and page.normal_lighting.theme.currentData() == 4
+    # Editing a palette must not turn a live Custom mode back into Dynamic.
+    page.normal_lighting.set_rgb(32, '#ff0000')
+    assert page.lighting_theme == 4
+    first = bytes(page.lighting[0])
+    page.select(1)
+    assert page.normal_lighting.theme.currentData() == 4 and page.lighting[1] == bytes(128)
+    page.normal_lighting.theme.setCurrentIndex(page.normal_lighting.theme.findData(3))
+    page.select(0)
+    assert page.lighting_theme == 3 and page.normal_lighting.theme.currentData() == 3
+    assert bytes(page.lighting[0]) == first  # No cross-profile color overwrite.
+    page.loaded(saved)
+    assert not page.dirty() and page.lighting_theme == 4
+    page.adopt_live_theme(3)
+    page.snapshot = replace(page.snapshot, onboard_theme=3)
+    assert not page.dirty() and page.normal_lighting.theme.currentData() == 3
+    page.normal_lighting.theme.setCurrentIndex(page.normal_lighting.theme.findData(5))
+    page.adopt_live_theme(2)
+    page.snapshot = replace(page.snapshot, onboard_theme=2)
+    assert page.dirty() and page.lighting_theme == 5  # Keep the explicit mode draft.
+    page.deleteLater()
+
+
 def test_hybrid_feature_first_tabs_keep_normal_and_held_edits(win, monkeypatch):
     from dataclasses import replace
     from PySide6.QtWidgets import QLabel

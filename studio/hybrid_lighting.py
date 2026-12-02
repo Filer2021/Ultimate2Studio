@@ -25,6 +25,7 @@ class LightingEditor(QWidget):
     def __init__(self):
         super().__init__()
         self.raw = bytearray(hybrid.default_lighting())
+        self.global_mode = None
         layout = QVBoxLayout(self)
         form = QFormLayout()
         layout.addLayout(form)
@@ -37,11 +38,12 @@ class LightingEditor(QWidget):
         layout.addWidget(self.body)
         self.theme.currentIndexChanged.connect(self.choose_theme)
 
-    def load(self, raw):
+    def load(self, raw, global_mode=None):
         hybrid.validate_lighting(raw)
         self.raw = raw
+        self.global_mode = global_mode
         self.theme.blockSignals(True)
-        self.theme.setCurrentIndex(self.theme.findData(raw[25] or 2))
+        self.theme.setCurrentIndex(self.theme.findData(global_mode or raw[25] or 2))
         self.theme.blockSignals(False)
         self.draw()
 
@@ -52,6 +54,8 @@ class LightingEditor(QWidget):
         if mode and not any(self.raw[:4]):
             self.raw[:] = hybrid.factory_lighting()
         self.raw[25] = mode
+        if self.global_mode is not None:
+            self.global_mode = mode
         self.draw()
         self.changed.emit()
 
@@ -62,6 +66,7 @@ class LightingEditor(QWidget):
     def set_rgb(self, offset, color):
         if not self.raw[25]:
             self.raw[:] = hybrid.factory_lighting()
+            self.raw[25] = self.theme.currentData()
         struct.pack_into("<I", self.raw, offset, int(color.lstrip("#"), 16))
         self.changed.emit()
 
@@ -77,7 +82,7 @@ class LightingEditor(QWidget):
         else:
             layout = QVBoxLayout(self.body)
             layout.setContentsMargins(0, 0, 0, 0)
-        mode = self.raw[25] or 2
+        mode = self.global_mode or self.raw[25] or 2
         if mode == 5:
             layout.addWidget(
                 QLabel("LED rings are off. Colors for the other modes are kept.")

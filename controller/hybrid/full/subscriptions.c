@@ -65,7 +65,7 @@ void ha_subscription_disconnect(void) {
   ha_reload();
 }
 __attribute__((section(".cave_elite.sub"))) void ha_subscription_poll(void) {
-  if (!ha_active()) return; /* USB upload bitmap owns this union outside Hybrid BLE. */
+  if (HA->upload_owned || !ha_active()) return; /* Also gate the detach-before-reconnect boundary. */
   if (HA->sub_seen && ha_encrypted()) { HA->sub_seen = 0; enqueue(); }
   if ((uint32_t)(ha_clock()-HA->sub.due) < SUB_DELAY) return;
   uint8_t seq = HA->sub.seq;

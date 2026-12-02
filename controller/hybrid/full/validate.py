@@ -96,19 +96,10 @@ def validate_usb_profile_gates(stock, target, disassembly):
         raise ValueError("Stock lighting packet is not command 16 / 164 bytes.")
     if not re.search(r"\bdbe0:.*tjl\s+[0-9a-f]+ <ha_profile_packet>", disassembly):
         raise ValueError("Default/Hybrid lighting packet adapter is mislinked.")
-    lighting = re.search(
-        r"<(?:ha_lighting_loop|s2_ble_app_loop_hook)>:\n(.*?)(?=\n[0-9a-f]+ <|\Z)",
-        disassembly,
-        re.DOTALL,
-    )
-    if not lighting or ".word\t0x0000fce1" not in lighting[1]:
-        raise ValueError(
-            "Lighting acknowledgment callback lacks the required Thumb bit."
-        )
-    if target[0xFCE0 - 0x5000 : 0xFCE2 - 0x5000] != bytes.fromhex("70 07"):
-        raise ValueError(
-            "Stock lighting no-op callback does not match the reviewed body."
-        )
+    # Theme read/write uses the original USB handlers and LED peer, not a
+    # private cached command replay in Hybrid's profile loop.
+    if target[0x11C5C - 0x5000 : 0x11CE0 - 0x5000] != stock[0x11C5C - 0x5000 : 0x11CE0 - 0x5000]:
+        raise ValueError("Stock lighting mode handlers changed.")
 
 
 def validate(root, source, stock_path, patch_path, compiler):

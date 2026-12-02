@@ -18,6 +18,7 @@ static void select_slot(unsigned slot){
 }
 static void settle(void){ha_host_tick+=16000u*151u;ha_subscription_poll();CHECK(HA->sub.seq==HA->sub.committed);}
 static void full_tests(void){
+  uint8_t request[64],reply[64];
   ha_host_usb=ha_host_cabled=ha_host_latch=ha_host_uart_busy=0;
   ha_host_ll_state=8;ha_host_encryption=5;
   select_slot(1);ha_init();
@@ -63,6 +64,36 @@ static void full_tests(void){
   ha_host_cabled=1;ha_host_usb_state=2;memset(HA->uploaded,255,16);before=writes;
   ha_host_tick+=16000u*200u;ha_subscription_poll();CHECK(writes==before);
   ha_host_cabled=0;ha_init();
+  /* A cancelled/partial USB upload must not become CCCD state on detach.
+   * Bitmap byte 6 becomes 1 after staging byte 48; this used to look like a
+   * queued subscription sequence before BLE re-init. */
+  ha_host_cabled=1;ha_host_usb_state=2;
+  settings_crc=ha_current_crc();
+  uint8_t upload[3]={settings_crc,settings_crc>>8,0};
+  packet(request,5,upload,3);CHECK(studio_management(request,64,reply)==64 && !reply[8]);
+  uint8_t chunk[2]={48,0};
+  packet(request,6,chunk,2);CHECK(studio_management(request,64,reply)==64 && !reply[8]);
+  for(unsigned bit=0;bit<8;bit++)if(HA->sub_gen&(1u<<bit)){
+    chunk[0]=40+bit;
+    packet(request,6,chunk,2);CHECK(studio_management(request,64,reply)==64 && !reply[8]);
+  }
+  packet(request,8,chunk,0);CHECK(studio_management(request,64,reply)==64 && !reply[8]);
+  CHECK(HA->upload_owned && HA->sub.seq!=HA->sub.committed);
+  before=writes;ha_host_cabled=0;ha_host_tick+=16000u*200u;
+  ha_subscription_poll();CHECK(writes==before); /* Even before the detach worker. */
+  ha_usb_detached();CHECK(!HA->upload_owned && HA->sub.seq==HA->sub.committed);
+  ha_subscription_poll();CHECK(writes==before && ha_current_crc()==settings_crc);
+  ha_init();
+  /* An ATT update during a blocking stock motor call must remain queued. */
+  uint8_t rumble[17]={0};rumble[2]=11;rumble[10]=25;rumble[16]=1;
+  ha_rumble(rumble);CHECK(HA->rumbling==2);inject_rumble=1;
+  ha_loop();CHECK(HA->rumbling==2);
+  ha_loop();CHECK(HA->rumbling==1 && !motors[0] && motors[1]>0);
+  ha_host_tick+=16000001u;ha_loop();CHECK(!HA->rumbling && !motors[0] && !motors[1]);
+  ha_rumble(rumble);ha_loop();
+  ha_host_tick+=16000001u;inject_rumble=1;ha_loop();CHECK(HA->rumbling==2);
+  ha_loop();CHECK(HA->rumbling==1 && !motors[0] && motors[1]>0);
+  sw1_on_ble_disconnect();CHECK(!motors[0]&&!motors[1]);
   /* Native modes own the map overlay: profile reload/disconnect cannot alter it. */
   for(unsigned latch=1;latch<=8;latch++){
     ha_host_latch=latch;ha_init();elite_gatt_init();
@@ -81,7 +112,7 @@ static void full_tests(void){
   s2_bt_boot_t b;s2_cfg_load_bt(&b);b.slot=3;CHECK(s2_cfg_save_bt(&b,1));ha_init();CHECK(!HA->cccd_pad[0]);
   select_slot(1);CHECK(HA->cccd_key[0]);
   /* Restored receiver preferences preserve every slot record and mapping. */
-  uint8_t request[64],reply[64],change[2];
+  uint8_t change[2];
   settings_crc=ha_current_crc();
   for(unsigned mode=0;mode<3;mode++){
     packet(request,2,change,0);CHECK(studio_management(request,64,reply)==64 && !reply[8]);
