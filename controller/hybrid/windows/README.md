@@ -1,24 +1,32 @@
-# Windows Hybrid investigation: offline size probe
+# Isolated Windows Hybrid experiment
 
-This directory contains **no flashable release**. Current Hybrid beta.3 remains unchanged. The probe does not open hardware, alter a checkout/submodule, install firmware or retain a patch JSON.
+**0.1.1-alpha.1** is a separate offline-validated test image. It retains the existing mapper, Quick Layers, three RGB profiles, pointer/wheel and USB configuration while replacing the older Bluetooth gamepad format with the community's Windows-tested **Series** descriptor. It queues authenticated per-pairing CCCDs into a small journal sidecar to test bonded reconnect. **Real Windows/Linux hardware acceptance is pending.** Production beta.3 sources are unchanged.
 
-The [new upstream Elite-modern format](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware/tree/80fa983b7acfe44ee83dfb2a1b2adf657053edf9) provides a concrete Windows XInput route. Credit to **ClosetPie107 and contributors**, under the [upstream MIT license](../../upstream/LICENSE). The probe verifies the full SHA-256 of that revision’s `patches/u2w/elite.c`, parses only its 219-byte descriptor as data, and uses it in a temporary copy of the existing Hybrid sources. No downloaded code is executed.
+Read the [test restrictions, installation, backup/rollback and Windows checklist](../../../docs/windows-hybrid-test.md) before installing. In particular, this image offers one BT personality in the Down host slot, no independent gamepad paddle bits, and no receiver preference commands. Physical extras remain usable for keyboard/mouse/standard gamepad remaps and Quick Layers.
 
-The probe retains native Home+B and the old Apple-format Home+X. Only Hybrid’s identity/report map changes to modern `045e:0b22`. Its 19-byte body is assembled from the existing Elite conversion, moving the paddle bitmap to byte 18 and clearing the profile byte. This is a **size experiment**, without the reconnect repair or Windows/Linux/Apple qualification. It does not change the maintained firmware sources or bypass their size limits.
+## Reproduce offline
 
-## Reproduce locally
-
-Requires the existing TC32 toolchain, initialized pinned submodules and a private exact stock v1.10 application image. Keep the output outside Git checkouts. Download the immutable, MIT-licensed upstream C file separately:
+Initialize the pinned submodule and install the existing TC32 toolchain/development dependencies. Outputs must go to a new private directory outside Git checkouts. The builder never opens hardware.
 
 ```sh
-curl -fLo /tmp/upstream-elite-windows.c \
-  https://raw.githubusercontent.com/ClosetPie107/8bitdo-u2w-custom-firmware/80fa983b7acfe44ee83dfb2a1b2adf657053edf9/patches/u2w/elite.c
-python3 controller/hybrid/windows/probe.py \
-  --upstream-elite /tmp/upstream-elite-windows.c \
+python3 controller/hybrid/windows/build.py --test-only --output /tmp/hybrid-windows-tests
+python3 controller/hybrid/windows/build.py \
   --base /path/to/private/verified/stock.bin \
-  --output /tmp/studio-windows-size-probe
+  --reference-flash /path/to/private/verified/original-stock-flash.bin \
+  --source-flash /path/to/private/verified/current-flash.bin \
+  --output /tmp/hybrid-windows-build
 ```
 
-On 2026-12-02 the target compiler measured **12,436 / 12,224 bytes** in the main cave: **212 bytes over**, before durable subscription handling. The size guard rejects the image. `probe.json` and `build.txt` record the result; any generated patch JSON is deleted. Even a future fitting result is not installable/qualified through this tool.
+`--reference-flash` and repeatable `--source-flash` are optional offline sector/rollback simulations, never programming commands. An installable `build.json` and versioned patch are emitted only after host tests, target compilation and validation pass. The unvalidated candidate stays separate on failure.
 
-This establishes the cost of the straightforward port, not a hardware impossibility. Further work must recover enough code space without dropping existing features, implement encrypted per-bond notification restoration, validate protected flash/stack/RAM/callbacks and restoration, then separately qualify the modified Hybrid implementation on real Windows hardware. Keep the working beta.3 Linux/iPhone path available. [Windows report and remaining checks](../../../docs/windows-bluetooth.md).
+The test harness executes the real generated mapper/runtime/storage with AddressSanitizer/UndefinedBehaviorSanitizer, includes the existing suite with explicit test-personality ABI adaptations, and adds reconnect, authenticated/unauthenticated writes, independent suspend controls, flash retries, sequence wrap, corrupt sidecar, generation change, unsupported prefix and every-byte interrupted journal saves. These are simulated-IO tests, not Windows driver or physical power-loss acceptance.
+
+`validate.py` runs the existing flash/stack/checksum/peer/stock-ABI guards and a new **strict 48-attribute GATT comparison**: only the intended PnP/Series map/16-byte body, separate desktop control and five exact CCCD callbacks may differ. It checks the emitted callback call graph for RAM-only interrupt work. The target compiler also asserts the exact **436/448-byte runtime** and GATT field offsets; existing 600-byte frame limit, IRQ stack and 1,568-byte supervisor allowance remain.
+
+`subscriptions-storage.inc` stores six bytes at offset `0x600` of the **existing** `0x2b000`/`0x2c000` ping-pong sectors. Settings CRC/schema remain unchanged. Settings/BT saves copy the sidecar; the commit header is written last. Writes are coalesced in the main loop, duplicate subscriptions avoid flash writes, and re-pair generation invalidates old subscriptions. No new flash sectors are allocated.
+
+The base integration is pinned to `981188b7044a1e8a1315e0fee195683ee29588ee`. `series-map.hex` is the exact 198-byte Series descriptor from [ClosetPie107 and contributors' revision 80fa983b7ac](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware/tree/80fa983b7acfe44ee83dfb2a1b2adf657053edf9) (full revision is recorded in build metadata). Descriptor SHA-256: `ed6f0bdd7b7646ccd67048596b986c3a2f93262a736596052d4df4d243452a38`. Code/descriptor attribution and the [upstream MIT license](../../upstream/LICENSE) are retained. Our Series packer takes Share from the **mapped** Square button rather than bypassing Hybrid mappings with raw state.
+
+## Earlier size probe
+
+`probe.py` remains a non-installable **historical size experiment** for the 219-byte Elite-modern format (`045e:0b22`) while keeping the other BT personalities. It measured 12,436/12,224 main-cave bytes, before reconnect handling, and deleted its patch output. Its pinned input is the upstream revision above, `patches/u2w/elite.c` SHA-256 `275533bd74bede1c2294eb6551140f2a51f002959eb3e6172bebcf19eb1bb2ef`. This result motivated the smaller, isolated **Series** test; it is not the build command for the current candidate.

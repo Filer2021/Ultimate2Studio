@@ -16,6 +16,8 @@ Configure your controller, see live input, edit RGB lighting and profiles, test 
 
 *Studio screenshot with demonstration settings; no private controller data is shown.*
 
+**Windows experiment:** a separate [0.1.1-alpha.1 test build and checklist](docs/windows-hybrid-test.md) uses the community's working Series gamepad format with Hybrid keyboard/mouse and reconnect persistence. It is hardware-untested, temporarily offers one Bluetooth slot/personality and lacks independent gamepad paddle outputs. Beta.3 remains the Linux-tested recommendation. Refresh the firmware catalog in Studio; no app reinstall is needed.
+
 ## What does Studio do?
 
 | Page | What you can do |
