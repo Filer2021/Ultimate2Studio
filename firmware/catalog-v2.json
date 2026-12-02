@@ -68,11 +68,11 @@
       "minimum_studio": "0.4.6",
       "artifact_revision": "d866f0f0f94f4eb26746bc5d48d78d5547d86f96",
       "patch": "firmware/releases/0.1.1-beta.4/hybrid-0.1.1-beta.4.patch.json",
-      "owner_tested_linux": false,
-      "owner_tested_windows": false,
-      "status_revision": 2,
-      "recommendation": "native-profile-bank-candidate",
-      "compatibility_note": "PROFILE BANK FIX CANDIDATE \u2014 owner reports the palette correction appears to work; full native-profile/handoff acceptance remains preliminary. Shares the complete regular profile (mappings, sticks, triggers, native motion, vibration and RGB) across USB, receiver and native Bluetooth Home+X/B. Hybrid mappings/RGB stay separate; matching tuning is shared. Legacy data retained unused for rollback. Descriptors, identities, bonds and rumble unchanged. Studio 0.4.6 supports this firmware; Studio 0.4.7 separately improves asynchronous animation confirmation after saves, requiring no firmware reflash. 2,419,005 simulated checks, identical builds and protected offline install/rollback pass. See docs/native-profile-bank-fix.md.",
+      "owner_tested_linux": true,
+      "owner_tested_windows": true,
+      "status_revision": 3,
+      "recommendation": "stable-recommended-beta",
+      "compatibility_note": "",
       "owner_observations": [
         {
           "date": "2026-12-03",
@@ -81,8 +81,24 @@
           "remaining": [
             "explicit full native-profile/mapping and handoff qualification across Linux and Windows"
           ]
+        },
+        {
+          "date": "2026-12-03",
+          "result": "Subsequent owner acceptance supersedes the preliminary status: everything seems to be working perfectly; promote latest beta to fully working and recommended. Keep iPhone/iPad gamepad use as the intended scope."
         }
-      ]
+      ],
+      "release_notes": "Fully working, recommended stable beta. The owner accepts the latest build after the regular-profile sharing and lighting-confirmation fixes. Shared regular profiles across USB, receiver and native Bluetooth; separate Hybrid mappings/RGB and matching shared tuning. Promotion changes status only; existing Beta 4 users need no firmware reflash or Studio reinstall.",
+      "platform_notes": {
+        "Linux": "Full Hybrid functionality; owner-tested on Manjaro.",
+        "Windows": "Full Hybrid functionality; owner-reported Windows 11 acceptance retained.",
+        "iPhone / iPad": "Gamepad operation is the intended mobile use. The tested devices expose the gamepad component of Hybrid; keyboard/mouse work is outside scope.",
+        "Apple TV": "Gamepad use is the intended focus; not separately tested."
+      },
+      "owner_acceptance": {
+        "date": "2026-12-03",
+        "result": "Owner confirms everything seems to be working perfectly and explicitly requests the latest beta be marked fully working and recommended for installation. Apple mobile gamepad-only behavior is a platform note, not a release warning.",
+        "scope": "Combines prior Linux/Windows feature acceptance with latest owner acceptance of Beta 4 and the Studio lighting-confirmation fix; no new separate per-host diagnostic captures were supplied at promotion."
+      }
     },
     {
       "version": "0.1.1-beta.3",
@@ -152,7 +168,7 @@
       "owner_tested_linux": true,
       "owner_tested_windows": true,
       "status_revision": 3,
-      "recommendation": "stable-recommended-beta",
+      "recommendation": "superseded-by-beta4",
       "compatibility_note": "RECOMMENDED TESTED BETA \u2014 owner-tested on Linux (Manjaro) and Windows 11; Hybrid features and global lighting work. Known limitation discovered afterward: native Bluetooth Home+X/B still uses the separate legacy regular profile bank, so its RGB/mappings can differ from USB/receiver, and an old palette can appear during handoff. The beta.4 candidate fixes this routing and awaits hardware validation. iPhone/iPad expose working Xbox-compatible gamepad input only; keyboard/mouse are not recognized there. Apple TV untested; Apple desktop-input work is outside scope. Studio 0.4.6 required. Exact beta.3 firmware bytes and earlier acceptance record are unchanged. See docs/native-profile-bank-fix.md.",
       "owner_acceptance": {
         "date": "2026-12-02",

@@ -1,8 +1,8 @@
-# Full Series Hybrid — 0.1.1-beta.3
+# Full Series Hybrid — 0.1.1-beta.4
 
-The **recommended stable beta** retains **four Bluetooth host slots, standalone Home + X/B, remembered startup modes and Studio receiver-mode preferences**, with a Series gamepad + separate keyboard/mouse implementation. It fixes Hybrid lighting ownership and two reproduced queue/transport edge cases. It targets **Ultimate 2 Wireless controller**, not Ultimate 2 Bluetooth or the receiver. **Studio 0.4.6 or later is required.** [Full review and validation](firmware-review-0.1.1-beta.3.md).
+The **fully working, recommended stable beta** provides **four Bluetooth host slots, standalone Home + X/B, remembered startup modes and Studio receiver-mode preferences**, with a Series gamepad + separate keyboard/mouse implementation. It includes the shared regular-profile bank for USB/receiver/native Bluetooth and separate Hybrid mappings/RGB. It targets **Ultimate 2 Wireless controller**, not Ultimate 2 Bluetooth or the receiver. **Studio 0.4.6 or later supports the firmware; current Studio 0.4.7 improves lighting confirmation.** [Profile sharing](native-profile-bank-fix.md), [core review](firmware-review-0.1.1-beta.3.md).
 
-**Owner acceptance, 2 December 2026:** the owner tested **0.1.1-beta.3**, reports all features working on Linux and Windows, and confirms the intermittent lighting bug is gone. On iPhone and iPad, Hybrid works as an Xbox-compatible gamepad only; keyboard/mouse are not recognized. Apple desktop-input work is outside the current scope; gamepad use is the focus on those devices. Apple TV has not been tested. This is owner-reported acceptance on their devices, not exhaustive qualification of every host/game/driver. The reviewed firmware bytes and hashes are unchanged by promotion; existing beta.3 users need only refresh Studio's firmware list.
+**Owner acceptance, 3 December 2026:** the owner confirms the latest setup is working perfectly and requests Beta 4 be marked fully working and recommended for installation. Earlier Linux/Windows acceptance and the latest profile/lighting fixes form the release record. On iPhone and iPad, gamepad operation is the intended mobile use; keyboard/mouse there is outside scope, not a release warning. Apple TV is not separately tested. The reviewed firmware bytes and hashes are unchanged by promotion; existing Beta 4 users need only refresh Studio's firmware list.
 
 Credit: [ClosetPie107 and contributors](https://github.com/ClosetPie107/8bitdo-u2w-custom-firmware), MIT. Base integration is pinned to `981188b7044a1e8a1315e0fee195683ee29588ee`; Series descriptor/rumble conversion follow `80fa983b7acfe44ee83dfb2a1b2adf657053edf9`. Studio is an independent downstream modification.
 
@@ -26,9 +26,9 @@ Start with the controller **powered off**, rear switch **BT**. Hold the directio
 
 Existing slot assignments are retained; this is not a factory reset. Changing a slot's protocol clears **that slot's** old bond and requires pairing it again. Each of the four slots holds one host/protocol pairing. Home + Y chooses the **last-used Hybrid slot**, so use Home + direction when selecting a particular computer.
 
-All three Normal/Quick mapping pairs, hold-button settings, pointer and Y-only wheel, three RGB palettes, startup profile and matching onboard stick/trigger/motor tuning remain. The effect is global, matching stock controls; profile changes replace colors without overriding that effect. USB uses the unified Windows settings bank in either rear-switch position. Normal USB, wired DInput (hold B while plugging in), receiver XInput/DInput/Switch and receiver preference read/write remain available. The receiver firmware is unchanged. Hybrid keyboard/mouse output remains Bluetooth-only.
+All three Normal/Quick mapping pairs, hold-button settings, pointer and Y-only wheel, three RGB palettes, startup profile and matching onboard stick/trigger/motor tuning remain. The effect is global, matching stock controls; profile changes replace colors without overriding that effect. USB in either rear-switch position, receiver modes and native Bluetooth Home + X/B share the complete regular settings bank. Normal USB, wired DInput (hold B while plugging in), receiver XInput/DInput/Switch and receiver preference read/write remain available. The receiver firmware is unchanged. Hybrid keyboard/mouse output remains Bluetooth-only.
 
-**Known beta.3 limitation:** native Bluetooth Home + X/B still loads the separate legacy Android/Bluetooth profile bank. USB/receiver Customize edits do not reach that bank. The [beta.4 candidate](native-profile-bank-fix.md) corrects this by sharing the regular record across all those connections, while preserving separate Hybrid colors/mappings. It needs physical validation and does not require a Studio update.
+**Earlier beta.3 limitation, fixed in beta.4:** native Bluetooth Home + X/B previously loaded the legacy Android/Bluetooth bank. [Beta.4](native-profile-bank-fix.md) now shares the regular record across those connections and preserves separate Hybrid colors/mappings.
 
 ## Protocol differences and limits
 
@@ -55,7 +55,7 @@ Studio **0.4.6** adds the global-mode editor/readback required by beta.3, preser
 ## Install and keep settings
 
 1. Export regular `.u2cfg` and Hybrid JSON settings. Keep a verified full-flash backup privately; do not publish pairing keys. The development machine retains the original pre-Windows backup and the verified configuration-restore snapshots.
-2. In Studio 0.4.6, **Firmware → Studio → Refresh Studio firmware from GitHub**, select **0.1.1-beta.3**, the recommended Linux + Windows tested beta. Already running this exact build? No reflash is needed for this status promotion.
+2. In Studio 0.4.6, **Firmware → Studio → Refresh Studio firmware from GitHub**, select **0.1.1-beta.4**, the fully working recommended beta. Already running this exact build? No reflash is needed for this status promotion.
 3. Power off, hold **LB + RB while plugging in USB**, then **Back up and validate**. Review the exact target, install and keep USB connected through final readback.
 4. Unplug/power-cycle, reconnect normally by USB. Read Customize and Hybrid Settings. Confirm the stored mappings, hold button, pointer/wheel and RGB still match. The on-flash profile format is unchanged; no factory reset is needed. If restoring an export is necessary, import the saved onboard `.u2cfg` first, then Hybrid JSON, review/save and read back. Existing drafts should be reloaded after firmware changes.
 

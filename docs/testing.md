@@ -1,5 +1,11 @@
 # Test plan and validation record
 
+## Current: 0.1.1-beta.4 fully working, recommended beta — 2026-12-03
+
+The owner confirms everything seems to be working perfectly with the latest setup and explicitly requests promotion of Beta 4 to fully working and recommended. This follows the earlier Linux/Windows Hybrid feature acceptance, the Beta 4 regular-profile bank fix, and Studio 0.4.7 lighting-confirmation work. No new separate per-host diagnostic captures were supplied at promotion. [Release/profile details](native-profile-bank-fix.md).
+
+The identical firmware image `6cccaed3c3d1f4c0b768c19a8d163f0c8a90188a4c83e0145bb9664a2cc2bb51`, build `719c59bc249ad729`, is promoted through metadata only. Original offline manifests remain unchanged. The iPhone/iPad gamepad component matches the intended mobile scope; keyboard/mouse there is a platform note, not a release warning. Apple TV is not separately tested. The current catalog has no compatibility-warning note for Beta 4, so existing Studio versions remove the broad warning badge on refresh, with no app replacement or firmware reflash.
+
 ## Studio 0.4.7 lighting confirmation — 2026-12-03
 
 The owner's connected controller reports **0.1.1-beta.4**, build `719c59bc249ad729`. They report the palette correction appears to work, then an intermittent animation-confirmation warning despite successful saves after Bluetooth XInput → USB. A read-only series of twelve theme queries returned Custom eleven times and one timeout, without changing the mode. The stock UART routine has one shared retry/callback descriptor; immediate subsequent commands replace it. This supports pacing confirmation rather than treating the USB ACK as completed LED application.
@@ -8,7 +14,7 @@ The revised app skips a mode write when a read confirms it is already selected, 
 
 On the real connected controller, checking the existing Custom mode sent zero SET_THEME commands. A bounded Hotwheel → Custom round trip sent exactly two mode writes, confirmed the requested states and restored Custom. Regular and Hybrid records matched before/after; private snapshots and timing evidence remain local. Firmware was not changed. This test does not establish every freshly reconnected Bluetooth-to-USB timing case.
 
-## Current: 0.1.1-beta.3 recommended stable beta — 2026-12-02
+## Historical: 0.1.1-beta.3 stable-beta promotion — 2026-12-02
 
 After testing the exact reviewed beta.3 image, the owner reports all features working on Linux (Manjaro) and Windows 11 and confirms the lighting bug is resolved. iPhone and iPad recognize Hybrid as an Xbox-compatible gamepad only, without keyboard/mouse. Apple TV is untested; Apple desktop-input work is outside the current scope. [Review, limits and regression checklist](firmware-review-0.1.1-beta.3.md).
 

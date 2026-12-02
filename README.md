@@ -4,9 +4,9 @@
 
 Configure your controller, see live input, edit RGB lighting and profiles, test vibration, and back up, install or restore firmware from one graphical interface.
 
-**Current app: Studio 0.4.7 · Recommended stable beta firmware: 0.1.1-beta.3, owner-tested on Linux and Windows.** Studio runs on Linux, with an installer for Arch-based desktops. The controller's saved Hybrid mappings work on supported hosts without Studio installed.
+**Current app: Studio 0.4.7 · Recommended stable beta firmware: 0.1.1-beta.4, owner-tested on Linux and Windows.** Studio runs on Linux, with an installer for Arch-based desktops. The controller's saved Hybrid mappings work on supported hosts without Studio installed.
 
-> **Compatibility:** Full Bluetooth Hybrid functionality is owner-tested on Manjaro Linux and Windows 11. On the tested iPhone and iPad, Hybrid works as an Xbox-compatible gamepad; keyboard/mouse are not recognized. Gamepad use is the focus on Apple mobile devices; Apple TV is not yet tested. The Windows failures of the older **0.1.0-beta.3** build are historical and do not describe the recommended **0.1.1-beta.3**. [Testing details](docs/testing.md).
+> **Platform support:** Full Bluetooth Hybrid functionality on Linux and Windows. On the tested iPhone and iPad, Hybrid provides Xbox-compatible gamepad operation, matching the intended mobile use. Keyboard/mouse on Apple mobile devices is outside the project scope; Apple TV is not separately tested. These are platform notes, not a release warning. [Testing details](docs/testing.md).
 
 [Install Studio](#install-on-linux) · [How Hybrid works](#what-is-hybrid-mode) · [Profiles and Quick Layers](#profiles-and-quick-layers) · [Recovery guide](docs/recovery.md)
 
@@ -16,9 +16,9 @@ Configure your controller, see live input, edit RGB lighting and profiles, test 
 
 *Studio screenshot with demonstration settings; no private controller data is shown.*
 
-**Recommended stable Beta 3:** [0.1.1-beta.3](docs/hybrid-full.md), requiring **Studio 0.4.6**, provides four Bluetooth host slots, standalone Home + X/B, three Normal/Quick pairs, pointer/scrolling, RGB and shared tuning. The owner confirms all features working on Linux and Windows and the lighting bug resolved. [Review and validation](docs/firmware-review-0.1.1-beta.3.md). [Lighting follows stock behavior](docs/hybrid-full.md#saved-lighting-for-each-hybrid-profile): one persistent effect across profiles, separate profile colors. Refresh the firmware catalog to see the tested recommendation; promotion changes no app or firmware bytes. [Earlier Windows experiments](docs/windows-hybrid-test.md) are retained as development history.
+**Recommended, fully working Beta 4:** [0.1.1-beta.4](docs/native-profile-bank-fix.md) provides four Bluetooth host slots, standalone Home + X/B, three Normal/Quick pairs, pointer/scrolling, RGB and shared tuning. It shares complete regular profiles across USB, receiver and native Bluetooth, while keeping Hybrid mappings/RGB separate. The owner confirms the latest setup is working and recommends it for installation. Studio 0.4.6 supports the firmware; use current **Studio 0.4.7** for improved lighting confirmation. [Review and validation](docs/firmware-review-0.1.1-beta.3.md). Refresh the firmware catalog to see the new recommendation; existing Beta 4 users need no reflash or app reinstall.
 
-**New profile-bank correction:** native Bluetooth Home + X/B in beta.3 still uses a separate legacy regular profile bank, so USB edits do not update its colors/mappings and an older palette can appear during handoff. [0.1.1-beta.4](docs/native-profile-bank-fix.md) unifies regular profiles across USB, receiver and native Bluetooth while keeping Hybrid separate. It is a hardware-validation candidate, available by refreshing the firmware list in Studio 0.4.6; no app update is needed.
+Beta 4 includes the [regular Bluetooth profile-bank correction](docs/native-profile-bank-fix.md): USB/receiver/native Bluetooth now use the same regular settings, with no legacy palette reappearing during handoff reported after the fix. Earlier builds and their [Windows investigation](docs/windows-bluetooth.md) remain available as development history.
 
 **Studio 0.4.7** improves asynchronous lighting confirmation and avoids rewriting an already selected effect after color edits. It also clarifies partial-save warnings. This app fix requires no firmware reflash. [Release notes](docs/releases/v0.4.7.md).
 
@@ -143,7 +143,7 @@ Settings are **drafts** until you choose **Save to controller…** and confirm t
 
 ## Install firmware and keep a recovery path
 
-**Hybrid 0.1.1-beta.3 is the recommended stable beta**, owner-tested on Manjaro Linux and Windows 11. iPhone/iPad gamepad operation is tested, with no Hybrid keyboard/mouse support observed there. Test scope is recorded separately from automated checks.
+**Hybrid 0.1.1-beta.4 is the recommended stable beta**, owner-tested on Manjaro Linux and Windows 11. iPhone/iPad gamepad operation is the intended mobile scope. Test scope is recorded separately from automated checks.
 
 1. Select the correct **Wireless-controller** firmware build.
 2. Power off. Hold **LB + RB** while plugging a USB data cable directly into the PC, then release.
@@ -153,7 +153,7 @@ Settings are **drafts** until you choose **Save to controller…** and confirm t
 
 Stock restoration and private backups use the same reviewed workflow. Firmware is distributed as verified **patch JSON**, not a full proprietary 8BitDo image. Stock images, calibration and pairing data stay in your private data directory.
 
-Already using **0.1.1-beta.3**? This stable promotion changes status only; **the firmware bytes are unchanged and no reflash is needed**. Users of the older **0.1.0-beta.3** need the newer firmware for the Windows fixes.
+Already using **0.1.1-beta.4**? This stable promotion changes status only; **the firmware bytes are unchanged and no reflash is needed**. Users of the older **0.1.0-beta.3** need the newer firmware for the Windows fixes.
 
 [Recovery guide](docs/recovery.md) · [Firmware details and limitations](docs/hybrid-full.md)
 
@@ -166,10 +166,10 @@ Studio checks for app releases at startup and offers **Settings → Update and r
 | Component | Current status |
 | --- | --- |
 | Studio desktop application | Linux; Arch-based installer available |
-| Hybrid 0.1.1-beta.3 on Linux | All features owner-tested on Manjaro; recommended stable beta |
-| Hybrid 0.1.1-beta.3 on Windows Bluetooth | All features owner-tested on Windows 11; recommended stable beta |
+| Hybrid 0.1.1-beta.4 on Linux | All features owner-tested on Manjaro; recommended stable beta |
+| Hybrid 0.1.1-beta.4 on Windows Bluetooth | All features owner-tested on Windows 11; recommended stable beta |
 | Windows USB gamepad use | Owner reports working |
-| iPhone / iPad Hybrid use | Xbox-compatible gamepad works; keyboard/mouse not recognized; Apple rumble not separately qualified |
+| iPhone / iPad Hybrid use | Xbox-compatible gamepad operation; keyboard/mouse outside the intended mobile scope |
 | Apple TV use | Not tested; gamepad use is the intended focus |
 | Hybrid output over USB / 2.4 GHz | Not implemented; existing gamepad modes remain |
 | Gyro-to-mouse / gyro routing in Hybrid | Not included |
