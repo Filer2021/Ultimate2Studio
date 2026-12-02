@@ -113,7 +113,7 @@ def save(endpoint, saved, profiles, initial, quick, activation, lighting, wanted
             device.set_theme(endpoint, lighting_theme)
         except (OSError, ValueError, SystemExit) as exc:
             raise OSError(
-                "Hybrid settings were saved and verified, but applying the global lighting mode failed. "
+                "Hybrid settings were saved and verified, but the global lighting mode could not be confirmed. "
                 "Reload before retrying; the controller's current mode may differ. " + str(exc)
             ) from exc
         theme = lighting_theme

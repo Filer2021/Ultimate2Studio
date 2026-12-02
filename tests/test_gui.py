@@ -440,6 +440,32 @@ def test_apply_lighting_saves_colors_and_applies_animation(
     assert "match" in win.scroll.widget().findChild(QLabel, "lightingSaveStatus").text()
 
 
+def test_unconfirmed_lighting_preserves_saved_profile_and_reports_partial_result(win, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    raw = (BACKEND / "tests/fixtures/blank_config.bin").read_bytes()
+    raw, _ = config.encode(config.default_slot(config.decode(raw), 0, "Lighting"), raw)
+    win.editor.load((raw, 2))
+    win.editor.set_value("led_single", "colors", ["#f02030"]*24)
+    writes, warnings = [], []
+
+    def save(endpoint, original, wanted):
+        assert original == raw
+        writes.append(wanted)
+        return wanted
+
+    monkeypatch.setattr(device, 'write_record', save)
+    monkeypatch.setattr(device, 'set_theme', lambda *a: (_ for _ in ()).throw(IOError('no mode readback')))
+    monkeypatch.setattr(win, 'confirm', lambda *a: True)
+    monkeypatch.setattr(win, 'busy', lambda title, fn, done: done(fn(lambda _: None)))
+    monkeypatch.setattr(QMessageBox, 'warning', lambda *a: warnings.append(a[-1]))
+    win.review(theme=4)
+    assert len(writes) == 1 and win.editor.raw == writes[0]
+    assert win.editor.encoded()[1] == []
+    assert len(warnings) == 1 and 'saved and verified' in warnings[0]
+    assert 'could not be confirmed' in warnings[0] and 'Applying the animation failed' not in warnings[0]
+
+
 def test_installation_result_survives_status_polling(win):
     from PySide6.QtWidgets import QLabel
 

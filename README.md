@@ -4,7 +4,7 @@
 
 Configure your controller, see live input, edit RGB lighting and profiles, test vibration, and back up, install or restore firmware from one graphical interface.
 
-**Current app: Studio 0.4.6 · Recommended stable beta firmware: 0.1.1-beta.3, owner-tested on Linux and Windows.** Studio runs on Linux, with an installer for Arch-based desktops. The controller's saved Hybrid mappings work on supported hosts without Studio installed.
+**Current app: Studio 0.4.7 · Recommended stable beta firmware: 0.1.1-beta.3, owner-tested on Linux and Windows.** Studio runs on Linux, with an installer for Arch-based desktops. The controller's saved Hybrid mappings work on supported hosts without Studio installed.
 
 > **Compatibility:** Full Bluetooth Hybrid functionality is owner-tested on Manjaro Linux and Windows 11. On the tested iPhone and iPad, Hybrid works as an Xbox-compatible gamepad; keyboard/mouse are not recognized. Gamepad use is the focus on Apple mobile devices; Apple TV is not yet tested. The Windows failures of the older **0.1.0-beta.3** build are historical and do not describe the recommended **0.1.1-beta.3**. [Testing details](docs/testing.md).
 
@@ -19,6 +19,8 @@ Configure your controller, see live input, edit RGB lighting and profiles, test 
 **Recommended stable Beta 3:** [0.1.1-beta.3](docs/hybrid-full.md), requiring **Studio 0.4.6**, provides four Bluetooth host slots, standalone Home + X/B, three Normal/Quick pairs, pointer/scrolling, RGB and shared tuning. The owner confirms all features working on Linux and Windows and the lighting bug resolved. [Review and validation](docs/firmware-review-0.1.1-beta.3.md). [Lighting follows stock behavior](docs/hybrid-full.md#saved-lighting-for-each-hybrid-profile): one persistent effect across profiles, separate profile colors. Refresh the firmware catalog to see the tested recommendation; promotion changes no app or firmware bytes. [Earlier Windows experiments](docs/windows-hybrid-test.md) are retained as development history.
 
 **New profile-bank correction:** native Bluetooth Home + X/B in beta.3 still uses a separate legacy regular profile bank, so USB edits do not update its colors/mappings and an older palette can appear during handoff. [0.1.1-beta.4](docs/native-profile-bank-fix.md) unifies regular profiles across USB, receiver and native Bluetooth while keeping Hybrid separate. It is a hardware-validation candidate, available by refreshing the firmware list in Studio 0.4.6; no app update is needed.
+
+**Studio 0.4.7** improves asynchronous lighting confirmation and avoids rewriting an already selected effect after color edits. It also clarifies partial-save warnings. This app fix requires no firmware reflash. [Release notes](docs/releases/v0.4.7.md).
 
 ## What does Studio do?
 

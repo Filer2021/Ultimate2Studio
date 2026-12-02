@@ -291,18 +291,38 @@ def set_theme(endpoint, theme):
         raise ValueError("Unknown stock LED theme")
     with session(endpoint) as dev:
         check_peer(dev, endpoint)
-        dev.set_theme(theme)
-        # The command ACK precedes the LED peer's asynchronous UART response.
-        # Retry only readback, never the write or the profile commit.
-        deadline = time.monotonic() + 0.8
+        # Profile application and the LED peer share one asynchronous UART
+        # retry/callback slot. Allow the preceding save to settle, then avoid
+        # rewriting an already selected effect (common for color-only saves).
+        time.sleep(0.15)
+        current = dev.get_theme()
+        if current is None:
+            time.sleep(0.15)
+            current = dev.get_theme()
+        if current == theme:
+            return
+        write_error = None
+        try:
+            dev.set_theme(theme)
+        except OSError as exc:
+            if exc.errno is not None:
+                raise  # A real transport failure is not a missing protocol ACK.
+            write_error = exc
+        # The USB ACK is sent before the LED peer finishes. An immediate read
+        # can replace the write's retry descriptor. Pace read-only confirmation
+        # and tolerate a lost ACK if the requested state is actually read back.
+        # Never repeat SET_THEME or commit profile data during verification.
+        deadline = time.monotonic() + 3.0
+        time.sleep(0.15)
         while True:
             if dev.get_theme() == theme:
                 return
             if time.monotonic() >= deadline:
                 raise IOError(
-                    "The controller did not confirm the selected lighting theme."
-                )
-            time.sleep(0.05)
+                    "The controller did not confirm the selected lighting theme. "
+                    "The effect may already be applied; reload to check it."
+                ) from write_error
+            time.sleep(0.15)
 
 
 def version(info):

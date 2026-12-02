@@ -22,6 +22,14 @@ Only the three existing audited profile load/apply/save call sites use the share
 
 No RGB or mapping data is copied or erased to perform this unification. Existing USB/receiver settings become the regular Bluetooth settings. The old Bluetooth record remains unused and is retained for recovery/rollback; it is not extra executable memory that this patch can reclaim. Hybrid colors/mappings, bonds, host slots, subscriptions, global lighting mode, input descriptors and rumble paths are unchanged. The global lighting effect continues to follow the physical button and Studio's verified stock command, as in beta.3.
 
+## Full profile sharing
+
+Beta.4 shares the **complete regular profile record**, not only RGB: all three profile slots, saved regular button mappings/macros, left/right stick ranges and dead zones, axis inversion/swap options, trigger ranges/options, native motion/gyro-to-stick settings, motor strength and trigger-vibration settings, plus each profile's RGB palettes. Configure them through USB Customize; native Bluetooth X/D and receiver modes load that same record. Output capabilities still depend on the active protocol and host.
+
+Hybrid keeps its own Normal/Quick mappings and RGB palettes. Its matching stick/trigger/motor tuning reuses the regular profile, as before. Native motion/gyro routing is not added to Hybrid. The effect selector remains global and is separate from the saved per-profile palettes.
+
+**3 December observation:** the owner reports the palette correction appears to work. They also reported a successful profile save accompanied by an animation-confirmation warning after native Bluetooth XInput → USB. A read-only check caught a missing mode reply while Custom remained selected. [Studio 0.4.7](releases/v0.4.7.md) avoids redundant mode writes, paces the asynchronous confirmation and reports genuinely unconfirmed modes accurately. Beta.4 needs no reflash for this app fix. Its initial native-profile acceptance remains preliminary, not exhaustive Windows/Linux qualification.
+
 ## Validation and remaining check
 
 The generated-C suite passes **2,419,005 simulated checks** under ASan/UBSan, with **239 Studio tests** and the retained controller suites passing. The new simulated ROM fixture distinguishes old/current records and checks all 24 custom LEDs, the other RGB blocks and mapping bytes for both native personalities across all four slot latches. It exercises stale-bank repair, charging/enumeration states, USB attach/detach, no reload loop, Hybrid/regular palette separation and zero incidental settings writes. Restoring beta.3's old selector makes the regression suite fail.

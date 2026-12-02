@@ -1,5 +1,13 @@
 # Test plan and validation record
 
+## Studio 0.4.7 lighting confirmation — 2026-12-03
+
+The owner's connected controller reports **0.1.1-beta.4**, build `719c59bc249ad729`. They report the palette correction appears to work, then an intermittent animation-confirmation warning despite successful saves after Bluetooth XInput → USB. A read-only series of twelve theme queries returned Custom eleven times and one timeout, without changing the mode. The stock UART routine has one shared retry/callback descriptor; immediate subsequent commands replace it. This supports pacing confirmation rather than treating the USB ACK as completed LED application.
+
+The revised app skips a mode write when a read confirms it is already selected, allows an asynchronous settling interval, and uses paced read-only confirmation for three seconds. It never repeats profile commits or mode writes automatically. Tests cover delayed reads beyond the old deadline, lost ACK with confirmed actual state, real transport errors, persistent failures and a successful profile save with an unconfirmed effect. **244 application tests pass.**
+
+On the real connected controller, checking the existing Custom mode sent zero SET_THEME commands. A bounded Hotwheel → Custom round trip sent exactly two mode writes, confirmed the requested states and restored Custom. Regular and Hybrid records matched before/after; private snapshots and timing evidence remain local. Firmware was not changed. This test does not establish every freshly reconnected Bluetooth-to-USB timing case.
+
 ## Current: 0.1.1-beta.3 recommended stable beta — 2026-12-02
 
 After testing the exact reviewed beta.3 image, the owner reports all features working on Linux (Manjaro) and Windows 11 and confirms the lighting bug is resolved. iPhone and iPad recognize Hybrid as an Xbox-compatible gamepad only, without keyboard/mouse. Apple TV is untested; Apple desktop-input work is outside the current scope. [Review, limits and regression checklist](firmware-review-0.1.1-beta.3.md).

@@ -188,7 +188,7 @@ def test_global_lighting_uses_verified_stock_command_after_settings_save(monkeyp
 
     monkeypatch.setattr(device, 'set_theme', apply_theme)
     if failure:
-        with pytest.raises(OSError, match='settings were saved and verified.*global lighting mode failed'):
+        with pytest.raises(OSError, match='settings were saved and verified.*global lighting mode could not be confirmed'):
             shared.save(*args, lighting_theme=4)
     else:
         result = shared.save(*args, lighting_theme=4)

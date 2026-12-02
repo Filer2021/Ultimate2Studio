@@ -70,9 +70,19 @@
       "patch": "firmware/releases/0.1.1-beta.4/hybrid-0.1.1-beta.4.patch.json",
       "owner_tested_linux": false,
       "owner_tested_windows": false,
-      "status_revision": 1,
+      "status_revision": 2,
       "recommendation": "native-profile-bank-candidate",
-      "compatibility_note": "PROFILE BANK FIX CANDIDATE \u2014 hardware validation pending. Unifies regular profiles across USB in both rear-switch positions, receiver/2.4 GHz, and native Bluetooth Home+X/B. Hybrid mappings/RGB remain separate, with matching shared tuning. Stops selecting the older native-Bluetooth bank; legacy data is retained unused for rollback, not erased or copied. Descriptors, identities, slots, bonds, rumble and global lighting unchanged. Requires existing Studio 0.4.6: refresh this list, no app update/restart. 2,419,005 simulated checks, 239 Studio tests, identical independent builds and protected offline install/rollback pass. Test native mappings/colors and Hybrid/USB palette transitions after installation. See docs/native-profile-bank-fix.md."
+      "compatibility_note": "PROFILE BANK FIX CANDIDATE \u2014 owner reports the palette correction appears to work; full native-profile/handoff acceptance remains preliminary. Shares the complete regular profile (mappings, sticks, triggers, native motion, vibration and RGB) across USB, receiver and native Bluetooth Home+X/B. Hybrid mappings/RGB stay separate; matching tuning is shared. Legacy data retained unused for rollback. Descriptors, identities, bonds and rumble unchanged. Studio 0.4.6 supports this firmware; Studio 0.4.7 separately improves asynchronous animation confirmation after saves, requiring no firmware reflash. 2,419,005 simulated checks, identical builds and protected offline install/rollback pass. See docs/native-profile-bank-fix.md.",
+      "owner_observations": [
+        {
+          "date": "2026-12-03",
+          "platform": "Owner\u2019s Linux setup",
+          "result": "Owner says the palette correction seems to have worked. They ask about full-profile sharing and report an occasional animation-confirmation warning despite a successful profile save after native Bluetooth XInput to USB. Studio 0.4.7 addresses mode confirmation separately; no firmware bytes changed.",
+          "remaining": [
+            "explicit full native-profile/mapping and handoff qualification across Linux and Windows"
+          ]
+        }
+      ]
     },
     {
       "version": "0.1.1-beta.3",

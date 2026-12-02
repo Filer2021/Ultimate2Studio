@@ -108,11 +108,81 @@ def test_theme_waits_for_peer_without_repeating_write(connection, monkeypatch):
 def test_unconfirmed_theme_still_reports_failure(connection, monkeypatch):
     fake, endpoint = connection
     monkeypatch.setattr(d.ConfigDevice, "get_theme", lambda self: 2)
-    ticks = iter([0.0, 1.0])
-    monkeypatch.setattr(d.time, "monotonic", lambda: next(ticks))
+    ticks = [0.0]
+    monkeypatch.setattr(d.time, "monotonic", lambda: ticks[0])
+    monkeypatch.setattr(d.time, "sleep", lambda seconds: ticks.__setitem__(0, ticks[0]+seconds))
     with pytest.raises(OSError, match="selected lighting theme"):
         d.set_theme(endpoint, 4)
     assert sum(cmd == 0x40 for cmd, *_ in fake.log) == 1
+
+
+def test_already_selected_theme_skips_write_after_a_missing_read(connection, monkeypatch):
+    fake, endpoint = connection
+    themes = iter([None, 4])
+    monkeypatch.setattr(d.ConfigDevice, "get_theme", lambda _: next(themes))
+    waits = []
+    monkeypatch.setattr(d.time, "sleep", waits.append)
+    d.set_theme(endpoint, 4)
+    assert not any(cmd in (0x40, 1, 6) for cmd, *_ in fake.log)
+    assert waits == [0.15, 0.15]
+
+
+def test_theme_verification_waits_for_slow_peer_without_repeating_write(connection, monkeypatch):
+    fake, endpoint = connection
+    ticks = [0.0]
+    events = []
+    monkeypatch.setattr(d.time, "monotonic", lambda: ticks[0])
+    monkeypatch.setattr(d.time, "sleep", lambda seconds: ticks.__setitem__(0, ticks[0]+seconds))
+    original = d.ConfigDevice.set_theme
+    written = [None]
+
+    def write(dev, mode):
+        written[0] = ticks[0]
+        events.append(('write', ticks[0]))
+        original(dev, mode)
+
+    def read(dev):
+        events.append(('read', ticks[0]))
+        if written[0] is None:
+            return 2
+        return 4 if ticks[0]-written[0] >= 1.2 else None
+
+    monkeypatch.setattr(d.ConfigDevice, 'set_theme', write)
+    monkeypatch.setattr(d.ConfigDevice, 'get_theme', read)
+    d.set_theme(endpoint, 4)
+    assert sum(cmd == 0x40 for cmd, *_ in fake.log) == 1
+    after = [t for kind, t in events if kind == 'read' and t > written[0]]
+    assert after[0]-written[0] >= 0.15 and after[-1]-written[0] >= 1.2
+    assert all(b-a >= 0.149 for a,b in zip(after, after[1:]))
+    assert not any(cmd in (1, 6) for cmd, *_ in fake.log)
+
+
+def test_missing_theme_ack_is_recovered_only_by_actual_state_readback(connection, monkeypatch):
+    fake, endpoint = connection
+    values = iter([2, 4])
+    monkeypatch.setattr(d.ConfigDevice, 'get_theme', lambda _: next(values))
+    calls = []
+
+    def lost_ack(dev, mode):
+        calls.append(mode)
+        raise IOError('controller did not confirm the LED theme')
+
+    monkeypatch.setattr(d.ConfigDevice, 'set_theme', lost_ack)
+    monkeypatch.setattr(d.time, 'sleep', lambda _: None)
+    d.set_theme(endpoint, 4)
+    assert calls == [4] and not any(cmd in (1, 6) for cmd, *_ in fake.log)
+
+
+def test_theme_transport_failure_is_not_hidden_by_retry(connection, monkeypatch):
+    import errno
+    _fake, endpoint = connection
+    reads = []
+    monkeypatch.setattr(d.ConfigDevice, 'get_theme', lambda _: reads.append(2) or 2)
+    monkeypatch.setattr(d.ConfigDevice, 'set_theme', lambda *a: (_ for _ in ()).throw(OSError(errno.ENODEV,'disconnected')))
+    monkeypatch.setattr(d.time, 'sleep', lambda _: None)
+    with pytest.raises(OSError) as exc:
+        d.set_theme(endpoint, 4)
+    assert exc.value.errno == errno.ENODEV and reads == [2]
 
 
 def test_wrong_logical_pid_and_ambiguous_device(connection):

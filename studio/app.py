@@ -752,7 +752,7 @@ class Window(QMainWindow):
                         devices.set_theme(e, theme)
                         actual_theme = theme
                     except (OSError, ValueError, SystemExit) as exc:
-                        warning = f"Profile colors were saved. Applying the animation failed · {exc}"
+                        warning = f"Profile changes were saved and verified. The lighting mode could not be confirmed · {exc}"
                 return result, actual_theme, warning
 
             def saved(result):
