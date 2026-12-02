@@ -3,6 +3,74 @@
   "repository": "Filer2021/Ultimate2Studio",
   "releases": [
     {
+      "version": "0.1.1-alpha.1",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "91e0eae5be22cb949a36b4df16a8de476c024894684d818d086b4098a398c573",
+      "image_sha256": "c3d2681f13c077be532924f2e85c8dcaaf2a6c2c2946e93c70a40c2a9b80cd56",
+      "source_sha256": "115fab514417aafcb13d9fdeb63949c3e5109e6784d73e1c1e2e705a6dd4752d",
+      "build_id": "115fab514417aafc",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "c3d2681f13c077be532924f2e85c8dcaaf2a6c2c2946e93c70a40c2a9b80cd56",
+        "windows_gatt_values_verified": true,
+        "subscription_irq_queues_only": true,
+        "subscriptions_saved_in_main_loop": true,
+        "runtime_bytes": 436,
+        "series_report_body_bytes": 16,
+        "series_descriptor_sha256": "ed6f0bdd7b7646ccd67048596b986c3a2f93262a736596052d4df4d243452a38",
+        "windows_hardware_tested": false,
+        "sector_simulation": {
+          "sector_count": 12,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "hardware_tested": false
+        },
+        "source_round_trips": [
+          {
+            "sector_count": 12,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "ac513105e8a1fb4ece8ffc807674572cbfda757a0ca07d1c7ef41dcd838c71f5",
+            "hardware_tested": false
+          },
+          {
+            "sector_count": 9,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+            "hardware_tested": false
+          }
+        ]
+      },
+      "minimum_studio": "0.4.4",
+      "artifact_revision": "3d46b45a5f1ebd23d56cbee6f042d12ee7aee57f",
+      "patch": "firmware/releases/0.1.1-alpha.1/hybrid-0.1.1-alpha.1.patch.json",
+      "owner_tested_linux": false,
+      "owner_tested_windows": false,
+      "recommendation": "windows-experiment",
+      "status_revision": 1,
+      "compatibility_note": "WINDOWS TEST 2 \u2014 hardware untested. Series-format gamepad + separate keyboard/mouse with reconnect subscription persistence; rumble retained but needs physical testing. One Bluetooth personality, fixed Down test slot: start Home + Y and pair afresh. Other BT modes/slots unavailable until rollback. No independent gamepad paddle bits; extras can map to keyboard/mouse/standard buttons or activate Quick Layers. USB/receiver inputs, three Hybrid profiles, Quick Layers, RGB, pointer/wheel and shared tuning retained. Studio 0.4.4 configures over USB; its BT live diagram/motor diagnostics do not recognize this new Series identity. Receiver preference UI commands omitted; physical shortcuts retained. Keep profile exports and beta.3 rollback. See docs/windows-hybrid-test.md on GitHub. This is not the Linux-tested beta.3 recommendation."
+    },
+    {
       "version": "0.1.0-beta.3",
       "target": "ultimate2-wireless-controller",
       "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
