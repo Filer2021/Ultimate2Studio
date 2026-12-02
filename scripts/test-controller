@@ -16,3 +16,5 @@ python3 controller/studio/build.py --test-only --output "$out/studio-switch2"
 python3 controller/studio/build.py --test-only --variant switch1 --output "$out/studio-switch1"
 python3 controller/hybrid/alpha/build.py --test-only --output "$out/hybrid-alpha"
 python3 controller/hybrid/windows/build.py --test-only --output "$out/hybrid-windows"
+
+python3 controller/hybrid/full/build.py --test-only --output "$out/hybrid-full"

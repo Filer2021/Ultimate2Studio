@@ -5,7 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from studio import ROOT
 from studio.published_firmware import _catalog, _check
-entries = _catalog((ROOT / 'firmware/catalog-v1.json').read_bytes())
-for entry in entries:
-    _check(entry, (ROOT / entry['patch']).read_bytes())
-    print(entry['version'] + ' · patch/hash/layout OK')
+for path in sorted((ROOT / 'firmware').glob('catalog-v*.json')):
+    entries = _catalog(path.read_bytes())
+    for entry in entries:
+        _check(entry, (ROOT / entry['patch']).read_bytes())
+        print(path.name + ' · ' + entry['version'] + ' · patch/hash/layout OK')

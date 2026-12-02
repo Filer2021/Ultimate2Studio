@@ -167,6 +167,8 @@ def test_gamepad_input_without_config_endpoint():
         (0x2DC8, 0x6012, "8BitDo Ultimate 2", "Native HID / DInput"),
         (0x2DC8, 0x6012, "8BitDo Hybrid", "Hybrid gamepad + keyboard/mouse"),
         (0x045E, 0x0B05, "8BitDo Ultimate 2 Xbox", "Xbox Elite-compatible BLE"),
+        (0x045E, 0x0B13, "8BitDo Ultimate 2 Xbox", "Xbox Series-compatible BLE"),
+        (0x045E, 0x0B13, "8BitDo Hybrid", "Hybrid gamepad + keyboard/mouse"),
         (0x057E, 0x2069, "Pro Controller 2", "Switch-compatible BLE"),
         (0x057E, 0x2009, "Pro Controller", "Switch-compatible BLE"),
     ],
@@ -581,3 +583,28 @@ def test_partial_raw_motor_write_never_starts_another_backend(monkeypatch):
     with pytest.raises(PermissionError):
         d.test_rumble(endpoint, 'both')
     assert len(packets) == 2 and packets[-1][4:6] == bytes(2)
+
+
+@pytest.mark.parametrize("name", ["8BitDo Hybrid", "8BitDo Ultimate 2 Xbox"])
+def test_series_gamepad_rumble_uses_exact_descriptor_and_report3(monkeypatch, tmp_path, name):
+    from pathlib import Path
+    from ultimate2 import discovery
+    root = tmp_path / "sys"
+    hid = root / "devices/virtual/misc/uhid/0005:045E:0B13.1234"
+    hid.mkdir(parents=True)
+    raw = root / "class/hidraw/hidraw9"
+    raw.mkdir(parents=True)
+    (raw / "device").symlink_to(hid, target_is_directory=True)
+    descriptor = bytes.fromhex((Path(__file__).resolve().parents[1] / "controller/hybrid/windows/series-map.hex").read_text())
+    (hid / "report_descriptor").write_bytes(descriptor)
+    monkeypatch.setattr(discovery, "SYS", str(root))
+    monkeypatch.setattr(discovery, "DEV", str(tmp_path / "dev"))
+    endpoint = d.Endpoint(0x0B13, hid.name, hid.name, "", "", "bluetooth", name, 0x045E)
+    assert d.hybrid_rumble_path(endpoint) == str(tmp_path / "dev/hidraw9")
+    monkeypatch.setattr(d, "enumerate_usb", lambda: (endpoint,))
+    sent = []
+    monkeypatch.setattr(d, "test_dinput_rumble", lambda path, motor, **kw: sent.append((motor, kw)))
+    d.test_rumble(endpoint, "both")
+    assert sent == [("both", {"elite": True})]
+    (hid / "report_descriptor").write_bytes(descriptor[:-1] + b"\x00")
+    assert d.hybrid_rumble_path(endpoint) is None

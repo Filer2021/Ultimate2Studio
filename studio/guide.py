@@ -52,20 +52,21 @@ def draw(layout, edition, connection):
                     ("Home + B", "Native 8BitDo HID · recalls the last native slot."),
                     (
                         "Home + X",
-                        "Existing Xbox Elite-compatible BLE · recalls the last Xbox slot.",
+                        "Xbox-compatible BLE · recalls the last Xbox slot. Beta.3 uses legacy Elite; 0.1.1-alpha.2 uses the Windows-compatible Series format.",
                     ),
                     (
                         "Home + Y",
-                        "Hybrid · alpha.8 uses an Elite-compatible gamepad plus separate keyboard/mouse input. Alpha.6/.7 use native HID. Replaces Nintendo Bluetooth.",
+                        "Hybrid gamepad + separate keyboard/mouse. Beta.3 uses Elite; 0.1.1-alpha.1/.2 use Series. Replaces Nintendo Bluetooth.",
                     ),
                     (
                         "Home + direction",
-                        "Recall that saved host slot and its protocol. Defaults: Up/Down native, Left Xbox, Right Hybrid; prior slot assignments are retained.",
+                        "Recall that saved host slot and its protocol. Defaults: Up/Down native, Left Xbox, Right Hybrid; prior assignments are retained. Slot selection is disabled in 0.1.1-alpha.1 and restored in alpha.2.",
                     ),
                     (
                         "Direction + Y + Home",
                         "Assign Hybrid to that host slot. Changing protocol clears that slot’s old bond and requires pairing again.",
                     ),
+                    ("Direction + B/X + Home", "Assign native DInput / Xbox-compatible mode to that slot; pair again after a protocol change."),
                     ("Home", "Reconnect to the last-used Bluetooth slot."),
                     (
                         "Profile button",
@@ -76,7 +77,7 @@ def draw(layout, edition, connection):
             box = card(layout, "Hybrid compatibility")
             box.addWidget(
                 label(
-                    "Current Hybrid beta uses an Xbox Elite-compatible gamepad service and a separate keyboard/mouse service, as introduced in alpha.8. Native alpha.6/.7 remain earlier builds. Hybrid beta.3 works on the owner’s Manjaro setup. Windows Bluetooth Hybrid has reported incorrect gamepad input and reconnect failures; it is not Windows-qualified. iPhone gamepad input and reconnect work in the owner’s limited test, but keyboard/mouse and rumble are unqualified. Apple TV remains untested. Browser mapping or vibration can differ from Steam and Studio."
+                    "Beta.3 uses legacy Elite: owner-tested on Manjaro, with Windows input/reconnect failures. The isolated 0.1.1-alpha.1 Series experiment has owner-confirmed core gamepad/keyboard/mouse, Windows reconnect and rumble; Linux core input/rumble and browser Minus/Plus also work on the owner's setup. It deliberately provides one BT slot/personality. Alpha.2 restores four slots, Home + X/B and receiver preferences, but that new integration still needs hardware acceptance. Studio 0.4.5 supports the Series identity. Apple compatibility and complete regression coverage remain build-specific."
                 )
             )
             box = card(layout, "Edit Hybrid mappings")

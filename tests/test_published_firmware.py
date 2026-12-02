@@ -112,7 +112,7 @@ def test_failed_refresh_keeps_previous_catalog(release, monkeypatch):
         ),
     )
     before = feed.refresh(lambda _: None)
-    old_manifest = (feed._folder() / "catalog-v1.json").read_bytes()
+    old_manifest = (feed._folder() / "catalog-v2.json").read_bytes()
     broken = copy.deepcopy(catalog)
     broken["releases"][0]["patch_sha256"] = "f" * 64
     monkeypatch.setattr(
@@ -124,7 +124,7 @@ def test_failed_refresh_keeps_previous_catalog(release, monkeypatch):
     )
     with pytest.raises(ValueError):
         feed.refresh(lambda _: None)
-    assert (feed._folder() / "catalog-v1.json").read_bytes() == old_manifest
+    assert (feed._folder() / "catalog-v2.json").read_bytes() == old_manifest
     assert feed.builds() == before
 
 
@@ -205,7 +205,7 @@ def test_old_cached_catalog_cannot_hide_bundled_tested_recommendation(release,mo
     monkeypatch.setattr(feed,'_read',lambda url,_:json.dumps(catalog).encode() if url==feed.CATALOG_URL else patch)
     assert not feed.refresh(lambda _:None)[0].tested
     bundled=copy.deepcopy(catalog);bundled['releases'][0]['owner_tested_linux']=True
-    path=feed.ROOT/'firmware/catalog-v1.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
+    path=feed.ROOT/'firmware/catalog-v2.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
     result=feed.builds()
     assert result[0].tested and result[0].version=='0.1.0-beta.2'
 
@@ -217,7 +217,7 @@ def test_platform_acceptance_label_and_cached_windows_promotion(release,monkeypa
     monkeypatch.setattr(feed,'_read',lambda url,_:json.dumps(catalog).encode() if url==feed.CATALOG_URL else patch)
     assert feed.refresh(lambda _:None)[0].tested_platforms==('Linux',)
     bundled=copy.deepcopy(catalog);bundled['releases'][0]['owner_tested_windows']=True
-    path=feed.ROOT/'firmware/catalog-v1.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
+    path=feed.ROOT/'firmware/catalog-v2.json';path.parent.mkdir(parents=True);path.write_text(json.dumps(bundled))
     result=feed.builds()[0]
     assert result.tested_platforms==('Linux','Windows')
     assert 'Recommended beta' in result.label and 'Linux + Windows tested' in result.label
@@ -234,7 +234,7 @@ def test_newer_status_can_revoke_cached_or_bundled_windows_acceptance(release, m
     newer = bundled if bundle_revision > cache_revision else catalog
     corrected = newer['releases'][0]
     corrected.update(owner_tested_windows=False, compatibility_note='Windows Bluetooth input/reconnect failures reported.')
-    path = feed.ROOT / 'firmware/catalog-v1.json'
+    path = feed.ROOT / 'firmware/catalog-v2.json'
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(bundled))
     monkeypatch.setattr(feed, '_read', lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch)
@@ -252,7 +252,7 @@ def test_newer_status_can_revoke_all_hardware_acceptance(release, monkeypatch):
     entry = catalog['releases'][0]
     entry.update(owner_tested_linux=True, status_revision=1)
     bundled = copy.deepcopy(catalog)
-    path = feed.ROOT / 'firmware/catalog-v1.json'
+    path = feed.ROOT / 'firmware/catalog-v2.json'
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(bundled))
     entry.update(owner_tested_linux=False, status_revision=2)
@@ -288,3 +288,16 @@ def test_metadata_only_refresh_updates_info_without_app_or_patch_update(release,
     assert second.key == first.key and second.image_sha256 == first.image_sha256
     assert second.compatibility_note == entry['compatibility_note']
     assert first.compatibility_note != second.compatibility_note and feed.VERSION == version
+
+
+def test_v2_refresh_keeps_older_clients_catalog_cache(release, monkeypatch):
+    catalog, patch = release
+    older = feed._folder() / 'catalog-v1.json'
+    older.parent.mkdir(parents=True)
+    older.write_bytes(json.dumps(catalog).encode())
+    before = older.read_bytes()
+    monkeypatch.setattr(feed, '_read', lambda url, _: json.dumps(catalog).encode() if url == feed.CATALOG_URL else patch)
+    assert feed.CATALOG_URL.endswith('/catalog-v2.json')
+    assert feed.refresh(lambda _: None)
+    assert older.read_bytes() == before
+    assert (feed._folder() / 'catalog-v2.json').is_file()

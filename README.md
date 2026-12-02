@@ -4,7 +4,7 @@
 
 Configure your controller, see live input, edit RGB lighting and profiles, test vibration, and back up, install or restore firmware from one graphical interface.
 
-**Current app: Studio 0.4.4 · Hybrid firmware: 0.1.0-beta.3, tested on one Manjaro setup.** Studio currently runs on Linux, with an installer for Arch-based desktops.
+**Current app: Studio 0.4.5 · Hybrid firmware: 0.1.0-beta.3, tested on one Manjaro setup.** Studio currently runs on Linux, with an installer for Arch-based desktops.
 
 > **Compatibility correction — 2026-12-02:** **Hybrid beta.3 on Windows Bluetooth** is **not working correctly**: the gamepad is reported as a generic `045e:0b05` device with mixed/overlapping controls, and keyboard/mouse stopped after reconnecting. Windows USB gamepad operation worked. On iPhone, Hybrid gamepad input and reconnect worked in the tested game/browser; keyboard/mouse and vibration are not qualified. The earlier Linux + Windows stable-beta claim is withdrawn. [Investigation and read-only Windows checks](docs/windows-bluetooth.md).
 
@@ -16,7 +16,9 @@ Configure your controller, see live input, edit RGB lighting and profiles, test 
 
 *Studio screenshot with demonstration settings; no private controller data is shown.*
 
-**Windows experiment:** a separate [0.1.1-alpha.1 test build and checklist](docs/windows-hybrid-test.md) uses the community's working Series gamepad format with Hybrid keyboard/mouse and reconnect persistence. The owner confirms gamepad/XInput, keyboard/mouse, reconnect and Steam rumble on one Windows 11 laptop. Linux regression and full feature coverage remain pending. It temporarily offers one Bluetooth slot/personality and lacks independent gamepad paddle outputs. Beta.3 remains the Linux-tested recommendation. Refresh the firmware catalog in Studio; no app reinstall is needed.
+**Windows experiment:** a separate [0.1.1-alpha.1 test build and checklist](docs/windows-hybrid-test.md) uses the community's working Series gamepad format with Hybrid keyboard/mouse and reconnect persistence. The owner confirms gamepad/XInput, keyboard/mouse, reconnect and Steam rumble on one Windows 11 laptop. The owner also confirms its core controls, rumble and browser Minus/Plus on Manjaro; complete regression coverage remains pending. It temporarily offers one Bluetooth slot/personality and lacks independent gamepad paddle outputs. Beta.3 remains the Linux-tested recommendation. Refresh the firmware catalog in Studio; no app reinstall is needed.
+
+**Full candidate:** [0.1.1-alpha.2](docs/hybrid-full.md) restores four Bluetooth host slots, standalone Home + X/B and receiver preferences around the working Series Hybrid implementation. Requires **Studio 0.4.5** for Series input/rumble and the newly reviewed descriptor-data region. This new integration still needs physical Windows/Linux mode and slot tests.
 
 ## What does Studio do?
 

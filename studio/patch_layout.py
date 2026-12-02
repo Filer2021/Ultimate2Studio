@@ -12,6 +12,12 @@ def enable(boot):
     # Windows profile bank; the original BLE transport accessor is untouched.
     for name, address in (("bank", 0xDA3E), ("apply", 0xDABE), ("save", 0xDCEE)):
         boot.PATCH_SECTION_MAP[f".hook_usb_profile_{name}"] = (address, 4)
+    # Exact stock v1.10 native HOGP Report Map attrLen, not its UUID pointer.
+    boot.PATCH_SECTION_MAP[".elite_map_len"] = (0x1B92C, 4)
+    # 336 zero bytes immediately after the complete protected RISC-V peer,
+    # inside the existing application image. Full Hybrid uses descriptor data
+    # here; the bootloader, image extent and peer bytes remain unchanged.
+    boot.PATCH_SECTION_MAP[".cave_tail"] = (0x286B0, 0x150)
 
 
 def broken_bluetooth_callback(patch):

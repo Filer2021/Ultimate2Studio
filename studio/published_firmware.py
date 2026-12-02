@@ -15,7 +15,7 @@ from .patch_layout import broken_bluetooth_callback
 
 REPOSITORY = "Filer2021/Ultimate2Studio"
 RAW = f"https://raw.githubusercontent.com/{REPOSITORY}/"
-CATALOG_URL = RAW + "main/firmware/catalog-v1.json"
+CATALOG_URL = RAW + "main/firmware/catalog-v2.json"
 MAX_PATCH = 1024 * 1024
 
 
@@ -182,22 +182,22 @@ def refresh(log=print):
         _check(entry, payload)
         fw.boot.atomic_write_bytes(path, payload)
         log("Verified Studio firmware · " + entry["version"])
-    fw.boot.atomic_write_bytes(folder / "catalog-v1.json", raw)
+    fw.boot.atomic_write_bytes(folder / "catalog-v2.json", raw)
     return builds()
 
 
 def builds():
     folder = _folder()
-    manifest = folder / "catalog-v1.json"
+    manifest = folder / "catalog-v2.json"
     if not manifest.is_file():
-        manifest = ROOT / "firmware/catalog-v1.json"
+        manifest = ROOT / "firmware/catalog-v2.json"
     if not manifest.is_file():
         return []
     entries = _catalog(manifest.read_bytes())
     # Status can be corrected or revoked as well as promoted. A newer status
     # revision wins in either direction, independent of firmware version/hash.
     # Unversioned historical catalogs retain the old promotion-only fallback.
-    bundled_catalog = ROOT / "firmware/catalog-v1.json"
+    bundled_catalog = ROOT / "firmware/catalog-v2.json"
     if manifest != bundled_catalog and bundled_catalog.is_file():
         by_hash = {entry["patch_sha256"]: entry for entry in entries}
         for entry in _catalog(bundled_catalog.read_bytes()):

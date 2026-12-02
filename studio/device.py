@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+import hashlib
 import os
 import select
 import struct
@@ -88,7 +89,7 @@ def bluetooth_inputs():
             name = info.get("HID_NAME", "Bluetooth gamepad")
             known = (
                 (vid, pid) == (0x2DC8, 0x6012)
-                or ((vid, pid) == (0x045E, 0x0B05) and "8bitdo" in name.lower())
+                or (vid == 0x045E and pid in (0x0B05, 0x0B13) and "8bitdo" in name.lower())
                 or (vid, pid) in ((0x057E, 0x2069), (0x057E, 0x2009))
             )
             node = gamepad_input(hid.resolve()) if known and bus == 5 else ""
@@ -232,7 +233,7 @@ def input_mode(endpoint):
     if endpoint.transport == "bluetooth" and "8bitdo hybrid" in endpoint.name.lower():
         return "Hybrid gamepad + keyboard/mouse"
     if endpoint.vid == 0x045E:
-        return "Xbox Elite-compatible BLE"
+        return "Xbox Series-compatible BLE" if endpoint.pid == 0x0B13 else "Xbox Elite-compatible BLE"
     if endpoint.vid == 0x057E:
         return "Switch-compatible BLE"
     return "Native HID / DInput" if endpoint.pid == 0x6012 else "XInput"
@@ -340,7 +341,7 @@ def hybrid_rumble_path(endpoint):
     if (
         endpoint is None
         or endpoint.transport != "bluetooth"
-        or (endpoint.vid, endpoint.pid) not in ((0x2DC8, 0x6012), (0x045E, 0x0B05))
+        or (endpoint.vid, endpoint.pid) not in ((0x2DC8, 0x6012), (0x045E, 0x0B05), (0x045E, 0x0B13))
     ):
         return None
     marker = bytes.fromhex("750895028103190029a4150026a400750895068100")
@@ -368,6 +369,15 @@ def hybrid_rumble_path(endpoint):
             ):
                 # Only the separate, gamepad-only Elite HID service. The
                 # keyboard/mouse service has a different 98-byte descriptor.
+                candidates.append(str(Path(discovery.DEV) / node.name))
+            elif (
+                (endpoint.vid, endpoint.pid) == (0x045E, 0x0B13)
+                and "8bitdo" in endpoint.name.lower()
+                and hashlib.sha256(desc).hexdigest()
+                == "ed6f0bdd7b7646ccd67048596b986c3a2f93262a736596052d4df4d243452a38"
+            ):
+                # Exact owner-tested Series gamepad service. The separate
+                # keyboard/mouse descriptor is never a rumble output target.
                 candidates.append(str(Path(discovery.DEV) / node.name))
         except OSError:
             continue
@@ -440,7 +450,7 @@ def test_rumble(endpoint, motor):
     if hid_path:
         try:
             test_dinput_rumble(
-                hid_path, motor, elite=(endpoint.vid, endpoint.pid) == (0x045E, 0x0B05)
+                hid_path, motor, elite=endpoint.vid == 0x045E and endpoint.pid in (0x0B05, 0x0B13)
             )
             return
         except RumbleAccessDenied:

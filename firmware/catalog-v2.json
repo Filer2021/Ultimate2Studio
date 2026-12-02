@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "repository": "Filer2021/Ultimate2Studio",
+  "releases": [
+    {
+      "version": "0.1.1-alpha.1",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "91e0eae5be22cb949a36b4df16a8de476c024894684d818d086b4098a398c573",
+      "image_sha256": "c3d2681f13c077be532924f2e85c8dcaaf2a6c2c2946e93c70a40c2a9b80cd56",
+      "source_sha256": "115fab514417aafcb13d9fdeb63949c3e5109e6784d73e1c1e2e705a6dd4752d",
+      "build_id": "115fab514417aafc",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "c3d2681f13c077be532924f2e85c8dcaaf2a6c2c2946e93c70a40c2a9b80cd56",
+        "windows_gatt_values_verified": true,
+        "subscription_irq_queues_only": true,
+        "subscriptions_saved_in_main_loop": true,
+        "runtime_bytes": 436,
+        "series_report_body_bytes": 16,
+        "series_descriptor_sha256": "ed6f0bdd7b7646ccd67048596b986c3a2f93262a736596052d4df4d243452a38",
+        "windows_hardware_tested": false,
+        "sector_simulation": {
+          "sector_count": 12,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "hardware_tested": false
+        },
+        "source_round_trips": [
+          {
+            "sector_count": 12,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "ac513105e8a1fb4ece8ffc807674572cbfda757a0ca07d1c7ef41dcd838c71f5",
+            "hardware_tested": false
+          },
+          {
+            "sector_count": 9,
+            "header_last": true,
+            "protected_bytes_identical": true,
+            "source_round_trip_identical": true,
+            "source_application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+            "hardware_tested": false
+          }
+        ]
+      },
+      "minimum_studio": "0.4.4",
+      "artifact_revision": "3d46b45a5f1ebd23d56cbee6f042d12ee7aee57f",
+      "patch": "firmware/releases/0.1.1-alpha.1/hybrid-0.1.1-alpha.1.patch.json",
+      "owner_tested_linux": false,
+      "owner_tested_windows": true,
+      "recommendation": "windows-experiment",
+      "status_revision": 4,
+      "compatibility_note": "WINDOWS TEST 2 \u2014 owner-tested core Hybrid path on one Windows 11 laptop: gamepad/XInput, keyboard/mouse, disconnect/reconnect and Steam rumble without link loss. Owner also confirms core input/rumble and browser Minus/Plus on Manjaro; Linux power-cycle reconnect and complete feature coverage pending. One Bluetooth personality, fixed Down test slot: Home + Y. Other BT modes and arrow-slot selection are intentionally disabled until a later build or rollback. No independent gamepad paddle bits; extras can map to keyboard/mouse/standard buttons or activate Quick Layers. USB/receiver inputs and three Hybrid profiles retained. Studio 0.4.4 configures over USB; its BT live diagram/motor diagnostics do not recognize this Series identity. Receiver preference UI commands omitted; physical shortcuts retained. Keep profile exports and beta.3 rollback. See docs/windows-hybrid-test.md on GitHub. Status update only; no reflash required.",
+      "owner_observations": [
+        {
+          "date": "2026-12-02",
+          "platform": "Windows 11",
+          "transport": "Bluetooth Hybrid, Home + Y",
+          "result": "Owner installed 0.1.1-alpha.1, paired to the Windows laptop and reports browser detection with all axes responding correctly.",
+          "remaining": [
+            "keyboard/mouse and Quick Layers",
+            "power-cycle reconnect without re-pairing",
+            "rumble without disconnect",
+            "native XInput diagnostic capture",
+            "Linux regression acceptance of this image"
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "platform": "Windows 11",
+          "transport": "Bluetooth Hybrid, Home + Y",
+          "result": "After configuration restoration, owner confirms keyboard, mouse, XInput/gamepad and reconnect. Owner separately confirms Steam rumble works and the link stays connected. Arrow-slot and Home+B/X selection do not work, as expected for this single-personality test build.",
+          "remaining": [
+            "Linux regression acceptance of this image",
+            "exhaustive three-profile, Quick Layer, wheel and RGB coverage",
+            "restore other Bluetooth modes/slots in a later build; verify fit and behavior"
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "platform": "Manjaro Linux",
+          "transport": "Bluetooth Hybrid, Home + Y",
+          "result": "Owner paired alpha.1 and reports keyboard, mouse, standard Xbox/gamepad controls, rumble and both Minus/Plus in the browser tester. This is the isolated single-slot build, not the full alpha.2 integration.",
+          "remaining": [
+            "Linux power-cycle reconnect not separately reported",
+            "exhaustive feature/profile coverage"
+          ]
+        }
+      ],
+      "owner_acceptance": {
+        "date": "2026-12-02",
+        "platforms": [
+          "Windows"
+        ],
+        "scope": "Owner Windows 11 laptop: Hybrid gamepad/XInput, keyboard and mouse work after saved profiles were restored; input works again after disconnect/reconnect. A short Steam vibration ping works, stops and keeps the Bluetooth connection. This qualifies the reported core path on this laptop only. Other BT personalities/host slots are intentionally absent from this test; Linux regression and exhaustive three-profile/Quick Layer/wheel/RGB coverage remain pending."
+      }
+    },
+    {
+      "version": "0.1.0-beta.3",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "85b764d4a3975e76be4090335b47a78d62621078e9decfad58b6d7b0f8ebce8d",
+      "image_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+      "source_sha256": "e8115fd1de6d8b68def1628b577084f1d3ede7b02dac1aca307face2d4512b19",
+      "build_id": "e8115fd1de6d8b68",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "alpha9_gatt_values_preserved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "61f42109d0cb55487162d64aa2dbc46efe723afb97d292968ad56bbd90fa534a",
+        "sector_simulation": {
+          "sector_count": 12,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "hardware_tested": false
+        }
+      },
+      "artifact_revision": "71189a76870bf7343e5a6c11c3f4a984701c7a30",
+      "patch": "firmware/releases/0.1.0-beta.3/hybrid-0.1.0-beta.3.patch.json",
+      "minimum_studio": "0.4.2",
+      "owner_tested_linux": true,
+      "owner_tested_windows": false,
+      "recommendation": "linux-tested-beta",
+      "owner_acceptance": {
+        "date": "2026-12-02",
+        "platforms": [
+          "Linux"
+        ],
+        "scope": "Correction to the initial acceptance: Linux Hybrid works on the owner\u2019s Manjaro setup. Windows USB works, but Bluetooth Hybrid has incorrect/overlapping gamepad inputs and keyboard/mouse stop after reconnect. iPhone Hybrid gamepad input and reconnect work in the tested game and browser; no vibration observed in JellyCar Worlds. This does not qualify iPhone keyboard/mouse or rumble."
+      },
+      "status_revision": 3,
+      "compatibility_note": "Linux: owner-tested on one Manjaro setup. Windows Bluetooth: generic HID (045e:0b05), no XInput slots; incorrect input on first pairing and all reports stop after reconnect. iPhone: gamepad/reconnect work in the tested apps; keyboard/mouse and rumble unqualified."
+    },
+    {
+      "version": "0.1.0-beta.2",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "d48362af30b37c02f0408c9aaaf2869ad9c1bb46ac35d15069d68da9fd26bd27",
+      "image_sha256": "c8087f3d87d447ddb916d44b8cd12855b606113cac601a53f9bdde643f70f714",
+      "source_sha256": "9b79a235a77801936643c5293f3589d5fa916f5e6dda84fc24239d4a84373cec",
+      "build_id": "9b79a235a7780193",
+      "validation": {
+        "schema": 1,
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true,
+        "rumble_callback_resolved": true,
+        "alpha9_gatt_values_preserved": true,
+        "usb_profile_gates_resolved": true,
+        "physical_transport_accessor_preserved": true,
+        "lighting_packet_gate_resolved": true,
+        "shared_tuning_stock_abi_verified": true,
+        "supervisor_stack_bytes": 1568,
+        "single_frame_limit": 600,
+        "hardware_tested": false,
+        "application_sha256": "c8087f3d87d447ddb916d44b8cd12855b606113cac601a53f9bdde643f70f714",
+        "sector_simulation": {
+          "sector_count": 12,
+          "header_last": true,
+          "protected_bytes_identical": true,
+          "stock_round_trip_identical": true,
+          "hardware_tested": false
+        }
+      },
+      "artifact_revision": "0a8c57f177fb22aab45ed3e20231a380b9a9ce27",
+      "patch": "firmware/releases/0.1.0-beta.2/hybrid-0.1.0-beta.2.patch.json",
+      "minimum_studio": "0.3.8",
+      "owner_tested_linux": true,
+      "recommendation": "recommended-beta",
+      "owner_acceptance": {
+        "date": "2026-12-01",
+        "scope": "Owner reports all tested functions working on Linux; recommended beta. Other host platforms have not been qualified."
+      }
+    },
+    {
+      "version": "0.1.0-alpha.5",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "5e18557df82dbe310f155653ba44e09f31b7537a683101c0e24773816fbeecf2",
+      "image_sha256": "9a49bcf6ff9325d67e78fd1659ad5740cf2149cac2b0ad6ed4a2945ae6a16198",
+      "source_sha256": "688486705a2981feeea544ec5317e9eb123a50a3fc5b92d0e66ae07a38c7c87c",
+      "build_id": "688486705a2981fe",
+      "artifact_revision": "f520f268559bbfbaebd541625cd225b320033dda",
+      "patch": "firmware/releases/0.1.0-alpha.5/hybrid.patch.json",
+      "minimum_studio": "0.3.0",
+      "owner_tested_linux": false,
+      "validation": {
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true
+      }
+    },
+    {
+      "version": "0.1.0-alpha.4",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "70b4160ebfe34b49ab2b47941bb4eda06578b6b076deaad117c4bdf7bbf9118b",
+      "image_sha256": "c2395decf04b9773417bc44e8171b6d0c6efec7b2ca6e5e358cd470e90981808",
+      "source_sha256": "699f1e856b4fa5b92622fcb5fd747ffb26b3bc283287ed473d1861694d9f3bd9",
+      "build_id": "699f1e856b4fa5b9",
+      "artifact_revision": "f520f268559bbfbaebd541625cd225b320033dda",
+      "patch": "firmware/releases/0.1.0-alpha.4/hybrid.patch.json",
+      "minimum_studio": "0.2.2",
+      "owner_tested_linux": true,
+      "validation": {
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true
+      }
+    },
+    {
+      "version": "0.1.0-alpha.3",
+      "target": "ultimate2-wireless-controller",
+      "community_revision": "981188b7044a1e8a1315e0fee195683ee29588ee",
+      "base_image_sha256": "43d8cd222586f8a118d867cb60b0711dee504aed1354d548958d0e985dac30e7",
+      "patch_sha256": "bf4d7a0948d0eb1a48345efef86da887dddd21a9c33a56671dadb15459409d02",
+      "image_sha256": "7aa84ccbffd9967ad66f72ee72beb5e3ec3e61bb85609334be5122281eae6d83",
+      "source_sha256": "acdfa7468d1a2884acf5e21357a96c0b675f445397eed8aca35b7efc56400435",
+      "build_id": "acdfa7468d1a2884",
+      "artifact_revision": "f520f268559bbfbaebd541625cd225b320033dda",
+      "patch": "firmware/releases/0.1.0-alpha.3/hybrid.patch.json",
+      "minimum_studio": "0.2.2",
+      "owner_tested_linux": true,
+      "validation": {
+        "app_reconstructed": true,
+        "checksums_verified": true,
+        "peer_preserved": true,
+        "no_undefined_symbols": true,
+        "stack_reserved": true,
+        "irq_queues_only": true
+      }
+    }
+  ]
+}

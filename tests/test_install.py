@@ -53,4 +53,5 @@ def test_installer_includes_device_rules_and_stops_on_setup_failure(tmp_path):
 def test_bluetooth_hybrid_rule_targets_the_bluetooth_hid_identity():
     rules = (ROOT / "packaging/70-ultimate2-studio.rules").read_text()
     assert 'SUBSYSTEM=="hidraw", KERNELS=="0005:045E:0B05.*", TAG+="uaccess"' in rules
+    assert 'SUBSYSTEM=="hidraw", KERNELS=="0005:045E:0B13.*", TAG+="uaccess"' in rules
     assert 'MODE="0666"' not in rules

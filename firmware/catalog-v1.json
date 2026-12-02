@@ -67,8 +67,8 @@
       "owner_tested_linux": false,
       "owner_tested_windows": true,
       "recommendation": "windows-experiment",
-      "status_revision": 3,
-      "compatibility_note": "WINDOWS TEST 2 \u2014 owner-tested core Hybrid path on one Windows 11 laptop: gamepad/XInput, keyboard/mouse, disconnect/reconnect and Steam rumble without link loss. Linux regression and full profile/Quick Layer/wheel/RGB coverage pending. One Bluetooth personality, fixed Down test slot: Home + Y. Other BT modes and arrow-slot selection are intentionally disabled until a later build or rollback. No independent gamepad paddle bits; extras can map to keyboard/mouse/standard buttons or activate Quick Layers. USB/receiver inputs and three Hybrid profiles retained. Studio 0.4.4 configures over USB; its BT live diagram/motor diagnostics do not recognize this Series identity. Receiver preference UI commands omitted; physical shortcuts retained. Keep profile exports and beta.3 rollback. See docs/windows-hybrid-test.md on GitHub. Status update only; no reflash required.",
+      "status_revision": 4,
+      "compatibility_note": "WINDOWS TEST 2 \u2014 owner-tested core Hybrid path on one Windows 11 laptop: gamepad/XInput, keyboard/mouse, disconnect/reconnect and Steam rumble without link loss. Owner also confirms core input/rumble and browser Minus/Plus on Manjaro; Linux power-cycle reconnect and complete feature coverage pending. One Bluetooth personality, fixed Down test slot: Home + Y. Other BT modes and arrow-slot selection are intentionally disabled until a later build or rollback. No independent gamepad paddle bits; extras can map to keyboard/mouse/standard buttons or activate Quick Layers. USB/receiver inputs and three Hybrid profiles retained. Studio 0.4.4 configures over USB; its BT live diagram/motor diagnostics do not recognize this Series identity. Receiver preference UI commands omitted; physical shortcuts retained. Keep profile exports and beta.3 rollback. See docs/windows-hybrid-test.md on GitHub. Status update only; no reflash required.",
       "owner_observations": [
         {
           "date": "2026-12-02",
@@ -92,6 +92,16 @@
             "Linux regression acceptance of this image",
             "exhaustive three-profile, Quick Layer, wheel and RGB coverage",
             "restore other Bluetooth modes/slots in a later build; verify fit and behavior"
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "platform": "Manjaro Linux",
+          "transport": "Bluetooth Hybrid, Home + Y",
+          "result": "Owner paired alpha.1 and reports keyboard, mouse, standard Xbox/gamepad controls, rumble and both Minus/Plus in the browser tester. This is the isolated single-slot build, not the full alpha.2 integration.",
+          "remaining": [
+            "Linux power-cycle reconnect not separately reported",
+            "exhaustive feature/profile coverage"
           ]
         }
       ],

@@ -106,3 +106,7 @@ The owner installed `0.1.1-alpha.1` and connected to the Windows laptop through 
 After the saved configuration was restored, the owner confirms keyboard, mouse, XInput/gamepad and disconnect/reconnect work in `0.1.1-alpha.1` Bluetooth Hybrid. In a separate explicit check they confirm Steam vibration works, stops and keeps the Bluetooth link up. These are physical owner observations on the same laptop; no new raw XInput capture was supplied. Full feature/profile coverage and Linux regression for this image remain pending. The catalog now records Windows core acceptance while keeping the image experimental and beta.3 as the existing Linux-tested recommendation.
 
 Home + B/X and arrow-slot selection are deliberately disabled in this isolated single-personality/Down-slot image. Their reported absence is expected. Restoring full Bluetooth modes/slots requires a later implementation and code-space/behavior validation. This evidence/status update changes neither firmware bytes nor Studio version.
+
+### Linux alpha.1 confirmation and full candidate
+
+The owner also reports keyboard, mouse, gamepad, rumble and browser Minus/Plus working on Manjaro after pairing the Series-format alpha.1 through Home + Y. Linux power-cycle reconnect was not separately reported. This supports retaining its descriptor/conversion in the [full alpha.2 candidate](hybrid-full.md), which restores host slots and native modes; acceptance does not transfer automatically to that new integration.
